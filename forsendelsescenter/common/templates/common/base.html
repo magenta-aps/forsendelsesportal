@@ -1,0 +1,30 @@
+{% comment %}
+SPDX-FileCopyrightText: 2026 Magenta ApS <info@magenta.dk>
+SPDX-License-Identifier: MPL-2.0
+{% endcomment %}
+{% load static %}
+{% load i18n %}
+{% load csp %}
+{% load compress %}
+<!doctype html>
+{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {% compress css %}
+    {# compress doesn't play nice with CSP nonce #}
+    <link type="text/x-scss" href="{% static 'bootstrap/theme.scss' %}" rel="stylesheet" media="screen">
+    {% endcompress %}
+    <link href="{% static 'material-design/filled.css' %}" rel="stylesheet" nonce="{{ request.csp_nonce }}"/>
+    <script src="{% static 'bootstrap/bootstrap.bundle.min.js' %}" nonce="{{ request.csp_nonce }}"></script>
+    <script src="{% static 'jquery/jquery-3.7.1.min.js' %}" nonce="{{ request.csp_nonce }}"></script>
+    <title>{% block title %}{% translate "forsendelsescenter" %}{% endblock %}</title>
+    {% block extra_headers %}
+    {% endblock %}
+</head>
+<body>
+    {% block content %}
+    {% endblock %}
+</body>
+</html>

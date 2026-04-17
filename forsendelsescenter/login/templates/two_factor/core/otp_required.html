@@ -1,0 +1,17 @@
+{# SPDX-FileCopyrightText: 2026 Magenta ApS <info@magenta.dk> #}
+{# SPDX-License-Identifier: MPL-2.0 #}
+
+{% extends "common/card.html" %}
+{% load i18n %}
+
+{% block title %}
+{% translate "Ingen adgang" %}
+{% endblock %}
+
+{% block card_content %}
+<p>{% translate 'Du skal logge ind med to-faktor-godkendelse for at kunne se denne side' %}</p>
+<p>
+    <a href="{% url 'login:two_factor_setup' %}" class="btn btn-primary">
+    {% trans 'Aktivér to-faktor-godkendelse' %}</a>
+</p>
+{% endblock %}

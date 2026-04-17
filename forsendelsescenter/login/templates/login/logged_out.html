@@ -1,0 +1,14 @@
+{# SPDX-FileCopyrightText: 2026 Magenta ApS <info@magenta.dk> #}
+{# SPDX-License-Identifier: MPL-2.0 #}
+
+{% extends "common/card.html" %}
+{% load i18n %}
+
+{% block title %}
+{% translate "Logget ud" %}
+{% endblock %}
+
+{% block card_content %}
+<p>{% translate "Du er nu logget ud. Vi anbefaler at du lukker denne tab for at fjerne tilbageværende cookie-data" %}</p>
+<a href="{% url 'login:login' %}" class="btn btn-primary">{% translate "Log in" %}</a>
+{% endblock %}

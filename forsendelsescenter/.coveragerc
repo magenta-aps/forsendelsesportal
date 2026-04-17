@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Magenta ApS <info@magenta.dk>
+#
+# SPDX-License-Identifier: MPL-2.0
+
+[run]
+relative_files = True
+branch = True
+source = .
+omit =
+    */manage.py
+    */project/*
+    */admin.py
+    */apps.py
+    */urls.py
+    */tests.py
+    */__init__.py
+    */migrations/*
+    */tests/*
+    */management/commands/create_user.py
+    */management/commands/make_messages.py
+    */management/commands/wait_for_db.py
+parallel = true
+concurrency = multiprocessing

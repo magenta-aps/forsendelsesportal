@@ -1,0 +1,27 @@
+version = 1
+SPDX-PackageName = "forsendelsescenter"
+SPDX-PackageSupplier = "Magenta ApS <info@magenta.dk>"
+
+[[annotations]]
+path = [
+    "forsendelsescenter/**",
+    "dev-environment/**",
+    "docker/**",
+    "docker-compose.yml",
+    "docker-compose.override.template.yml",
+    ".eslint/**",
+    ".coveragerc",
+    ".gitlab-ci.yml",
+    "mypy.ini",
+    "requirements.txt",
+    ".coveragerc",
+    "REUSE.toml",
+    "README.md",
+    ".renovaterc",
+    "dev-idp/**",
+    "rfc/**",
+    "data/**"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Magenta ApS <info@magenta.dk>"
+SPDX-License-Identifier = "MPL-2.0"

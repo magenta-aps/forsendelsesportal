@@ -1,0 +1,116 @@
+# SPDX-FileCopyrightText: 2026 Magenta ApS <info@magenta.dk>
+#
+# SPDX-License-Identifier: MPL-2.0
+services:
+
+  forsendelsescenter-init:
+    user: "75200:1000"  # Override in docker-compose.override.yml if your local user is different
+    container_name: forsendelsescenter-init
+    image: forsendelsescenter:latest
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    env_file:
+      - ./dev-environment/forsendelsescenter.env
+    depends_on:
+      - forsendelsescenter-db
+    volumes:
+      - ./forsendelsescenter/:/app
+      - file-data:/storage:rw
+      - font-cache:/home/forsendelsescenter/.cache:rw
+    environment:
+      - MAKE_MIGRATIONS=true
+      - MIGRATE=true
+      - MAKEMESSAGES=true
+      - CREATE_DUMMY_ADMIN=true
+      - CREATE_USER_GROUPS=true
+      - CREATE_DUMMY_USERS=true
+      - CREATE_DUMMY_DATA=true
+      - CREATE_CACHE_TABLE=true
+      - TEST=false
+    command: [ "true" ]
+    networks:
+      - default
+      - database
+
+  forsendelsescenter-web:
+    user: "75200:1000"  # Override in docker-compose.override.yml if your local user is different
+    container_name: forsendelsescenter-web
+    image: forsendelsescenter:latest
+    read_only: true
+    env_file:
+      - ./dev-environment/forsendelsescenter.env
+    depends_on:
+      forsendelsescenter-init:
+        condition: service_completed_successfully
+    volumes:
+      - ./forsendelsescenter/:/app
+      - ./log/forsendelsescenter.log:/log/forsendelsescenter.log:rw
+      - ./dev-environment/cert:/ssl:ro
+      - ./mypy.ini:/mypy.ini:ro
+      - file-data:/storage:rw
+      - font-cache:/home/forsendelsescenter/.cache:rw
+    environment:
+      - PUBLIC=true
+      - ECHO_INTERFACE=http://localhost:8150
+    networks:
+      - default
+      - database
+    ports:
+      - "0.0.0.0:8150:8000"
+    command: gunicorn -b 0.0.0.0:8000 project.wsgi:application --timeout 120 --reload -w 1 --access-logfile - --error-logfile - --capture-output # reload on code changes
+    
+  forsendelsescenter-db:
+    # Do not set `user` here
+    container_name: forsendelsescenter-db
+    image: postgres:18
+    read_only: true
+    env_file:
+      - ./dev-environment/forsendelsescenter.env
+    volumes:
+      - postgres-data:/var/lib/postgresql/18/data
+      - postgres-var:/var/run/postgresql
+    networks:
+      - database
+
+  forsendelsescenter-cron:
+    user: "75200:1000"  # Override in docker-compose.override.yml if your local user is different
+    container_name: forsendelsescenter-cron
+    image: forsendelsescenter:latest
+    read_only: true
+    env_file:
+      - ./dev-environment/forsendelsescenter.env
+    depends_on:
+      forsendelsescenter-init:
+        condition: service_completed_successfully
+    volumes:
+      - ./forsendelsescenter/:/app
+      - file-data:/storage:ro
+      - ./log/cron.log:/log/cron.log:rw
+      - ./dev-environment/crontab:/crontab:ro
+      - font-cache:/home/forsendelsescenter/.cache:rw
+    environment:
+      - PULL_IDP_METADATA=false
+      - TEST=false
+    command: [ "supercronic", "/crontab" ]
+    networks:
+      - default
+      - database
+
+  forsendelsescenter-hosts-updater:
+    container_name: forsendelsescenter-hosts-updater
+    image: bash
+    volumes:
+      - ./dev-environment/hosts.sh:/hosts.sh:ro
+      - /etc/hosts:/hosts:rw
+    command: [ "bash", "/hosts.sh" ]
+
+volumes:
+  postgres-data:
+  postgres-var:
+  file-data:
+  font-cache:
+
+networks:
+  default:
+  database:

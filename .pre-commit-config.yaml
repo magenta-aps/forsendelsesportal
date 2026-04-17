@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: 2026 Magenta ApS <info@magenta.dk>
+#
+# SPDX-License-Identifier: MPL-2.0
+
+
+repos:
+  - repo: https://github.com/pycqa/flake8
+    rev: 7.3.0
+    hooks:
+      - id: flake8
+        additional_dependencies:
+        - flake8-absolute-import==1.0.0.3
+        args:
+        - "--max-line-length=88"
+        - "--exclude=**/migrations/*.py"
+        - "--extend-ignore=E226,E203"
+
+  - repo: https://github.com/psf/black
+    rev: 26.3.1
+    hooks:
+      - id: black
+        exclude: '(^env/|^venv/|migrations/)'
+
+  - repo: https://github.com/pycqa/isort
+    rev: 8.0.1
+    hooks:
+      - id: isort
+        name: isort (python)
+        exclude: '(^env/|^venv/|migrations/)'
+        args: ["--profile", "black"]
+
+  - repo: https://github.com/commitizen-tools/commitizen
+    rev: v3.24.0
+    hooks:
+      - id: commitizen
+      - id: commitizen-branch
+        stages: [ push ]

@@ -1,0 +1,532 @@
+$primary: #73be46;
+$dark-primary: #395f23;
+$secondary: #ffe169;
+$tertiary: #dc501e;
+$light-primary: #b9dfa3;
+$lightest-primary: lighten($primary, 45);
+
+// Neutral colours
+// Add a comment to check if this will cause the CSS to be built
+// correctly.
+$black: #000000;
+$dark-grey: #6b6b69;
+$grey: #d7d7d2;
+$light-grey: #ebebe8;
+$lightest-grey: #f3f3f1;
+$white: #ffffff;
+$label: #6f7f88;
+
+// Accent colours
+$approved: #233915;
+$approved-light: $light-primary;
+$waiting: #083d44;
+$waiting-light: #80d5df;
+$rejected: darken($tertiary, 30);
+$rejected-light: #eea78e;
+
+// Override Bootstrap defaults
+
+$primary: $primary;
+$secondary: $secondary;
+$success: $approved-light;
+$info: $waiting-light;
+// $warning: ?;  FIXME: This colour is usually yellow, but not defined in the design guide
+$danger: $rejected;
+$light: $lightest-grey;
+$dark: $dark-grey;
+
+$badge-font-size: 1em;
+$badge-font-weight: normal;
+
+$border-color: $grey;
+
+$breadcrumb-divider: quote("\203A");
+
+@import "./bootstrap/scss/bootstrap";
+
+// Figtree font
+@font-face {
+  font-family: "Figtree Normal";
+  font-weight: normal;
+  src: url("../figtree/Figtree-VariableFont_wght.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Figtree Italic";
+  font-weight: normal;
+  src: url("../figtree/Figtree-Italic-VariableFont_wght.ttf") format("truetype");
+}
+
+body {
+  font-family: "Figtree Normal", "Trebuchet MS", "Helvetica", sans-serif;
+}
+
+i {
+  font-family: "Figtree Italic", "Trebuchet MS", "Helvetica", sans-serif;
+  font-style: normal; /* avoid "double italicization" */
+}
+
+// Additional styling here
+h1 {
+  font-size: 32px;
+  color: $black;
+  font-weight: bold;
+}
+
+
+h2 {
+  font-size: 26px;
+  color: $dark-primary !important;
+  font-weight: bold;
+}
+
+h3 {
+  font-size: 24px;
+  color: $dark-primary !important;
+  font-weight: bold;
+}
+
+h4 {
+  font-size: 22px;
+  color: $dark-primary !important;
+  font-weight: bold;
+}
+
+h5 {
+  font-size: 20px;
+  color: $dark-primary !important;
+  font-weight: bold;
+}
+
+
+// Makes it easier to align buttons with headers (default is 0.5rem)
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin-bottom: 0;
+}
+
+body {
+  @media screen {
+    background-color: $light-grey;
+  }
+  @media print {
+    background-color: $white;
+    font-size: 11px;
+  }
+}
+
+h1.secondary,
+h2.secondary,
+div.secondary,
+span.secondary {
+  color: $label;
+}
+
+header {
+  margin: 0 0;
+}
+.content {
+  margin: 2 * $spacer 2 * $spacer 2 * $spacer 2 * $spacer;
+  padding: 3 * $spacer;
+  background-color: #ffffff;
+  border-radius: $spacer;
+  box-shadow: 0 0 $spacer $grey;
+}
+.card-container {
+  height: 80vh;
+}
+.card {
+  min-width: 35vw;
+  padding: 1 * $spacer 2 * $spacer 1 * $spacer 2 * $spacer ;
+  border-color: transparent;
+  border-radius: $spacer;
+  box-shadow: none;
+  background-color: $lightest-grey;
+
+  table,
+  thead,
+  tbody,
+  tfoot,
+  tr,
+  td {
+    background-color: $lightest-grey; 
+  }
+  th {
+    background-color: $lightest-grey !important; // force headers to match
+  }  
+}
+.card-body {
+  padding: 0;
+}
+.card-header {
+  padding: 0 0 1 * $spacer 0;
+  background-color: transparent;
+  border: none;
+}
+
+// Nav
+header nav.navbar {
+  width: 100%;             
+  background-color: $primary;
+  padding: 1.5 * $spacer 2 * $spacer;  
+
+  a {
+    text-decoration: none;
+    color: $black;       
+    &:hover {
+      color: $lightest-primary;
+    }
+  }
+  .material-icons {
+    color: $black;   
+  }
+  .dropdown-menu {
+    background-color: $lightest-grey;
+    color: $black;
+    box-shadow: 0 4px 8px $grey;
+
+    a {
+      color: $dark-primary;
+      &:hover {
+        color: $primary;
+      }
+    }
+    .btn {
+      color: $black;
+
+      &:hover,
+      &:focus {
+        color: $black; // keep black text even when hovered
+      }
+    }    
+  }
+}
+
+.dropdown-menu {
+  border-color: transparent;
+  border-radius: 0.5 * $spacer;
+  box-shadow: 0 0 0.5 * $spacer $light-grey;
+
+  h4 {
+    margin-bottom: $spacer;
+  }
+
+  h5 {
+    margin-top: $spacer;
+    margin-bottom: $spacer;
+  }
+
+  select[name="language"] {
+    width: auto;
+    appearance: menulist-button;
+    border: none;
+  }
+}
+
+// Settings ("wheel") menu
+div.dropdown-menu {
+  padding: $spacer;
+  min-width: 15vw;
+}
+
+// Dropdown lists (like the language-picker)
+ul.dropdown-menu {
+  padding: 0;
+  min-width: auto;
+}
+
+
+// No underlines for links
+a {
+  color: $dark-primary;
+  text-decoration: none;
+
+  &:hover,
+  &:focus {
+    color: $primary;
+  }
+}
+
+// The design guide's colour are "inverted" and using a non-standard colour scheme
+.badge-draft {
+  background-color: $light-grey;
+  color: $label;
+}
+
+.badge-waiting {
+  background-color: $waiting-light;
+  color: $waiting;
+}
+
+.badge-approved {
+  background-color: $approved-light;
+  color: $approved;
+}
+
+.badge-rejected {
+  background-color: $rejected-light;
+  color: $rejected;
+}
+
+.table th {
+  background-color: $light-grey;
+  border-bottom: 0;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+.table tbody td {
+  padding: 10px;
+  padding-bottom: 10px;
+  padding-left: 10px;
+  vertical-align: middle;
+}
+
+.table tbody tr {
+  padding: 10px;
+  vertical-align: middle;
+}
+
+table tbody > tr:last-child > td {
+  border-bottom: 0;
+}
+
+// We want the headers of  sideways tables to have the same color as the background
+.table-sideways th {
+  background-color: $lightest-grey;
+}
+
+// 0.625rem (10px) rounding of all tables
+.table {
+  overflow: hidden !important;
+  border-radius: 0.625 * $spacer;
+}
+
+// Forces all table headers to be `dark-primary`
+.table > :not(caption) > * > th {
+  color: $dark-primary;
+}
+
+// ...and the headers that act as links (sorting)
+.table > :not(caption) > * > th > a {
+  color: $dark-primary;
+}
+
+.table-light {
+  border-color: $grey;
+}
+
+
+.card-text.table {
+  td, th {
+    padding-left: 0 !important;
+  }
+}
+
+.form-select {
+  border-radius: 50 * $spacer;
+}
+
+.form-label {
+  font-size: 13px;
+}
+
+.form-check-input.is-valid {
+  border-color: var(--bs-border-color);
+  ~ {
+    .form-check-label {
+      color: var(--bs-card-color);
+    }
+  }
+  &:checked {
+    background-color: #73be46;
+    border-color: #73be46;
+  }
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.language-picker {
+  background-color: transparent; 
+  border: none;                  
+  color: $black;             
+  padding: 0;                    
+  box-shadow: none;
+
+  display: inline-flex;          
+  align-items: center;
+  cursor: pointer;               
+}
+
+.language-picker:focus {
+  box-shadow: none;              
+  outline: none;                 
+}
+
+.dark-icon {
+  color: $dark-primary;
+}
+
+.hidden {
+  display: none !important;
+}
+
+div.receipt {
+  section {
+    background-color: $lightest-grey;
+    padding: 2 * $spacer;
+    border-radius: $spacer;
+    margin-bottom: 3 * $spacer;
+
+    .sticky-row {
+      background-color: $lightest-grey;
+    }
+  }
+  table {
+    margin: $spacer 0 3 * $spacer 0;
+
+    th,
+    td {
+      padding: $spacer / 2 0 $spacer / 2 0;
+      background-color: transparent;
+      border-bottom: none;
+    }
+
+    thead th {
+      border-bottom: 1px solid $grey;
+    }
+
+    @media screen {
+      td:first-child div {
+        font-weight: bold;
+      }
+      th {
+        font-weight: bold;
+      }
+    }
+    @media print {
+      td:first-child div {
+        font-weight: normal;
+      }
+      th {
+        font-weight: normal;
+      }
+    }
+
+    td {
+      div.secondary {
+        font-weight: normal;
+      }
+      p {
+        /* Emphasise form receipt help texts */
+        font-style: italic;
+      }
+    }
+
+    tfoot {
+      th {
+        border-top: 1px solid $grey;
+      }
+      td {
+        font-weight: bold;
+
+        p {
+          font-weight: normal;
+          font-style: normal;
+          font-size: $font-size-sm;
+        }
+      }
+    }
+  }
+  table:last-child {
+    margin: $spacer 0 $spacer 0;
+  }
+
+  .table-sm {
+
+    th,
+    td {
+      padding: $spacer / 4 0 $spacer / 4 0;
+    }
+  }
+}
+
+
+div.receipt-editable {
+  @extend div, .receipt;
+
+  table {
+    border-collapse: separate;   
+    border-spacing: $spacer / 2; 
+  }
+}
+
+div.statistics {
+  table {
+    tfoot {
+      td {
+        font-weight: bold;
+        color: #254862;
+        background-color: #eaeff2;
+      }
+    }
+  }
+}
+
+#nets-checkout-iframe {
+  width: 100%;
+}
+
+/* Midlertidigt fix, indtil https://github.com/zostera/django-bootstrap5/issues/763 bliver løst */
+.invalid-feedback {
+  display: block;
+}
+
+
+// Footer
+footer {
+  flex-shrink: 0;
+  padding: 0 3 * $spacer 3 * $spacer 3 * $spacer;
+}
+footer a {
+  display: inline-block;
+  height: 50px;
+  padding: 0 0 0 148px + 40px;
+  background: url("../common/logo_aka_large.png") no-repeat;
+  text-decoration: underline;
+  color: $dark-primary;
+}
+footer a:hover {
+  text-decoration: none;
+}
+
+.formset-prototype {
+  display: none;
+}
+
+.btn.material-icons {
+  /* bootstrap .btn overrides font-family etc, which material-icons needs */
+  font-family: "Material Icons" !important;
+  font-weight: normal !important;
+  font-style: normal !important;
+  font-size: 18px !important;
+}
+
+
+/* Sticky row */
+.sticky-row {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}

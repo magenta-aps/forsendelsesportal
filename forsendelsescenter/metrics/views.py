@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: 2026 Magenta ApS <info@magenta.dk>
+#
+# SPDX-License-Identifier: MPL-2.0
+
+import logging
+import tempfile
+
+from django.conf import settings
+from django.db import connection
+from django.http import HttpResponse
+
+logger = logging.getLogger(__name__)
+
+
+def health_check_storage(request):
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=settings.MEDIA_ROOT, delete=True
+        ) as temp_file:
+            test_content = b"Test"
+            temp_file.write(test_content)
+            temp_file.flush()
+            temp_file.seek(0)
+
+            content = temp_file.read()
+            if content != test_content:
+                raise ValueError(
+                    (
+                        "File content does not match, when trying to write and "
+                        f"read from file. Expected {test_content}, got {content}"
+                    )
+                )
+
+        return HttpResponse("OK")
+    except Exception:
+        logger.exception("Storage health check failed")
+        return HttpResponse("ERROR", status=500)
+
+
+def health_check_database(request):
+    try:
+        connection.ensure_connection()
+        return HttpResponse("OK")
+    except Exception:
+        logger.exception("Database health check failed")
+        return HttpResponse("ERROR", status=500)

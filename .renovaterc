@@ -1,4 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [":semanticCommits"]
+  "extends": [":semanticCommits"],
+  "packageRules": [
+    {
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "automerge": true,
+      "gitLabIgnoreApprovals": true,
+      "platformAutomerge": true
+    }
+  ]
 }

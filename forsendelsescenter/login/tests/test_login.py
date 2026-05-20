@@ -228,3 +228,18 @@ class Django2FaLoginTest(LoginTest):
 
         self.assertTemplateUsed(response, "two_factor/core/otp_required.html")
         self.assertEqual(response.status_code, HTTPStatus.FORBIDDEN)
+
+
+@override_settings(PUBLIC=True)
+class PublicModeLogoutTest(LoginTest):
+
+    def test_logout_authenticated_redirects_to_logout_url(self):
+        self.client.force_login(self.staff_user)
+        response = self.client.get(reverse("login:logout"))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], reverse("login:logout"))
+
+    def test_dispatch_skips_2fa_check(self):
+        self.client.force_login(self.staff_user)
+        response = self.client.get(reverse("forsendelsescenter:root"))
+        self.assertEqual(response.status_code, 200)

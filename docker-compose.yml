@@ -3,21 +3,21 @@
 # SPDX-License-Identifier: MPL-2.0
 services:
 
-  forsendelsescenter-init:
+  forsendelsesportal-init:
     user: "75200:1000"  # Override in docker-compose.override.yml if your local user is different
-    container_name: forsendelsescenter-init
-    image: forsendelsescenter:latest
+    container_name: forsendelsesportal-init
+    image: forsendelsesportal:latest
     build:
       context: .
       dockerfile: docker/Dockerfile
     env_file:
-      - ./dev-environment/forsendelsescenter.env
+      - ./dev-environment/forsendelsesportal.env
     depends_on:
-      - forsendelsescenter-db
+      - forsendelsesportal-db
     volumes:
-      - ./forsendelsescenter/:/app
+      - ./forsendelsesportal/:/app
       - file-data:/storage:rw
-      - font-cache:/home/forsendelsescenter/.cache:rw
+      - font-cache:/home/forsendelsesportal/.cache:rw
     environment:
       - MAKE_MIGRATIONS=true
       - MIGRATE=true
@@ -33,25 +33,24 @@ services:
       - default
       - database
 
-  forsendelsescenter-web:
+  forsendelsesportal-web:
     user: "75200:1000"  # Override in docker-compose.override.yml if your local user is different
-    container_name: forsendelsescenter-web
-    image: forsendelsescenter:latest
+    container_name: forsendelsesportal-web
+    image: forsendelsesportal:latest
     read_only: true
     env_file:
-      - ./dev-environment/forsendelsescenter.env
+      - ./dev-environment/forsendelsesportal.env
     depends_on:
-      forsendelsescenter-init:
+      forsendelsesportal-init:
         condition: service_completed_successfully
     volumes:
-      - ./forsendelsescenter/:/app
-      - ./log/forsendelsescenter.log:/log/forsendelsescenter.log:rw
+      - ./forsendelsesportal/:/app
+      - ./log/forsendelsesportal.log:/log/forsendelsesportal.log:rw
       - ./dev-environment/cert:/ssl:ro
       - ./mypy.ini:/mypy.ini:ro
       - file-data:/storage:rw
-      - font-cache:/home/forsendelsescenter/.cache:rw
+      - font-cache:/home/forsendelsesportal/.cache:rw
     environment:
-      - PUBLIC=true
       - ECHO_INTERFACE=http://localhost:8150
     networks:
       - default
@@ -60,35 +59,35 @@ services:
       - "0.0.0.0:8150:8000"
     command: gunicorn -b 0.0.0.0:8000 project.wsgi:application --timeout 120 --reload -w 1 --access-logfile - --error-logfile - --capture-output # reload on code changes
     
-  forsendelsescenter-db:
+  forsendelsesportal-db:
     # Do not set `user` here
-    container_name: forsendelsescenter-db
+    container_name: forsendelsesportal-db
     image: postgres:18
     read_only: true
     env_file:
-      - ./dev-environment/forsendelsescenter.env
+      - ./dev-environment/forsendelsesportal.env
     volumes:
       - postgres-data:/var/lib/postgresql/18/data
       - postgres-var:/var/run/postgresql
     networks:
       - database
 
-  forsendelsescenter-cron:
+  forsendelsesportal-cron:
     user: "75200:1000"  # Override in docker-compose.override.yml if your local user is different
-    container_name: forsendelsescenter-cron
-    image: forsendelsescenter:latest
+    container_name: forsendelsesportal-cron
+    image: forsendelsesportal:latest
     read_only: true
     env_file:
-      - ./dev-environment/forsendelsescenter.env
+      - ./dev-environment/forsendelsesportal.env
     depends_on:
-      forsendelsescenter-init:
+      forsendelsesportal-init:
         condition: service_completed_successfully
     volumes:
-      - ./forsendelsescenter/:/app
+      - ./forsendelsesportal/:/app
       - file-data:/storage:ro
       - ./log/cron.log:/log/cron.log:rw
       - ./dev-environment/crontab:/crontab:ro
-      - font-cache:/home/forsendelsescenter/.cache:rw
+      - font-cache:/home/forsendelsesportal/.cache:rw
     environment:
       - PULL_IDP_METADATA=false
       - TEST=false
@@ -97,8 +96,8 @@ services:
       - default
       - database
 
-  forsendelsescenter-hosts-updater:
-    container_name: forsendelsescenter-hosts-updater
+  forsendelsesportal-hosts-updater:
+    container_name: forsendelsesportal-hosts-updater
     image: bash
     volumes:
       - ./dev-environment/hosts.sh:/hosts.sh:ro

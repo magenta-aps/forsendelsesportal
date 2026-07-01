@@ -1,11 +1,11 @@
-# forsendelsescenter
+# forsendelsesportal
 
-This repo contains the Forsendelsescenter code
+This repo contains the forsendelsesportal code
 
 ## Running unit tests
 
 To run unit tests, run the following command:
 
 ```
-docker exec forsendelsescenter-web bash -c 'coverage run manage.py test --parallel ; coverage combine ; coverage report --show-missing'
+docker exec forsendelsesportal-web bash -c 'coverage run manage.py test --parallel ; coverage combine ; coverage report --show-missing'
 ```

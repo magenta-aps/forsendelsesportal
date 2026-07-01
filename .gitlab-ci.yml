@@ -82,10 +82,10 @@ include:
 variables:
   # Project variables
   RELEASE_REGISTRY: docker.io
-  RELEASE_REGISTRY_IMAGE: index.docker.io/magentaaps/forsendelsescenter
+  RELEASE_REGISTRY_IMAGE: index.docker.io/magentaaps/forsendelsesportal
 
-  IMAGE_SHA: ${CI_REGISTRY_IMAGE}/forsendelsescenter:${CI_COMMIT_SHA}
-  IMAGE_TAG: magentaaps/forsendelsescenter:${CI_COMMIT_TAG}
+  IMAGE_SHA: ${CI_REGISTRY_IMAGE}/forsendelsesportal:${CI_COMMIT_SHA}
+  IMAGE_TAG: magentaaps/forsendelsesportal:${CI_COMMIT_TAG}
 
   VERSION: PIPELINE
 
@@ -114,9 +114,9 @@ Lint Python:
     - pip3 install isort==8.0.1
     #- pip3 install -r django/requirements.txt
   script:
-    - flake8 --max-line-length 88 --exclude=migrations,settings --extend-ignore E226,E203 forsendelsescenter/ --
-    - black --check --diff --exclude=migrations forsendelsescenter/
-    - isort -c --profile black --diff --skip migrations forsendelsescenter/
+    - flake8 --max-line-length 88 --exclude=migrations,settings --extend-ignore E226,E203 forsendelsesportal/ --
+    - black --check --diff --exclude=migrations forsendelsesportal/
+    - isort -c --profile black --diff --skip migrations forsendelsesportal/
 
 
 Lint Dockerfiles:
@@ -140,7 +140,7 @@ Lint Javascript:
   extends: .lint-default
   image: registry.gitlab.com/pipeline-components/eslint:latest
   script:
-    - sh -c "cp .eslint/package.json package.json && npm install @eslint/js && eslint --config .eslint/eslint.config.js --color --stats forsendelsescenter/forsendelsescenter/static/forsendelsescenter/*.js || rm package.json"
+    - sh -c "cp .eslint/package.json package.json && npm install @eslint/js && eslint --config .eslint/eslint.config.js --color --stats forsendelsesportal/forsendelsesportal/static/forsendelsesportal/*.js || rm package.json"
 
 # Test stage
 ############
@@ -151,18 +151,18 @@ Lint Javascript:
     - Build
   services:
     - name: postgres:18
-      alias: forsendelsescenter-db
+      alias: forsendelsesportal-db
   variables:
     # Simulate development environment while running tests so we use mockup data
     DJANGO_SECRET_KEY: dev-environment-key
     TZ: Europe/Copenhagen
     HOST_DOMAIN: http://localhost
-    POSTGRES_USER: forsendelsescenter
-    POSTGRES_PASSWORD: forsendelsescenter
-    POSTGRES_DB: forsendelsescenter
-    POSTGRES_HOST: forsendelsescenter-db
+    POSTGRES_USER: forsendelsesportal
+    POSTGRES_PASSWORD: forsendelsesportal
+    POSTGRES_DB: forsendelsesportal
+    POSTGRES_HOST: forsendelsesportal-db
     ENVIRONMENT: development
-    ALLOWED_HOSTS: '["forsendelsescenter-web", "localhost", "host.docker.internal"]'
+    ALLOWED_HOSTS: '["forsendelsesportal-web", "localhost", "host.docker.internal"]'
 
   image: ${IMAGE_SHA}
   before_script:
@@ -199,7 +199,7 @@ Django check:
   <<: *test-default
   script:
     - cd /app
-    - python manage.py check forsendelsescenter
+    - python manage.py check forsendelsesportal
 
 
 # Release stage
@@ -251,7 +251,7 @@ Configure Test:
     - .config:endpoint-with-tag
   needs: ["Release image"]
   variables:
-    ENDPOINT: forsendelsescenter/salt/update-test
+    ENDPOINT: forsendelsesportal/salt/update-test
 
 Configure Production:
   stage: configure
@@ -260,7 +260,7 @@ Configure Production:
     - .config:endpoint-with-tag
   needs: ["Release image"]
   variables:
-    ENDPOINT: forsendelsescenter/salt/update-production
+    ENDPOINT: forsendelsesportal/salt/update-production
 
 # Deploy stage
 ##############
@@ -272,7 +272,7 @@ Deploy to Test:
     - .saltbert
   needs: [ "Configure Test" ]
   variables:
-    SALTBERT_ORCHESTRATION: groenland.forsendelsescenter.service-test
+    SALTBERT_ORCHESTRATION: groenland.forsendelsesportal.service-test
     SALTBERT_URL: https://saltmaster.groenland.magentahosted.dk
   rules:
     # Matches <version core> from SemVer 2.0.0 BNF grammar. Ex. 2.3.4, but not 2.3.4-rc
@@ -291,7 +291,7 @@ Deploy to Production:
     - .saltbert
   needs: [ "Configure Production" ]
   variables:
-    SALTBERT_ORCHESTRATION: groenland.forsendelsescenter.service-prod
+    SALTBERT_ORCHESTRATION: groenland.forsendelsesportal.service-prod
     SALTBERT_URL: https://saltmaster.groenland.magentahosted.dk
   when: manual
   environment:

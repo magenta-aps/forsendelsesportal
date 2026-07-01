@@ -15,15 +15,15 @@ RUN mkdir /app && \
     mkdir /static && \
     mkdir -p /storage && \
     #gid/uid from salt
-    groupadd --gid 75200 --system forsendelsescenter && \
+    groupadd --gid 75200 --system forsendelsesportal && \
     groupadd --gid 75100 --system certificate_exporter && \
-    useradd --uid 75200 --no-log-init --create-home --system --gid forsendelsescenter --groups certificate_exporter forsendelsescenter && \
-    chown -R forsendelsescenter:forsendelsescenter /static && \
-    chown -R forsendelsescenter:forsendelsescenter /storage
+    useradd --uid 75200 --no-log-init --create-home --system --gid forsendelsesportal --groups certificate_exporter forsendelsesportal && \
+    chown -R forsendelsesportal:forsendelsesportal /static && \
+    chown -R forsendelsesportal:forsendelsesportal /storage
 
 # Font cache for pdf generation
-RUN mkdir -p /home/forsendelsescenter/.cache/fontconfig && \
-    chown -R forsendelsescenter /home/forsendelsescenter/.cache/fontconfig
+RUN mkdir -p /home/forsendelsesportal/.cache/fontconfig && \
+    chown -R forsendelsesportal /home/forsendelsesportal/.cache/fontconfig
 
 # supercronic
 RUN curl -fsSLO "$SUPERCRONIC_URL" && \
@@ -50,22 +50,22 @@ ARG COMMIT_TAG
 ENV COMMIT_TAG=${COMMIT_TAG:-HEAD}
 
 COPY ./docker/entrypoint.sh /entrypoint.sh
-COPY --chown=forsendelsescenter:forsendelsescenter ./forsendelsescenter /app
-RUN chown forsendelsescenter:forsendelsescenter /app
-USER forsendelsescenter
+COPY --chown=forsendelsesportal:forsendelsesportal ./forsendelsesportal /app
+RUN chown forsendelsesportal:forsendelsesportal /app
+USER forsendelsesportal
 EXPOSE 8000
 ENTRYPOINT ["/entrypoint.sh"]
 WORKDIR /app
 RUN django-admin compilemessages --locale=da --locale=kl --verbosity=1
 #
 ## Compress css & js in the image. Needs DJANGO_DEBUG=False
-COPY --chown=forsendelsescenter:forsendelsescenter ./dev-environment/forsendelsescenter.env forsendelsescenter.env
+COPY --chown=forsendelsesportal:forsendelsesportal ./dev-environment/forsendelsesportal.env forsendelsesportal.env
 RUN set -a && \
-    source forsendelsescenter.env && \
+    source forsendelsesportal.env && \
     export DJANGO_DEBUG=False && \
     set +a && \
     python manage.py collectstatic --verbosity=0 --no-input --clear && \
     python manage.py compress --verbosity=1 --force && \
-    rm forsendelsescenter.env
+    rm forsendelsesportal.env
 
 CMD ["gunicorn","-b","0.0.0.0:8000","project.wsgi:application","-w","4","--timeout","120","--error-logfile","-","--capture-output"]

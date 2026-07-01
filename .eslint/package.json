@@ -1,5 +1,5 @@
 {
-  "name": "forsendelsescenter",
+  "name": "forsendelsesportal",
   "version": "1.0.0",
   "type": "module",
   "description": "",
@@ -8,7 +8,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git@git.magenta.dk:gronlandsprojekter/forsendelsescenter.git"
+    "url": "git@git.magenta.dk:gronlandsprojekter/forsendelsesportal.git"
   },
   "author": "Lars Peter Thomsen",
   "license": "MPL 2.0",

@@ -1,10 +1,10 @@
 version = 1
-SPDX-PackageName = "forsendelsescenter"
+SPDX-PackageName = "forsendelsesportal"
 SPDX-PackageSupplier = "Magenta ApS <info@magenta.dk>"
 
 [[annotations]]
 path = [
-    "forsendelsescenter/**",
+    "forsendelsesportal/**",
     "dev-environment/**",
     "docker/**",
     "docker-compose.yml",

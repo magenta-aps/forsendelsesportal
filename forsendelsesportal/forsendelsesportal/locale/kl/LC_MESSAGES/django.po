@@ -52,3 +52,11 @@ msgstr ""
 #: forsendelsesportal/models.py
 msgid "Sendt"
 msgstr ""
+
+#: forsendelsesportal/models.py
+msgid "Fjernprintet"
+msgstr ""
+
+#: forsendelsesportal/models.py
+msgid "Fejlet"
+msgstr ""

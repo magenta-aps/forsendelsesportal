@@ -8,6 +8,7 @@ from django.contrib import admin
 from django.urls import URLPattern, URLResolver, include, path
 from django.views.i18n import JavaScriptCatalog
 from metrics.urls import urlpatterns as metrics_urls
+from project.api import api
 from two_factor.urls import urlpatterns as two_factor_urls
 
 urlpatterns: List[URLResolver | URLPattern] = [
@@ -28,6 +29,7 @@ urlpatterns: List[URLResolver | URLPattern] = [
             namespace="login",
         ),
     ),
+    path("api/", api.urls),
     path("", include(two_factor_urls)),
     path("metrics/", include(metrics_urls)),
 ]

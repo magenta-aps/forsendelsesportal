@@ -34,6 +34,8 @@ class DocumentStatus(TextChoices):
     GENERATED = "G", _("Oprettet")
     SENDING = "s", _("Sender")
     SENT = "S", _("Sendt")
+    PRINTED = "P", _("Fjernprintet")
+    FAILED = "F", _("Fejlet")
 
 
 def template_path(template: "Template", filename: str) -> str:

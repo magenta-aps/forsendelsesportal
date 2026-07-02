@@ -28,7 +28,7 @@ if [ "${MIGRATE,,}" = true ]; then
 fi
 if [ "${LOAD_FIXTURES,,}" = true ]; then
   echo 'loading fixtures'
-  python manage.py loaddata localities.yaml
+  python manage.py load_templates
 fi
 #
 #
@@ -46,10 +46,10 @@ if [ "${CREATE_DUMMY_USERS,,}" = true ]; then
   #  python manage.py create_user
   # with the relevant arguments
 fi
-if [ "${CREATE_DUMMY_DATA,,}" = true ]; then
-  echo 'creating dummy data'
-  python manage.py create_dummy_data
-fi
+#if [ "${CREATE_DUMMY_DATA,,}" = true ]; then
+#  echo 'creating dummy data'
+#  python manage.py create_dummy_data
+#fi
 
 
 if [ "${CREATE_CACHE_TABLE,,}" = true ]; then

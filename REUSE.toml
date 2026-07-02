@@ -10,6 +10,7 @@ path = [
     "docker-compose.yml",
     "docker-compose.override.template.yml",
     ".eslint/**",
+    "fixtures/**",
     ".coveragerc",
     ".gitlab-ci.yml",
     "mypy.ini",

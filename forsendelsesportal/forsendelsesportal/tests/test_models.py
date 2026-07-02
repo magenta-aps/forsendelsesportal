@@ -1,7 +1,7 @@
 from io import BytesIO
 
 from django.core.files.base import File
-from django.test import TestCase
+from django.utils import timezone
 
 from forsendelsesportal.models import (
     Document,
@@ -10,6 +10,7 @@ from forsendelsesportal.models import (
     DocumentType,
     Template,
 )
+from forsendelsesportal.tests.base import TestCase
 
 
 class TemplateTestMixin:
@@ -20,6 +21,7 @@ class TemplateTestMixin:
         cls.template1 = Template.objects.create(
             type=DocumentType.FINAL_SETTLEMENT,
             template_file=File(BytesIO(b"This is a template"), name="template.odt"),
+            modification_time=timezone.now(),
         )
 
 

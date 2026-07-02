@@ -1,5 +1,6 @@
 from hashlib import sha256
 
+from django.core.files.base import File
 from django.db import models
 from django.db.models import QuerySet
 from django.db.models.enums import TextChoices
@@ -50,6 +51,11 @@ class TemplateQuerySet(QuerySet):
 class Template(models.Model):
     objects = TemplateQuerySet.as_manager()
     history = HistoricalRecords()
+    name = models.CharField(
+        null=False,
+        blank=False,
+        max_length=255,
+    )
     type = models.CharField(
         null=False,
         blank=False,
@@ -61,6 +67,17 @@ class Template(models.Model):
         blank=False,
         upload_to=template_path,
     )
+    modification_time = models.DateTimeField(
+        null=False,
+        blank=False,
+    )
+
+    class Meta:
+        unique_together = [("name", "type")]
+
+    @property
+    def file_checksum(self) -> bytes:
+        return file_checksum(self.template_file)
 
 
 class UserInputFieldQuerySet(QuerySet):
@@ -153,7 +170,11 @@ class Document(models.Model):
 
     @property
     def file_checksum(self) -> bytes:
-        digester = sha256()
-        with self.document.open() as fp:
-            digester.update(fp.read())
-        return digester.digest()
+        return file_checksum(self.document)
+
+
+def file_checksum(file: File) -> bytes:
+    digester = sha256()
+    with file.open() as fp:
+        digester.update(fp.read())
+    return digester.digest()

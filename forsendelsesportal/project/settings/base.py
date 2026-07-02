@@ -79,3 +79,7 @@ class XMLFilter(logging.Filter):
         if "Resource 'XMLSchema.xsd' is already loaded" in message:
             return False
         return True
+
+
+FIXTURES_FOLDER = os.environ.get("FIXTURES_FOLDER")
+SIMPLE_HISTORY_FILEFIELD_TO_CHARFIELD = True

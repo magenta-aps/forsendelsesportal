@@ -23,6 +23,7 @@ INSTALLED_APPS = [
     "two_factor",
     "django_bootstrap5",
     "forsendelsesportal",
+    "ninja",
 ]
 if not TESTING:
     INSTALLED_APPS = [

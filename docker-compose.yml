@@ -16,6 +16,7 @@ services:
       - forsendelsesportal-db
     volumes:
       - ./forsendelsesportal/:/app
+      - ./fixtures/:/data:ro
       - file-data:/storage:rw
       - font-cache:/home/forsendelsesportal/.cache:rw
     environment:
@@ -27,6 +28,8 @@ services:
       - CREATE_DUMMY_USERS=true
       - CREATE_DUMMY_DATA=true
       - CREATE_CACHE_TABLE=true
+      - FIXTURES_FOLDER=/data
+      - LOAD_FIXTURES=true
       - TEST=false
     command: [ "true" ]
     networks:

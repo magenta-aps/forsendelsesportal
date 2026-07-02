@@ -3,6 +3,23 @@
 # SPDX-License-Identifier: MPL-2.0
 services:
 
+  forsendelsesportal-traefik:
+    image: traefik:v3.7
+    container_name: forsendelsesportal-traefik
+    ports:
+      - "443:443"
+      - "8080:8080" # Traefik Dashboard
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./dev-environment/cert:/ssl:ro
+      - ./dev-environment/traefik_static.yaml:/etc/traefik/traefik.yaml:ro
+      - ./dev-environment/traefik_dynamic/:/etc/traefik/dynamic/:ro
+    depends_on:
+      forsendelsesportal-init:
+        condition: service_started
+    networks:
+      - default
+
   forsendelsesportal-init:
     user: "75200:1000"  # Override in docker-compose.override.yml if your local user is different
     container_name: forsendelsesportal-init

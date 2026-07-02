@@ -1,0 +1,32 @@
+http:
+  routers:
+    forsendelsesportal:
+      rule: '(Host(`localhost`))'
+      service: forsendelsesportal
+      entryPoints:
+        - websecure
+      tls:
+        {}
+  services:
+    forsendelsesportal:
+      loadBalancer:
+        servers:
+          - url: "http://forsendelsesportal-web:8000"
+tls:
+  certificates:
+    - certFile: "/ssl/server.crt"
+      keyFile: "/ssl/server.key"
+  # Specify fallback certificate (instead of Traefik's own default) for requests
+  # whose SNI hostname is missing or incorrect, such as when we're behind a proxy
+  # that messes it up.
+  stores:
+    default:
+      defaultCertificate:
+        certFile: "/ssl/server.crt"
+        keyFile: "/ssl/server.key"
+  options:
+    default:
+      clientAuth:
+        caFiles:
+          - /ssl/ca.crt
+        clientAuthType: RequireAndVerifyClientCert

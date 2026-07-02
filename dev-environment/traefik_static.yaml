@@ -1,0 +1,24 @@
+entryPoints:
+  websecure:
+    address: ":443"
+    http:
+      tls:
+        {}
+
+tls:
+  options:
+    default:
+      minVersion: "VersionTLS12"
+
+
+accessLog:
+  format: common
+
+
+providers:
+  file:
+    directory: "/etc/traefik/dynamic"
+    watch: true
+
+log:
+  level: "WARN"

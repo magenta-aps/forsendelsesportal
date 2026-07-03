@@ -22,6 +22,7 @@ INSTALLED_APPS = [
     "csp_helpers",
     "two_factor",
     "django_bootstrap5",
+    "django_tables2",
     "forsendelsesportal",
     "ninja",
 ]

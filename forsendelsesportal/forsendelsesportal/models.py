@@ -52,7 +52,7 @@ class TemplateQuerySet(QuerySet):
 
 class Template(models.Model):
     objects = TemplateQuerySet.as_manager()
-    history = HistoricalRecords()
+    history = HistoricalRecords(related_name="history_items")
     name = models.CharField(
         null=False,
         blank=False,

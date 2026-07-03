@@ -61,3 +61,19 @@ msgstr ""
 #: forsendelsesportal/models.py
 msgid "Fejlet"
 msgstr ""
+
+#: forsendelsesportal/tables.py
+msgid "Versioner"
+msgstr ""
+
+#: forsendelsesportal/tables.py
+msgid "Handlinger"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/list.html
+msgid "Skabeloner"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/operations.html
+msgid "Redigér"
+msgstr ""

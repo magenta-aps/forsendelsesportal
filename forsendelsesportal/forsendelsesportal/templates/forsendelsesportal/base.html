@@ -1,0 +1,45 @@
+{% comment %}
+SPDX-FileCopyrightText: 2026 Magenta ApS <info@magenta.dk>
+SPDX-License-Identifier: MPL-2.0
+{% endcomment %}
+{% load static %}
+{% load i18n %}
+{% load csp %}
+{% load compress %}
+{% load django_bootstrap5 %}
+<!doctype html>
+{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <link href="{% static 'material-design/filled.css' %}" rel="stylesheet" nonce="{{ request.csp_nonce }}"/>
+    <script src="{% static 'bootstrap/bootstrap.bundle.min.js' %}" nonce="{{ request.csp_nonce }}"></script>
+    <script src="{% static 'jquery/jquery-3.7.1.min.js' %}" nonce="{{ request.csp_nonce }}"></script>
+    {% compress css %}
+    <link type="text/x-scss" href="{% static 'bootstrap/theme.scss' %}" rel="stylesheet" media="screen">
+    {% endcompress %}
+
+    <title>{% block title %}Forsendelsesportal{% endblock %}</title>
+    {% block extra_headers %}
+    {% endblock %}
+</head>
+<body>
+{% block navbar %}
+{% include "forsendelsesportal/navbar.html" %}
+{% endblock %}
+
+<div class="content">
+    <ol class="breadcrumb d-none d-lg-flex mb-3">
+        {% block breadcrumb %}
+        {% endblock %}
+    </ol>
+    {% block content %}
+    {% endblock content %}
+</div>
+{% block extra_footers %}
+{% endblock %}
+
+</body>
+</html>

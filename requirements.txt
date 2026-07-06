@@ -8,7 +8,7 @@ Django==6.0.6
 django-bootstrap5==26.2
 django_compressor==4.6.0
 django_csp==4.0
-django-csp-helpers==0.9.0
+django-csp-helpers==1.0.4
 django-debug-toolbar==7.0.0
 django-extended-makemessages==1.9.0
 django-libsass==0.9

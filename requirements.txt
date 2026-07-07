@@ -28,4 +28,5 @@ psycopg==3.3.4
 tblib==3.2.2
 requests==2.34.2
 types-requests==2.33.0.20260518
+unittest-parametrize==1.4.0
 whitenoise==6.12.0

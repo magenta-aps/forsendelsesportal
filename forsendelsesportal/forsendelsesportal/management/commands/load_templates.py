@@ -7,6 +7,7 @@ from datetime import datetime
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
+from django.db.models import Max
 from django.utils import timezone
 
 from forsendelsesportal.models import DocumentType, Template, file_checksum
@@ -45,7 +46,10 @@ class Command(BaseCommand):
                 )
                 try:
                     template = Template.objects.get(name=template_name, type=typ)
-                    if modification_time < template.modification_time:
+                    newest_version_date = template.history.aggregate(
+                        max_date=Max("history_date")
+                    )["max_date"]
+                    if modification_time < newest_version_date:
                         self.print(
                             f"Skipping {typ.name}/{file_name} (existing file is newer)"
                         )
@@ -53,16 +57,14 @@ class Command(BaseCommand):
                         self.print(f"Skipping {typ.name}/{file_name} (same checksum)")
                     else:
                         template.template_file = file_data
-                        template.modification_time = modification_time
-                        template.save(
-                            update_fields=("modification_time", "template_file")
-                        )
+                        # template.modification_time = modification_time
+                        template.save(update_fields=("template_file",))
                         self.print(f"Updated {typ.name}/{file_name}")
                 except Template.DoesNotExist:
                     Template.objects.create(
                         name=template_name,
                         type=typ,
                         template_file=file_data,
-                        modification_time=modification_time,
+                        # modification_time=modification_time,
                     )
                     self.print(f"Created {typ.name}/{file_name}")

@@ -1,12 +1,24 @@
+import os
+
 from bs4 import BeautifulSoup
+from django.conf import settings
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.http import FileResponse
 from django.urls import reverse
+from django.utils.formats import localize
+from django.utils.timezone import get_default_timezone
+from unittest_parametrize import ParametrizedTestCase, parametrize
 
 from forsendelsesportal.tests.base import (
     TemplateTestMixin,
     TestCase,
     ViewTestMixin,
 )
-from forsendelsesportal.views import TemplateListView
+from forsendelsesportal.views import (
+    TemplateDetailView,
+    TemplateDownloadView,
+    TemplateListView,
+)
 
 
 class TemplateModelTest(TemplateTestMixin, TestCase):
@@ -28,10 +40,141 @@ class TemplateListViewTest(TemplateTestMixin, ViewTestMixin, TestCase):
             table_data,
             [
                 [["Type"], ["Versioner"], ["Handlinger"]],
-                [["Årsopgørelse"], ["1"], ["Redigér"]],
-                [["Skattekort"], ["1"], ["Redigér"]],
-                [["Informationsbrev"], ["1"], ["Redigér"]],
-                [["Forskudsopgørelse"], ["1"], ["Redigér"]],
-                [["Selvangivelse"], ["1"], ["Redigér"]],
+                [["Årsopgørelse"], ["3"], ["Åbn"]],
+                [["Skattekort"], ["1"], ["Åbn"]],
+                [["Informationsbrev"], ["1"], ["Åbn"]],
+                [["Forskudsopgørelse"], ["1"], ["Åbn"]],
+                [["Selvangivelse"], ["1"], ["Åbn"]],
             ],
         )
+
+
+class TemplateDetailViewTest(TemplateTestMixin, ViewTestMixin, TestCase):
+    view_class = TemplateDetailView
+
+    def test_view(self):
+        params = {"pk": self.template1.pk}
+        view, response = self.request_get(
+            None,
+            reverse("forsendelsesportal:template_detail", kwargs=params),
+            kwargs=params,
+        )
+        response.render()
+        soup = BeautifulSoup(response.content, "html.parser")
+
+        # Check current version download button
+        current_version_download_button = soup.find(id="current_version_download")
+        self.assertIsNotNone(current_version_download_button)
+        self.assertEqual(
+            current_version_download_button["href"],
+            reverse("forsendelsesportal:template_download", kwargs=params),
+        )
+
+        # Check versions table
+        html_table = soup.find("table")
+        table_data = self.html_table_to_list(html_table)
+        tz = get_default_timezone()
+        dates = [
+            localize(date.astimezone(tz))
+            for date in self.template1.history.order_by("-history_date").values_list(
+                "history_date", flat=True
+            )
+        ]
+        self.assertEqual(
+            table_data,
+            [
+                [["Version"], ["Ændringsdato"], ["Handlinger"]],
+                [["3 (aktuel version)"], [dates[0]], ["Download"]],
+                [["2"], [dates[1]], ["Download"]],
+                [["1"], [dates[2]], ["Download"]],
+            ],
+        )
+
+    def test_upload(self):
+        old_version_count = self.template1.history.count()
+        params = {"pk": self.template1.pk}
+        data = {
+            "template_file": SimpleUploadedFile(
+                name="new.odt",
+                content=b"Ny version",
+                content_type="application/vnd.oasis.opendocument.text",
+            )
+        }
+        view, response = self.request_post(
+            None,
+            reverse("forsendelsesportal:template_detail", kwargs=params),
+            data,
+            **params
+        )
+        self.assertEqual(self.template1.history.count(), old_version_count + 1)
+        new_version = self.template1.history.order_by("-history_date").first()
+        new_path = os.path.join(settings.MEDIA_ROOT, new_version.template_file)
+        with open(new_path, "rb") as fp:
+            contents = fp.read()
+        self.assertEqual(contents, b"Ny version")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.headers["Location"],
+            reverse("forsendelsesportal:template_detail", kwargs=params),
+        )
+
+
+class TemplateDownloadViewTest(
+    TemplateTestMixin, ViewTestMixin, ParametrizedTestCase, TestCase
+):
+    view_class = TemplateDownloadView
+
+    def test_download_current(self):
+        params = {"pk": self.template1.pk}
+        view, response = self.request_get(
+            None,
+            reverse("forsendelsesportal:template_download", kwargs=params),
+            kwargs=params,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response, FileResponse)
+        self.assertEqual(
+            response.headers["Content-Type"], "application/vnd.oasis.opendocument.text"
+        )
+        with self.template1.template_file.open() as fp:
+            known_contents = fp.read()
+
+        downloaded_contents = next(response.streaming_content)
+        self.assertEqual(downloaded_contents, known_contents)
+
+    def test_download_version(self):
+        params = {"pk": self.template1.pk}
+        view, response = self.request_get(
+            None,
+            reverse("forsendelsesportal:template_download", kwargs=params)
+            + "?version=1",
+            kwargs=params,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response, FileResponse)
+        self.assertEqual(
+            response.headers["Content-Type"], "application/vnd.oasis.opendocument.text"
+        )
+        with open(
+            os.path.join(
+                settings.MEDIA_ROOT,
+                self.template1.history.order_by("history_date")[0].template_file,
+            ),
+            "rb",
+        ) as fp:
+            known_contents = fp.read()
+
+        downloaded_contents = next(response.streaming_content)
+        self.assertEqual(downloaded_contents, known_contents)
+
+    @parametrize("version", [("0",), ("-1",), ("1000",), ("foo",)])
+    def test_download_version_fail_index(self, version):
+        params = {"pk": self.template1.pk}
+
+        view, response = self.request_get(
+            None,
+            reverse("forsendelsesportal:template_download", kwargs=params),
+            query={"version": version},
+            kwargs=params,
+        )
+        self.assertEqual(response.status_code, 400)

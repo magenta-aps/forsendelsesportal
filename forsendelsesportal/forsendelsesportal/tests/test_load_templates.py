@@ -1,4 +1,5 @@
 import os
+import time
 from shutil import rmtree
 
 from django.conf import settings
@@ -48,6 +49,7 @@ class LoadTemplateTest(TestCase):
     def test_update_existing(self):
         self.create_file(DocumentType.FINAL_SETTLEMENT, "tmp1.odt", b"testdata1")
         call_command("load_templates", verbosity=0)
+        time.sleep(0.01)
         self.create_file(DocumentType.FINAL_SETTLEMENT, "tmp1.odt", b"testdata2")
         call_command("load_templates", verbosity=0)
         template = Template.objects.order_by("-pk").first()
@@ -66,6 +68,7 @@ class LoadTemplateTest(TestCase):
         # Contents are the same, so checksum will match and we do not update
         self.create_file(DocumentType.FINAL_SETTLEMENT, "tmp1.odt", b"testdata")
         call_command("load_templates", verbosity=0)
+        time.sleep(0.01)
         self.create_file(DocumentType.FINAL_SETTLEMENT, "tmp1.odt", b"testdata")
         call_command("load_templates", verbosity=0)
         template = Template.objects.order_by("-pk").first()
@@ -85,6 +88,7 @@ class LoadTemplateTest(TestCase):
             DocumentType.FINAL_SETTLEMENT, "tmp1.odt", b"testdata1"
         )
         call_command("load_templates", verbosity=0)
+        time.sleep(0.01)
         path2 = self.create_file(
             DocumentType.FINAL_SETTLEMENT, "tmp1.odt", b"testdata2"
         )

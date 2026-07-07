@@ -1,5 +1,5 @@
 from io import BytesIO
-from typing import Any, Tuple
+from typing import Any, Dict, Tuple
 
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import File
@@ -12,7 +12,6 @@ from django.http import (
 from django.test import RequestFactory
 from django.test import TestCase as TestCaseBase
 from django.test import override_settings
-from django.utils import timezone
 from django.views.generic import TemplateView
 from login.models import User
 
@@ -35,42 +34,50 @@ class TestCase(TestCaseBase):
 class TemplateTestMixin:
 
     @classmethod
+    def create_template_with_versions(cls, content_base: str, versions: int):
+        if versions < 1:
+            raise ValueError()
+        files = [
+            File(BytesIO(f"{content_base}_{i}".encode("utf-8")), name="template.odt")
+            for i in range(1, versions + 1)
+        ]
+        template = Template.objects.create(
+            type=DocumentType.FINAL_SETTLEMENT,
+            template_file=files[0],
+        )
+        for file in files[1:]:
+            template.template_file = file
+            template.save()
+        return template
+
+    @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
-        cls.template1 = Template.objects.create(
-            type=DocumentType.FINAL_SETTLEMENT,
-            template_file=File(
-                BytesIO("Årsopgørelse".encode("utf-8")), name="template.odt"
-            ),
-            modification_time=timezone.now(),
-        )
+        cls.template1 = cls.create_template_with_versions("Årsopgørelse", 3)
+
         cls.template2 = Template.objects.create(
             type=DocumentType.TAX_CARD,
             template_file=File(
                 BytesIO("Skattekort".encode("utf-8")), name="template.odt"
             ),
-            modification_time=timezone.now(),
         )
         cls.template3 = Template.objects.create(
             type=DocumentType.INFORMATION_LETTER,
             template_file=File(
                 BytesIO("Informationsbrev".encode("utf-8")), name="template.odt"
             ),
-            modification_time=timezone.now(),
         )
         cls.template4 = Template.objects.create(
             type=DocumentType.ADVANCE_TAX_REGISTRATON,
             template_file=File(
                 BytesIO("Forskudsopgørelse".encode("utf-8")), name="template.odt"
             ),
-            modification_time=timezone.now(),
         )
         cls.template5 = Template.objects.create(
             type=DocumentType.TAX_RETURN,
             template_file=File(
                 BytesIO("Selvangivelse".encode("utf-8")), name="template.odt"
             ),
-            modification_time=timezone.now(),
         )
 
 
@@ -106,23 +113,51 @@ class ViewTestMixin:
         super().setUpClass()
         cls.request_factory = RequestFactory()
 
-    def view(self, user: User, path: str = "", **params: Any) -> TemplateView:
-        request = self.request_factory.get(path, data=params)
+    def view(
+        self,
+        user: User,
+        path: str = "",
+        query: Dict[str, Any] | None = None,
+        **params: Any,
+    ) -> TemplateView:
+        request = self.request_factory.get(path, query_params=query)
         request.user = user
         view = self.view_class()
         view.setup(request, **params)
         return view
 
     def request_get(
-        self, user: User = None, path: str = "", **params: Any
+        self,
+        user: User = None,
+        path: str = "",
+        query: Dict[str, Any] | None = None,
+        kwargs: Dict[str, Any] | None = None,
     ) -> Tuple[TemplateView, HttpResponse]:
-        view = self.view(user, path, **params)
+        if kwargs is None:
+            kwargs = {}
+        view = self.view(user, path, query=query, **kwargs)
         try:
-            response = view.dispatch(view.request, **params)
+            response = view.dispatch(view.request, **kwargs)
         except Http404:
             response = HttpResponseNotFound()
         except PermissionDenied:
             response = HttpResponseForbidden()
+        return view, response
+
+    def request_post(
+        self,
+        user: User = None,
+        path: str = "",
+        data: Dict[str, Any] | None = None,
+        **params: Any,
+    ) -> Tuple[TemplateView, HttpResponse]:
+        if data is None:
+            data = {}
+        request = self.request_factory.post(path, data)
+        request.user = user
+        view = self.view_class()
+        view.setup(request, **params)
+        response = view.dispatch(request, **data)
         return view, response
 
     @staticmethod

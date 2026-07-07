@@ -1,0 +1,42 @@
+{% extends "forsendelsesportal/base.html" %}
+{% load i18n %}
+
+{% load django_bootstrap5 %}
+{% load render_table from django_tables2 %}
+{% load static %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'forsendelsesportal:template_list' %}">{% translate "Skabeloner" %}</a></li>
+<li class="breadcrumb-item">{{object.document_type.label}}</li>
+{% endblock %}
+
+{% block content %}
+
+<h2>{% translate "Aktuel version" %}</h2>
+<div class="mt-1 mb-3">
+<a id="current_version_download" href="{% url 'forsendelsesportal:template_download' pk=object.pk %}" class="btn btn-primary">
+    {% translate "Download" %}
+</a>
+</div>
+
+<h2>{% translate "Upload ny version" %}</h2>
+<div class="mt-1 mb-3">
+    <form action="" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="row mb-3">
+            <div class="col-sm-12 col-md-9 col-lg-6">
+                 <div class="input-group">
+                    {{form.template_file}}
+                    <button type="submit" class="btn btn-primary">{% translate "Gem" %}</button>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<h2>{% translate "Alle versioner" %}</h2>
+<div class="mt-1 mb-3">
+{% render_table table %}
+</div>
+
+{% endblock %}

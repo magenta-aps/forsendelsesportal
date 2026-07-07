@@ -17,6 +17,10 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+#: forsendelsesportal/forms.py
+msgid "Indlæs ny version"
+msgstr ""
+
 #: forsendelsesportal/models.py
 msgid "Årsopgørelse"
 msgstr ""
@@ -69,10 +73,44 @@ msgstr ""
 msgid "Handlinger"
 msgstr ""
 
+#: forsendelsesportal/tables.py
+msgid "Version"
+msgstr ""
+
+#: forsendelsesportal/tables.py
+msgid "Ændringsdato"
+msgstr ""
+
+#: forsendelsesportal/tables.py
+msgid "aktuel version"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
 #: forsendelsesportal/templates/forsendelsesportal/template/list.html
 msgid "Skabeloner"
 msgstr ""
 
-#: forsendelsesportal/templates/forsendelsesportal/template/operations.html
-msgid "Redigér"
+#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
+msgid "Aktuel version"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
+#: forsendelsesportal/templates/forsendelsesportal/template/detail_operations.html
+msgid "Download"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
+msgid "Upload ny version"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
+msgid "Gem"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
+msgid "Alle versioner"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/list_operations.html
+msgid "Åbn"
 msgstr ""

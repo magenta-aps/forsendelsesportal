@@ -69,10 +69,6 @@ class Template(models.Model):
         blank=False,
         upload_to=template_path,
     )
-    modification_time = models.DateTimeField(
-        null=False,
-        blank=False,
-    )
 
     class Meta:
         unique_together = [("name", "type")]
@@ -80,6 +76,10 @@ class Template(models.Model):
     @property
     def file_checksum(self) -> bytes:
         return file_checksum(self.template_file)
+
+    @property
+    def document_type(self) -> DocumentType:
+        return DocumentType(self.type)
 
 
 class UserInputFieldQuerySet(QuerySet):

@@ -1,0 +1,4 @@
+{% load i18n %}
+<a class="btn btn-primary" href="{% url 'forsendelsesportal:template_download' pk=object.pk %}?version={{record.annotated_index}}">
+    {% translate "Download" %}
+</a>

@@ -1,6 +1,8 @@
 import os.path
+import subprocess
 import zipfile
 from decimal import Decimal
+from unittest.mock import patch
 
 from lxml import etree
 
@@ -351,3 +353,24 @@ class ODTUtilTest(TestCase):
             str(ctx.exception),
             "Attempting to evaluate variable with no definition in context",
         )
+
+    def test_to_pdf(self):
+        rendered_odt = os.path.join(self.resources_dir, "template.rendered.odt")
+        odt_path_map = {"Lars": rendered_odt}
+        with patch.object(subprocess, "run") as subprocess_mock:
+            out_dir, pdf_path_map = ODTUtil.to_pdf(odt_path_map)
+            subprocess_mock.assert_called_once_with(
+                [
+                    "libreoffice",
+                    "--headless",
+                    "--convert-to",
+                    "pdf",
+                    "--outdir",
+                    out_dir.name,
+                    *odt_path_map.values(),
+                ]
+            )
+            self.assertEqual(
+                pdf_path_map,
+                {"Lars": os.path.join(out_dir.name, "template.rendered.pdf")},
+            )

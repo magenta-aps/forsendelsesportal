@@ -21,9 +21,9 @@ RUN mkdir /app && \
     useradd --uid 75200 --no-log-init --create-home --system --gid forsendelsesportal --groups certificate_exporter forsendelsesportal && \
     chown -R forsendelsesportal:forsendelsesportal /static /storage /tmp/storage-test
 
-# Font cache for pdf generation
-RUN mkdir -p /home/forsendelsesportal/.cache/fontconfig && \
-    chown -R forsendelsesportal /home/forsendelsesportal/.cache/fontconfig
+# libreoffice directories
+RUN mkdir -p /home/forsendelsesportal/.cache/fontconfig /home/forsendelsesportal/.cache/dconf /home/forsendelsesportal/.config/libreoffice && \
+    chown -R forsendelsesportal /home/forsendelsesportal/.cache/fontconfig /home/forsendelsesportal/.cache/dconf /home/forsendelsesportal/.config/libreoffice
 
 # supercronic
 RUN curl -fsSLO "$SUPERCRONIC_URL" && \
@@ -37,7 +37,8 @@ COPY ./docker/postgresql.gpg /etc/apt/trusted.gpg.d/postgresql.gpg
 RUN sh -c 'echo "deb http://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list' && \
     apt-get update && \
     apt-get install -y --no-install-recommends \
-        gettext graphviz libxmlsec1-dev xmlsec1 libssl-dev libsasl2-dev postgresql-client-common postgresql-client-16 logrotate && \
+        gettext graphviz libxmlsec1-dev xmlsec1 libssl-dev libsasl2-dev postgresql-client-common postgresql-client-16 logrotate \
+        libreoffice-writer-nogui libreoffice-java-common default-jre && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt /app/requirements.txt

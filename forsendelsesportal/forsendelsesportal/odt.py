@@ -1,5 +1,6 @@
 import os
 import re
+import subprocess
 import zipfile
 from copy import deepcopy
 from datetime import date, datetime
@@ -279,3 +280,27 @@ class ODTUtil:
                     )
                     out_files[key] = out_filename
         return out_dir, out_files
+
+    @staticmethod
+    def to_pdf(
+        odt_path_map: Dict[str, str],
+    ) -> Tuple[TemporaryDirectory, Dict[str, str]]:
+        out_dir = TemporaryDirectory(dir=settings.MEDIA_ROOT)
+        subprocess.run(
+            [
+                "libreoffice",
+                "--headless",
+                "--convert-to",
+                "pdf",
+                "--outdir",
+                out_dir.name,
+                *odt_path_map.values(),
+            ]
+        )
+        pdf_path_map: Dict[str, str] = {}
+        for key, odt_path in odt_path_map.items():
+            pdf_path = os.path.join(
+                out_dir.name, os.path.basename(odt_path).rsplit(".", 1)[0] + ".pdf"
+            )
+            pdf_path_map[key] = pdf_path
+        return out_dir, pdf_path_map

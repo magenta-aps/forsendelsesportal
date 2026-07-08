@@ -22,7 +22,11 @@ from forsendelsesportal.views import (
 
 
 class TemplateModelTest(TemplateTestMixin, TestCase):
-    pass
+    def test_full_path(self):
+        self.assertTrue(
+            self.template1.full_path.startswith,
+            "/tmp/storage-test/message_templates/FS/template",
+        )
 
 
 class TemplateListViewTest(TemplateTestMixin, ViewTestMixin, TestCase):

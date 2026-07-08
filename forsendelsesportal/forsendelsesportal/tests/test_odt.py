@@ -1,0 +1,353 @@
+import os.path
+import zipfile
+from decimal import Decimal
+
+from lxml import etree
+
+from forsendelsesportal.odt import ODTUtil
+from forsendelsesportal.tests.base import TestCase
+
+
+class ODTUtilTest(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.resources_dir = os.path.join(os.path.dirname(__file__), "resources")
+
+    def test_condition_parser_eq(self):
+        self.assertTrue(
+            ODTUtil.condition_parser.parse('foo == "bar"').eval({"foo": "bar"})
+        )
+        self.assertTrue(
+            ODTUtil.condition_parser.parse('foo EQ "bar"').eval({"foo": "bar"})
+        )
+        self.assertFalse(
+            ODTUtil.condition_parser.parse('foo == "bar"').eval({"foo": "bat"})
+        )
+        self.assertFalse(
+            ODTUtil.condition_parser.parse('foo == "bar"').eval({"foo": "Bar"})
+        )
+        self.assertTrue(
+            ODTUtil.condition_parser.parse("foo == bar").eval(
+                {"foo": "hej", "bar": "hej"}
+            )
+        )
+        self.assertTrue(ODTUtil.condition_parser.parse("foo == 3").eval({"foo": 3}))
+        self.assertTrue(
+            ODTUtil.condition_parser.parse("foo == 3.14").eval({"foo": Decimal("3.14")})
+        )
+        self.assertFalse(
+            ODTUtil.condition_parser.parse('foo == "bar"').eval({"foo": 3})
+        )
+        self.assertFalse(
+            ODTUtil.condition_parser.parse("foo == 3").eval({"foo": "bar"})
+        )
+
+    def test_condition_parser_neq(self):
+        self.assertFalse(
+            ODTUtil.condition_parser.parse('foo != "bar"').eval({"foo": "bar"})
+        )
+        self.assertFalse(
+            ODTUtil.condition_parser.parse('foo NEQ "bar"').eval({"foo": "bar"})
+        )
+        self.assertTrue(
+            ODTUtil.condition_parser.parse('foo != "bar"').eval({"foo": "bat"})
+        )
+        self.assertTrue(
+            ODTUtil.condition_parser.parse('foo != "bar"').eval({"foo": "Bar"})
+        )
+        self.assertFalse(
+            ODTUtil.condition_parser.parse("foo != bar").eval(
+                {"foo": "hej", "bar": "hej"}
+            )
+        )
+        self.assertFalse(ODTUtil.condition_parser.parse("foo != 3").eval({"foo": 3}))
+        self.assertFalse(
+            ODTUtil.condition_parser.parse("foo != 3.14").eval({"foo": Decimal("3.14")})
+        )
+        self.assertTrue(ODTUtil.condition_parser.parse('foo != "bar"').eval({"foo": 3}))
+        self.assertTrue(ODTUtil.condition_parser.parse("foo != 3").eval({"foo": "bar"}))
+
+    def test_condition_parser_gt(self):
+        self.assertTrue(ODTUtil.condition_parser.parse("foo G 4").eval({"foo": 5}))
+        self.assertFalse(ODTUtil.condition_parser.parse("foo G 4").eval({"foo": 4}))
+        self.assertFalse(ODTUtil.condition_parser.parse("foo G 4").eval({"foo": 3}))
+        self.assertFalse(ODTUtil.condition_parser.parse('foo G "bar"').eval({"foo": 3}))
+        self.assertTrue(
+            ODTUtil.condition_parser.parse("foo G 3").eval({"foo": Decimal("3.14")})
+        )
+
+    def test_condition_parser_gte(self):
+        self.assertTrue(ODTUtil.condition_parser.parse("foo GEQ 4").eval({"foo": 5}))
+        self.assertTrue(ODTUtil.condition_parser.parse("foo GEQ 4").eval({"foo": 4}))
+        self.assertFalse(ODTUtil.condition_parser.parse("foo GEQ 4").eval({"foo": 3}))
+        self.assertFalse(
+            ODTUtil.condition_parser.parse('foo GEQ "bar"').eval({"foo": 3})
+        )
+        self.assertTrue(
+            ODTUtil.condition_parser.parse("foo GEQ 3").eval({"foo": Decimal("3.14")})
+        )
+
+    def test_condition_parser_lt(self):
+        self.assertFalse(ODTUtil.condition_parser.parse("foo L 4").eval({"foo": 5}))
+        self.assertFalse(ODTUtil.condition_parser.parse("foo L 4").eval({"foo": 4}))
+        self.assertTrue(ODTUtil.condition_parser.parse("foo L 4").eval({"foo": 3}))
+        self.assertFalse(ODTUtil.condition_parser.parse('foo L "bar"').eval({"foo": 3}))
+        self.assertFalse(
+            ODTUtil.condition_parser.parse("foo L 3").eval({"foo": Decimal("3.14")})
+        )
+
+    def test_condition_parser_lte(self):
+        self.assertFalse(ODTUtil.condition_parser.parse("foo LEQ 4").eval({"foo": 5}))
+        self.assertTrue(ODTUtil.condition_parser.parse("foo LEQ 4").eval({"foo": 4}))
+        self.assertTrue(ODTUtil.condition_parser.parse("foo LEQ 4").eval({"foo": 3}))
+        self.assertFalse(
+            ODTUtil.condition_parser.parse('foo LEQ "bar"').eval({"foo": 3})
+        )
+        self.assertFalse(
+            ODTUtil.condition_parser.parse("foo LEQ 3").eval({"foo": Decimal("3.14")})
+        )
+
+    def test_condition_parser_and(self):
+        self.assertTrue(
+            ODTUtil.condition_parser.parse('foo == "bar" AND num == 42').eval(
+                {"foo": "bar", "num": 42}
+            )
+        )
+        self.assertFalse(
+            ODTUtil.condition_parser.parse('foo == "bar" AND num == 42').eval(
+                {"foo": "bar", "num": 43}
+            )
+        )
+        self.assertFalse(
+            ODTUtil.condition_parser.parse('foo == "bar" AND num == 42').eval(
+                {"foo": "bat", "num": 43}
+            )
+        )
+
+    def test_condition_parser_or(self):
+        self.assertTrue(
+            ODTUtil.condition_parser.parse('foo == "bar" OR num == 42').eval(
+                {"foo": "bar", "num": 42}
+            )
+        )
+        self.assertTrue(
+            ODTUtil.condition_parser.parse('foo == "bar" OR num == 42').eval(
+                {"foo": "bar", "num": 43}
+            )
+        )
+        self.assertFalse(
+            ODTUtil.condition_parser.parse('foo == "bar" OR num == 42').eval(
+                {"foo": "bat", "num": 43}
+            )
+        )
+
+    def test_condition_parser_xor(self):
+        self.assertFalse(
+            ODTUtil.condition_parser.parse('foo == "bar" XOR num == 42').eval(
+                {"foo": "bar", "num": 42}
+            )
+        )
+        self.assertTrue(
+            ODTUtil.condition_parser.parse('foo == "bar" XOR num == 42').eval(
+                {"foo": "bar", "num": 43}
+            )
+        )
+        self.assertTrue(
+            ODTUtil.condition_parser.parse('foo == "bat" XOR num == 43').eval(
+                {"foo": "bar", "num": 43}
+            )
+        )
+        self.assertFalse(
+            ODTUtil.condition_parser.parse('foo == "bar" XOR num == 42').eval(
+                {"foo": "bat", "num": 43}
+            )
+        )
+
+    def test_condition_parser_not(self):
+        self.assertFalse(
+            ODTUtil.condition_parser.parse('foo == "bar" AND NOT num == 42').eval(
+                {"foo": "bar", "num": 42}
+            )
+        )
+        self.assertTrue(
+            ODTUtil.condition_parser.parse('foo == "bar" AND NOT num == 43').eval(
+                {"foo": "bar", "num": 42}
+            )
+        )
+        self.assertFalse(
+            ODTUtil.condition_parser.parse('foo == "bar" AND NOT num == 43').eval(
+                {"foo": "bat", "num": 42}
+            )
+        )
+
+    def test_condition_parser_paren(self):
+        self.assertTrue(
+            ODTUtil.condition_parser.parse(
+                'foo == "bar" AND (num == 42 OR num == 43)'
+            ).eval({"foo": "bar", "num": 42})
+        )
+        self.assertTrue(
+            ODTUtil.condition_parser.parse(
+                'foo == "bar" AND (num == 42 OR num == 43)'
+            ).eval({"foo": "bar", "num": 43})
+        )
+        self.assertFalse(
+            ODTUtil.condition_parser.parse(
+                'foo == "bar" AND NOT (num == 42 OR num == 43)'
+            ).eval({"foo": "bar", "num": 43})
+        )
+        self.assertFalse(
+            ODTUtil.condition_parser.parse(
+                'foo == "bar" AND (num == 42 OR num == 43)'
+            ).eval({"foo": "bat", "num": 42})
+        )
+
+    def test_replace_with_text(self):
+        root = etree.fromstring("<parent>Start<child/>End</parent>")
+        child = root.xpath("//child")[0]
+        ODTUtil.replace_with_text(child, "Middle")
+        self.assertEqual(etree.tostring(root), b"<parent>StartMiddleEnd</parent>")
+
+        root = etree.fromstring("<parent>Start<child1/>Middle1<child2/>End</parent>")
+        child = root.xpath("//child2")[0]
+        ODTUtil.replace_with_text(child, "Middle2")
+        self.assertEqual(
+            etree.tostring(root), b"<parent>Start<child1/>Middle1Middle2End</parent>"
+        )
+
+        root = etree.fromstring("<parent>Start<child1/><child2/>End</parent>")
+        child = root.xpath("//child2")[0]
+        ODTUtil.replace_with_text(child, "Middle")
+        self.assertEqual(
+            etree.tostring(root), b"<parent>Start<child1/>MiddleEnd</parent>"
+        )
+
+    @classmethod
+    def get_odt_xml(cls, filename):
+        with zipfile.ZipFile(filename, "r") as zip_in:
+            return etree.fromstring(zip_in.read("content.xml"))
+
+    def test_render_incorrect_template(self):
+        with self.assertRaises(Exception) as ctx:
+            ODTUtil.render_template(
+                os.path.join(self.resources_dir, "template.failing.odt"),
+                {"test1": {"name": "Lars"}, "test2": {"name": "Peter"}},
+            )
+        self.assertEqual(
+            str(ctx.exception),
+            "ODT file does not contain content.xml in its zip structure",
+        )
+
+    def test_render_template(self):
+        self.create_storage_dir()
+        output_dir, output_files = ODTUtil.render_template(
+            os.path.join(self.resources_dir, "template.odt"),
+            {"test1": {"name": "Lars"}, "test2": {"name": "Peter"}},
+        )
+        try:
+            self.assertEqual(len(os.listdir(output_dir.name)), 2)
+            xml1 = self.get_odt_xml(output_files["test1"])
+            self.assertEqual(
+                len(xml1.xpath("//text:span[text()='Lars']", namespaces=ODTUtil.NS)), 1
+            )
+            self.assertEqual(
+                len(xml1.xpath("//text:span[text()='Peter']", namespaces=ODTUtil.NS)), 0
+            )
+            self.assertEqual(
+                len(
+                    xml1.xpath(
+                        "//text:*[text()='Vis/skjul tekst: Hej Lars']",
+                        namespaces=ODTUtil.NS,
+                    )
+                ),
+                1,
+            )
+            self.assertEqual(
+                len(
+                    xml1.xpath(
+                        "//text:*[text()='Vis/skjul tekst: Du er ikke Lars']",
+                        namespaces=ODTUtil.NS,
+                    )
+                ),
+                0,
+            )
+            self.assertEqual(
+                len(
+                    xml1.xpath(
+                        "//text:p[text()='Dette afsnit er skjult for Lars']",
+                        namespaces=ODTUtil.NS,
+                    )
+                ),
+                0,
+            )
+            self.assertEqual(
+                len(
+                    xml1.xpath(
+                        "//text:p[text()='Kan ses af alle']", namespaces=ODTUtil.NS
+                    )
+                ),
+                1,
+            )
+
+            xml2 = self.get_odt_xml(output_files["test2"])
+            self.assertEqual(
+                len(xml2.xpath("//text:span[text()='Lars']", namespaces=ODTUtil.NS)), 0
+            )
+            self.assertEqual(
+                len(xml2.xpath("//text:span[text()='Peter']", namespaces=ODTUtil.NS)), 2
+            )
+            self.assertEqual(
+                len(
+                    xml2.xpath(
+                        "//text:*[text()='Vis/skjul tekst: Hej Lars']",
+                        namespaces=ODTUtil.NS,
+                    )
+                ),
+                0,
+            )
+            self.assertEqual(
+                len(
+                    xml2.xpath(
+                        "//text:*[text()='Vis/skjul tekst: Du er ikke Lars']",
+                        namespaces=ODTUtil.NS,
+                    )
+                ),
+                1,
+            )
+            self.assertEqual(
+                len(
+                    xml2.xpath(
+                        "//text:p[text()='Dette afsnit er skjult for Lars. ']",
+                        namespaces=ODTUtil.NS,
+                    )
+                ),
+                1,
+            )
+            section = xml2.xpath(
+                "//text:p[text()='Dette afsnit er skjult for Lars. ']",
+                namespaces=ODTUtil.NS,
+            )[0]
+            self.assertEqual(section.getchildren()[0].text, "Det ses nu af ")
+            self.assertEqual(section.getchildren()[1].text, "Peter")
+            self.assertEqual(
+                len(
+                    xml2.xpath(
+                        "//text:p[text()='Kan ses af alle']", namespaces=ODTUtil.NS
+                    )
+                ),
+                1,
+            )
+        finally:
+            output_dir.cleanup()
+
+    def test_render_template_incomplete_context(self):
+        with self.assertRaises(Exception) as ctx:
+            ODTUtil.render_template(
+                os.path.join(self.resources_dir, "template.odt"), {"test1": {}}
+            )
+        self.assertEqual(
+            str(ctx.exception),
+            "Attempting to evaluate variable with no definition in context",
+        )

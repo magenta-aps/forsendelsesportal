@@ -10,7 +10,6 @@ services:
       - "443:443"
       - "8080:8080" # Traefik Dashboard
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./dev-environment/cert:/ssl:ro
       - ./dev-environment/traefik_static.yaml:/etc/traefik/traefik.yaml:ro
       - ./dev-environment/traefik_dynamic/:/etc/traefik/dynamic/:ro
@@ -36,6 +35,7 @@ services:
       - ./fixtures/:/data:ro
       - file-data:/storage:rw
       - font-cache:/home/forsendelsesportal/.cache:rw
+      - test-data:/tmp/storage-test:rw
     environment:
       - MAKE_MIGRATIONS=true
       - MIGRATE=true
@@ -69,6 +69,7 @@ services:
       - ./dev-environment/cert:/ssl:ro
       - ./mypy.ini:/mypy.ini:ro
       - file-data:/storage:rw
+      - test-data:/tmp/storage-test:rw
       - font-cache:/home/forsendelsesportal/.cache:rw
     environment:
       - ECHO_INTERFACE=http://localhost:8150
@@ -129,6 +130,7 @@ volumes:
   postgres-var:
   file-data:
   font-cache:
+  test-data:
 
 networks:
   default:

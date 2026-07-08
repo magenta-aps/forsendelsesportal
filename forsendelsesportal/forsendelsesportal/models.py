@@ -1,11 +1,18 @@
+import os.path
+from datetime import date, datetime
 from hashlib import sha256
+from tempfile import TemporaryDirectory
+from typing import Dict, Tuple
 
+from django.conf import settings
 from django.core.files.base import File
 from django.db import models
 from django.db.models import QuerySet
 from django.db.models.enums import TextChoices
 from django.utils.translation import gettext_lazy as _
 from simple_history.models import HistoricalRecords
+
+from forsendelsesportal.odt import ODTUtil
 
 
 class DocumentType(models.TextChoices):
@@ -80,6 +87,19 @@ class Template(models.Model):
     @property
     def document_type(self) -> DocumentType:
         return DocumentType(self.type)
+
+    @property
+    def full_path(self):
+        return os.path.join(settings.MEDIA_ROOT, self.template_file.path)
+
+    def render(
+        self,
+        contexts: Dict[
+            str, Dict[str, str | int | float | bool | None | date | datetime]
+        ],
+    ) -> Tuple[TemporaryDirectory, Dict[str, str]]:  # pragma: no cover
+        return ODTUtil.render_template(self.full_path, contexts)
+        # TODO: pdf
 
 
 class UserInputFieldQuerySet(QuerySet):

@@ -1,3 +1,4 @@
+import os
 from io import BytesIO
 from typing import Any, Dict, Tuple
 
@@ -28,7 +29,10 @@ TEST_STORAGE = "/tmp/storage-test"
 
 @override_settings(MEDIA_ROOT=TEST_STORAGE)
 class TestCase(TestCaseBase):
-    pass
+
+    @classmethod
+    def create_storage_dir(cls):
+        os.makedirs(TEST_STORAGE, exist_ok=True)
 
 
 class TemplateTestMixin:

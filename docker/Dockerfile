@@ -14,12 +14,12 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN mkdir /app && \
     mkdir /static && \
     mkdir -p /storage && \
+    mkdir -p /tmp/storage-test && \
     #gid/uid from salt
     groupadd --gid 75200 --system forsendelsesportal && \
     groupadd --gid 75100 --system certificate_exporter && \
     useradd --uid 75200 --no-log-init --create-home --system --gid forsendelsesportal --groups certificate_exporter forsendelsesportal && \
-    chown -R forsendelsesportal:forsendelsesportal /static && \
-    chown -R forsendelsesportal:forsendelsesportal /storage
+    chown -R forsendelsesportal:forsendelsesportal /static /storage /tmp/storage-test
 
 # Font cache for pdf generation
 RUN mkdir -p /home/forsendelsesportal/.cache/fontconfig && \

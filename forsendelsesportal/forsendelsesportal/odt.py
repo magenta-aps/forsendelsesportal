@@ -1,0 +1,281 @@
+import os
+import re
+import zipfile
+from copy import deepcopy
+from datetime import date, datetime
+from decimal import Decimal
+from tempfile import TemporaryDirectory
+from typing import Dict, List, Tuple
+
+from django.conf import settings
+from lxml import etree
+from lxml.etree import Element
+from openexpressions.ExpressionNodes import (
+    BinOp,
+    Int,
+    Operand,
+    Paren,
+    UnOp,
+    Var,
+)
+from openexpressions.Parser import Parser
+
+
+class ODTUtil:
+
+    NS = {
+        "office": "urn:oasis:names:tc:opendocument:xmlns:office:1.0",
+        "text": "urn:oasis:names:tc:opendocument:xmlns:text:1.0",
+        "ooow": "http://openoffice.org/2004/writer",
+    }
+
+    @staticmethod
+    def ns_attr(namespace: str, attr_name: str) -> str:
+        return "{" + ODTUtil.NS[namespace] + "}" + attr_name
+
+    @staticmethod
+    def replace_with_text(element: Element, text: str):
+        parent = element.getparent()
+        idx = parent.index(element)
+        if idx == 0:
+            if parent.text is None:
+                parent.text = ""
+            parent.text += text + (element.tail or "")
+        else:
+            prev_sibling = parent[idx - 1]
+            if prev_sibling.tail is None:
+                prev_sibling.tail = ""
+            prev_sibling.tail += text + (element.tail or "")
+        parent.remove(element)
+
+    class String(Operand):
+        identifier = r"\"[^\"]*\""
+
+        def __init__(self, image: str):
+            super().__init__(image[1:-1])
+
+        def eval(self, context=None):
+            return self.val
+
+    class Dec(Operand):
+        identifier = r"\d*\.\d+"  # TODO: Skal vi bruge komma i stedet for punktum?
+
+        def __init__(self, image: str):
+            super().__init__(Decimal(image))
+
+        def eval(self, context=None):
+            return self.val
+
+    # Operators according to
+    # https://help.libreoffice.org/latest/en-US/text/swriter/02/14020000.html
+    class Equal(BinOp):
+        identifier = r"EQ|=="
+
+        def eval(self, context=None):
+            left = self.left.eval(context)
+            right = self.right.eval(context)
+            return left == right
+
+    class NotEqual(BinOp):
+        identifier = r"NEQ|!="
+
+        def eval(self, context=None):
+            left = self.left.eval(context)
+            right = self.right.eval(context)
+            return left != right
+
+    class Greater(BinOp):
+        identifier = r"G"
+
+        def eval(self, context=None):
+            left = self.left.eval(context)
+            right = self.right.eval(context)
+            try:
+                return left > right
+            except TypeError:
+                return False
+
+    class GreaterEqual(BinOp):
+        identifier = r"GEQ"
+
+        def eval(self, context=None):
+            left = self.left.eval(context)
+            right = self.right.eval(context)
+            try:
+                return left >= right
+            except TypeError:
+                return False
+
+    class Less(BinOp):
+        identifier = r"L"
+
+        def eval(self, context=None):
+            left = self.left.eval(context)
+            right = self.right.eval(context)
+            try:
+                return left < right
+            except TypeError:
+                return False
+
+    class LessEqual(BinOp):
+        identifier = r"LEQ"
+
+        def eval(self, context=None):
+            left = self.left.eval(context)
+            right = self.right.eval(context)
+            try:
+                return left <= right
+            except TypeError:
+                return False
+
+    class Not(UnOp):
+        identifier = r"NOT|!"
+
+        def eval(self, context=None):
+            return not self.expr.eval(context)
+
+    class And(BinOp):
+        identifier = r"AND"
+
+        def eval(self, context=None):
+            return self.left.eval(context) and self.right.eval(context)
+
+    class Or(BinOp):
+        identifier = r"OR"
+
+        def eval(self, context=None):
+            return self.left.eval(context) or self.right.eval(context)
+
+    class Xor(BinOp):
+        identifier = r"XOR"
+
+        def eval(self, context=None):
+            return bool(self.left.eval(context)) != bool(self.right.eval(context))
+
+    condition_parser = Parser(
+        mode="empty",
+        custom_operands=(Var, String, Int, Dec),
+        custom_operators=(
+            (Equal, 50, False),
+            (NotEqual, 50, False),
+            (GreaterEqual, 50, False),
+            (Greater, 50, False),
+            (LessEqual, 50, False),
+            (Less, 50, False),
+            (Not, 700, False),
+            (Xor, 800, False),
+            (And, 900, False),
+            (Or, 1000, False),
+            (Paren, 10000, False),
+        ),
+    )
+
+    @staticmethod
+    def render_template(
+        odt_path: str,
+        contexts: Dict[
+            str, Dict[str, str | int | float | bool | None | date | datetime]
+        ],
+    ) -> Tuple[TemporaryDirectory, Dict[str, str]]:
+        # Output will be a TemporaryDirectory with
+        # one odt file for each item in `contexts`, named by the keys of that dict.
+        # Make sure you call cleanup() on the output dir after
+        # you've copied the files to where you need them.
+
+        name_attr = ODTUtil.ns_attr("text", "name")
+        condition_attr = ODTUtil.ns_attr("text", "condition")
+        display_attr = ODTUtil.ns_attr("text", "display")
+        true_attr = ODTUtil.ns_attr("text", "string-value-if-true")
+        false_attr = ODTUtil.ns_attr("text", "string-value-if-false")
+        content_filename = "content.xml"
+
+        out_dir = TemporaryDirectory(dir=settings.MEDIA_ROOT)
+        out_files = {}
+
+        with zipfile.ZipFile(odt_path, "r") as zip_in:
+
+            if content_filename not in zip_in.namelist():
+                raise Exception(
+                    "ODT file does not contain content.xml in its zip structure"
+                )
+
+            # Get ElementTree from content.xml
+            content_item = zip_in.getinfo(content_filename)
+            root_base = etree.fromstring(zip_in.read(content_filename))
+
+            # Get other files, store in list
+            file_buffer: List[Tuple[zipfile.ZipInfo, bytes]] = []
+            for item in zip_in.infolist():
+                if item.filename != content_filename:
+                    file_buffer.append((item, zip_in.read(item.filename)))
+
+            for key, context in contexts.items():
+                out_filename = os.path.join(out_dir.name, f"{key}.odt")
+                with zipfile.ZipFile(out_filename, "w") as zip_out:
+
+                    # Write other files to new zip
+                    for item, buffer in file_buffer:
+                        zip_out.writestr(item, buffer)
+
+                    # Copy and modify ElementTree
+                    root = deepcopy(root_base)
+
+                    # Get declared variables in document
+                    declared_variables = set()
+                    for field in root.xpath(
+                        "//text:user-field-decl", namespaces=ODTUtil.NS
+                    ):
+                        declared_variables.add(field.get(name_attr))
+
+                    # Get placeholder fields, check that variable is
+                    # declared and in context, and substitute with context value
+                    for field in root.xpath(
+                        "//text:user-field-get", namespaces=ODTUtil.NS
+                    ):
+                        variable_name = field.get(name_attr)
+                        if (
+                            variable_name in declared_variables
+                            and variable_name in context
+                        ):
+                            ODTUtil.replace_with_text(
+                                field, str(context[variable_name])
+                            )
+
+                    # Find conditional texts, evaluate condition,
+                    # and substitute with true-value or false-value
+                    for field in root.xpath(
+                        "//text:conditional-text", namespaces=ODTUtil.NS
+                    ):
+                        condition = field.get(condition_attr)
+                        condition = re.sub("^ooow:", "", condition)
+                        true_val = field.get(true_attr)
+                        false_val = field.get(false_attr)
+
+                        outcome = ODTUtil.condition_parser.parse(condition).eval(
+                            context
+                        )
+                        ODTUtil.replace_with_text(
+                            field, true_val if outcome else false_val
+                        )
+
+                    for field in root.xpath(
+                        "//text:section[@text:display='condition']",
+                        namespaces=ODTUtil.NS,
+                    ):
+                        condition = field.get(condition_attr)
+                        condition = re.sub("^ooow:", "", condition)
+                        if ODTUtil.condition_parser.parse(condition).eval(context):
+                            # Condition is true, hide section
+                            field.getparent().remove(field)
+                        else:
+                            # Condition is false, show section
+                            field.attrib.pop(condition_attr, None)
+                            field.attrib.pop(display_attr, None)
+
+                    # Write modified xml tree to content.xml in output zipfile
+                    zip_out.writestr(
+                        content_item,
+                        etree.tostring(root, xml_declaration=True, encoding="UTF-8"),
+                    )
+                    out_files[key] = out_filename
+        return out_dir, out_files

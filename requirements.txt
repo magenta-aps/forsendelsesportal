@@ -24,9 +24,11 @@ django-two-factor-auth==1.18.1
 gunicorn==26.0.0
 mypy==2.2.0
 mypy-extensions==1.1.0
+lxml==6.1.1
+openexpressions==1.4
 psycopg==3.3.4
-tblib==3.2.2
 requests==2.34.2
+tblib==3.2.2
 types-requests==2.33.0.20260518
 unittest-parametrize==1.8.0
 whitenoise==6.12.0

@@ -1,0 +1,31 @@
+{
+  "data": [
+    {
+      "cpr": "0000000001",
+      "taxYear": 2022,
+      "personalDeduction": 48000.0,
+      "useDeduction": 10000,
+      "businessShareResult": 0.0,
+      "oldDebtPlusInterest": 0.0,
+      "grossWithoutCatchsale": 0.0,
+      "grossWithCatchsale": 0.0,
+      "empName": "Nukissiorfiit",
+      "empDepartment": "001",
+      "empDepartmentFullname": "Nukissiorfiit",
+      "deductionPerDay": 159.0,
+      "deductionPerWeek": 1115.0,
+      "deductionPerMonth": 4833.0,
+      "freeCardAmount": 100.0,
+      "taxPercent": 42,
+      "catchSalePercent": 0,
+      "sentToEmployer": 1,
+      "validDate": "2022-01-01T00:00:00",
+      "regDate": "2022-01-01T00:00:00"
+    }
+  ],
+  "message": "https://localhost:44311/api/taxcard/get/2703286723/2022 | cpr: 0000000001 | year: 2022",
+  "chunk": 1,
+  "chunkSize": 1,
+  "totalChunks": 1,
+  "totalRecordsInChunks": 1
+}

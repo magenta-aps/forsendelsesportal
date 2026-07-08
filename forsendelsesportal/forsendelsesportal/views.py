@@ -4,7 +4,7 @@ from django.conf import settings
 from django.core.files.base import File
 from django.db.models import Count, F, Window
 from django.db.models.functions import DenseRank
-from django.http.response import FileResponse, HttpResponseBadRequest
+from django.http.response import FileResponse, HttpResponseBadRequest, JsonResponse
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.http import urlencode
@@ -14,7 +14,12 @@ from django.views.generic.detail import BaseDetailView, DetailView
 from django_tables2 import SingleTableMixin, SingleTableView
 from login.view_mixins import LoginRequiredMixin
 
-from forsendelsesportal.forms import TemplateForm, TemplateRenderForm
+from forsendelsesportal.clients.eskat import EskatClient
+from forsendelsesportal.forms import (
+    TemplateForm,
+    TemplatePresetForm,
+    TemplateRenderForm,
+)
 from forsendelsesportal.models import Template
 from forsendelsesportal.tables import TemplateTable, TemplateVersionTable
 from forsendelsesportal.util import opt_int
@@ -96,6 +101,11 @@ class TemplateRenderFormView(DetailView, FormView):
     form_class = TemplateRenderForm
     template_name = "forsendelsesportal/template/render.html"
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["eskat_preset"] = EskatClient.get_dummy_cprs()
+        return kwargs
+
     def post(self, request, *args, **kwargs):
         self.object = self.get_object()
         return super().post(request, *args, **kwargs)
@@ -104,7 +114,13 @@ class TemplateRenderFormView(DetailView, FormView):
         pdf_url = (
             reverse("forsendelsesportal:template_render", kwargs={"pk": self.object.pk})
             + "?"
-            + urlencode(form.cleaned_data)
+            + urlencode(
+                {
+                    key: value
+                    for key, value in form.cleaned_data.items()
+                    if value not in (None, "")
+                }
+            )
         )
         return self.render_to_response(
             self.get_context_data(form=form, pdf_url=pdf_url)
@@ -136,3 +152,16 @@ class TemplateRenderOutputView(DetailView, GetFormView):
             )
         finally:
             temp_dir.cleanup()
+
+
+class TemplateRenderPresetView(FormView):
+    form_class = TemplatePresetForm
+
+    def form_valid(self, form):
+        eskat = form.cleaned_data["eskat"]
+        if eskat:
+            output = {}
+            for response in EskatClient.load_dummy_data(eskat):
+                output.update(response.to_dict())
+            return JsonResponse(output)
+        return JsonResponse({})

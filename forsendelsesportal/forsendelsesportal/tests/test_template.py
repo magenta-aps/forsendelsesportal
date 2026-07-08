@@ -1,3 +1,5 @@
+import dataclasses
+import json
 import os
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -6,11 +8,14 @@ from bs4 import BeautifulSoup
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import FileResponse
+from django.http.response import JsonResponse
+from django.test import override_settings
 from django.urls import reverse
 from django.utils.formats import localize
 from django.utils.timezone import get_default_timezone
 from unittest_parametrize import ParametrizedTestCase, parametrize
 
+from forsendelsesportal.data import EskatReportF4
 from forsendelsesportal.models import Template
 from forsendelsesportal.tests.base import (
     TemplateTestMixin,
@@ -23,6 +28,7 @@ from forsendelsesportal.views import (
     TemplateListView,
     TemplateRenderFormView,
     TemplateRenderOutputView,
+    TemplateRenderPresetView,
 )
 
 
@@ -189,6 +195,7 @@ class TemplateDownloadViewTest(
         self.assertEqual(response.status_code, 400)
 
 
+@override_settings(FIXTURES_FOLDER=TestCase.resources_dir)
 class TemplateRenderFormViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
     view_class = TemplateRenderFormView
     #
@@ -238,6 +245,7 @@ class TemplateRenderFormViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
         )
 
 
+@override_settings(FIXTURES_FOLDER=TestCase.resources_dir)
 class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
     view_class = TemplateRenderOutputView
 
@@ -256,8 +264,62 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
                 + "?name=Lars",
                 kwargs=params,
             )
-            mock_render.assert_called_once_with(
-                {"default": {"name": "Lars"}}, version=None
-            )
+            expected = {
+                field.name: "" if field.type is str else None
+                for field in dataclasses.fields(EskatReportF4)
+            }
+            expected.update({"eskat": "", "name": "Lars"})
+            mock_render.assert_called_once_with({"default": expected}, version=None)
             self.assertFalse(os.path.exists(temp_dir.name))
             self.assertEqual(list(response)[0], b"Rendered output")
+
+
+@override_settings(FIXTURES_FOLDER=TestCase.resources_dir)
+class TemplateRenderPresetViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
+    view_class = TemplateRenderPresetView
+
+    def test_get(self):
+        params = {"pk": self.template1.pk}
+        view, response = self.request_post(
+            None,
+            reverse("forsendelsesportal:template_preset", kwargs=params),
+            {"eskat": "0000000001"},
+            **params,
+        )
+        self.assertTrue(isinstance(response, JsonResponse))
+        data = json.loads(response.content)
+        self.assertEqual(
+            data,
+            {
+                "cpr": "0000000001",
+                "tax_year": 2022,
+                "personal_deduction": "48000.0",
+                "use_deductionion": "10000",
+                "business_share_result": "0.0",
+                "old_debt_plus_interest": "0.0",
+                "gross_without_catchsale": "0.0",
+                "gross_with_catchsale": "0.0",
+                "emp_name": "Nukissiorfiit",
+                "emp_department": "001",
+                "emp_department_full_name": "Nukissiorfiit",
+                "deduction_per_day": "159.0",
+                "deduction_per_week": "1115.0",
+                "deduction_per_month": "4833.0",
+                "free_card_amount": "100.0",
+                "tax_percent": 42,
+                "valid_date": "2022-01-01T00:00:00",
+                "reg_date": "2022-01-01T00:00:00",
+            },
+        )
+
+    def test_get_empty(self):
+        params = {"pk": self.template1.pk}
+        view, response = self.request_post(
+            None,
+            reverse("forsendelsesportal:template_preset", kwargs=params),
+            {"eskat": ""},
+            **params,
+        )
+        self.assertTrue(isinstance(response, JsonResponse))
+        data = json.loads(response.content)
+        self.assertEqual(data, {})

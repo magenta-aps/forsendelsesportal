@@ -234,7 +234,7 @@ class ODTUtilTest(TestCase):
     def test_render_incorrect_template(self):
         with self.assertRaises(Exception) as ctx:
             ODTUtil.render_template(
-                os.path.join(self.resources_dir, "template.failing.odt"),
+                os.path.join(self.resources_dir, "templates", "template.failing.odt"),
                 {"test1": {"name": "Lars"}, "test2": {"name": "Peter"}},
             )
         self.assertEqual(
@@ -245,7 +245,7 @@ class ODTUtilTest(TestCase):
     def test_render_template(self):
         self.create_storage_dir()
         output_dir, output_files = ODTUtil.render_template(
-            os.path.join(self.resources_dir, "template.odt"),
+            os.path.join(self.resources_dir, "templates", "template.odt"),
             {"test1": {"name": "Lars"}, "test2": {"name": "Peter"}},
         )
         try:
@@ -347,7 +347,8 @@ class ODTUtilTest(TestCase):
     def test_render_template_incomplete_context(self):
         with self.assertRaises(Exception) as ctx:
             ODTUtil.render_template(
-                os.path.join(self.resources_dir, "template.odt"), {"test1": {}}
+                os.path.join(self.resources_dir, "templates", "template.odt"),
+                {"test1": {}},
             )
         self.assertEqual(
             str(ctx.exception),
@@ -355,7 +356,9 @@ class ODTUtilTest(TestCase):
         )
 
     def test_to_pdf(self):
-        rendered_odt = os.path.join(self.resources_dir, "template.rendered.odt")
+        rendered_odt = os.path.join(
+            self.resources_dir, "templates", "template.rendered.odt"
+        )
         odt_path_map = {"Lars": rendered_odt}
         with patch.object(subprocess, "run") as subprocess_mock:
             out_dir, pdf_path_map = ODTUtil.to_pdf(odt_path_map)

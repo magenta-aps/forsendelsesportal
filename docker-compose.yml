@@ -34,7 +34,6 @@ services:
       - ./forsendelsesportal/:/app
       - ./fixtures/:/data:ro
       - file-data:/storage:rw
-      - font-cache:/home/forsendelsesportal/.cache:rw
       - test-data:/tmp/storage-test:rw
     environment:
       - MAKE_MIGRATIONS=true
@@ -70,7 +69,10 @@ services:
       - ./mypy.ini:/mypy.ini:ro
       - file-data:/storage:rw
       - test-data:/tmp/storage-test:rw
-      - font-cache:/home/forsendelsesportal/.cache:rw
+      - cache-dconf:/home/forsendelsesportal/.cache/dconf:rw
+      - cache-fontconfig:/home/forsendelsesportal/.cache/fontconfig:rw
+      - config-libreoffice:/home/forsendelsesportal/.config/libreoffice:rw
+      - tmp:/tmp:rw
     environment:
       - ECHO_INTERFACE=http://localhost:8150
     networks:
@@ -108,7 +110,10 @@ services:
       - file-data:/storage:ro
       - ./log/cron.log:/log/cron.log:rw
       - ./dev-environment/crontab:/crontab:ro
-      - font-cache:/home/forsendelsesportal/.cache:rw
+      - cache-dconf:/home/forsendelsesportal/.cache/dconf:rw
+      - cache-fontconfig:/home/forsendelsesportal/.cache/fontconfig:rw
+      - config-libreoffice:/home/forsendelsesportal/.config/libreoffice:rw
+      - tmp:/tmp:rw
     environment:
       - PULL_IDP_METADATA=false
       - TEST=false
@@ -129,8 +134,12 @@ volumes:
   postgres-data:
   postgres-var:
   file-data:
-  font-cache:
   test-data:
+  tmp:
+  cache-dconf:
+  cache-fontconfig:
+  config-libreoffice:
+
 
 networks:
   default:

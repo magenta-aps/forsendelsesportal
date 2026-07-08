@@ -98,8 +98,10 @@ class Template(models.Model):
             str, Dict[str, str | int | float | bool | None | date | datetime]
         ],
     ) -> Tuple[TemporaryDirectory, Dict[str, str]]:  # pragma: no cover
-        return ODTUtil.render_template(self.full_path, contexts)
-        # TODO: pdf
+        odt_out_dir, odt_mapping = ODTUtil.render_template(self.full_path, contexts)
+        pdf_out_dir, pdf_mapping = ODTUtil.to_pdf(odt_mapping)
+        odt_out_dir.cleanup()  # Remove odt files and temp dir
+        return pdf_out_dir, pdf_mapping
 
 
 class UserInputFieldQuerySet(QuerySet):

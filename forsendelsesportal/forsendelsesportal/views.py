@@ -6,14 +6,19 @@ from django.db.models import Count, F, Window
 from django.db.models.functions import DenseRank
 from django.http.response import FileResponse, HttpResponseBadRequest
 from django.urls import reverse
-from django.views.generic import TemplateView, UpdateView
-from django.views.generic.detail import BaseDetailView
+from django.utils.decorators import method_decorator
+from django.utils.http import urlencode
+from django.views.decorators.clickjacking import xframe_options_sameorigin
+from django.views.generic import FormView, TemplateView, UpdateView
+from django.views.generic.detail import BaseDetailView, DetailView
 from django_tables2 import SingleTableMixin, SingleTableView
 from login.view_mixins import LoginRequiredMixin
 
-from forsendelsesportal.forms import TemplateForm
+from forsendelsesportal.forms import TemplateForm, TemplateRenderForm
 from forsendelsesportal.models import Template
 from forsendelsesportal.tables import TemplateTable, TemplateVersionTable
+from forsendelsesportal.util import opt_int
+from forsendelsesportal.view_mixins import GetFormView
 
 
 class RootView(LoginRequiredMixin, TemplateView):
@@ -74,10 +79,7 @@ class TemplateDownloadView(BaseDetailView):
                 return HttpResponseBadRequest("Invalid version number")
             try:
                 filepath = os.path.join(
-                    settings.MEDIA_ROOT,
-                    self.object.history.order_by("history_date")[
-                        int(version) - 1
-                    ].template_file,
+                    settings.MEDIA_ROOT, self.object.path(int(version))
                 )
             except IndexError:
                 return HttpResponseBadRequest("Invalid version number")
@@ -87,3 +89,50 @@ class TemplateDownloadView(BaseDetailView):
         return FileResponse(
             streaming_content=file, filename=filename, as_attachment=True
         )
+
+
+class TemplateRenderFormView(DetailView, FormView):
+    model = Template
+    form_class = TemplateRenderForm
+    template_name = "forsendelsesportal/template/render.html"
+
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        pdf_url = (
+            reverse("forsendelsesportal:template_render", kwargs={"pk": self.object.pk})
+            + "?"
+            + urlencode(form.cleaned_data)
+        )
+        return self.render_to_response(
+            self.get_context_data(form=form, pdf_url=pdf_url)
+        )
+
+
+@method_decorator(xframe_options_sameorigin, name="dispatch")
+class TemplateRenderOutputView(DetailView, GetFormView):
+    model = Template
+    form_class = TemplateRenderForm
+
+    def get(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        return super().get(request, *args, **kwargs)
+
+    def render_to_response(self, context, **response_kwargs):
+        form = context["form"]
+        version = opt_int(self.request.GET.get("version"))
+
+        form_data = form.cleaned_data
+        temp_dir, pdf_path_map = self.object.render(
+            {"default": form_data}, version=version
+        )
+        try:
+            pdf_file_path = pdf_path_map["default"]
+            return FileResponse(
+                streaming_content=File(open(pdf_file_path, "rb")),
+                filename="preview.pdf",
+            )
+        finally:
+            temp_dir.cleanup()

@@ -1,0 +1,47 @@
+{% extends "forsendelsesportal/base.html" %}
+{% load i18n %}
+
+{% load django_bootstrap5 %}
+{% load render_table from django_tables2 %}
+{% load static %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'forsendelsesportal:template_list' %}">{% translate "Skabeloner" %}</a></li>
+<li class="breadcrumb-item"><a href="{% url 'forsendelsesportal:template_detail' pk=object.pk %}">{{object.document_type.label}}</a></li>
+<li class="breadcrumb-item">{% translate "Forhåndsvisning" %}</li>
+{% endblock %}
+
+{% block extra_headers %}
+<style nonce="{{request.csp_nonce}}">
+    .content {
+        height: calc(100vh - 9rem);
+    }
+    .content > .row {
+        height: calc(100% - 1rem);
+    }
+    iframe {
+        height: 100%;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="row">
+    <div class="col-3">
+        <form method="post" action="">
+            {% csrf_token %}
+        {% bootstrap_form form %}
+        <button type="submit" class="btn btn-primary">{% translate "Opdatér" %}</button>
+        </form>
+    </div>
+    <div id="pdf-container" class="col-9 card">
+        {% if pdf_url %}
+        <iframe id="pdf-iframe" src="{{pdf_url}}"></iframe>
+        {% else %}
+        {% translate "Udfyld formularen for at se en renderet skabelon" %}
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

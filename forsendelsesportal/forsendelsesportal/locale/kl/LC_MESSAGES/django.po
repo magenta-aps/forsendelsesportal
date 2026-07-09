@@ -87,6 +87,7 @@ msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/template/detail.html
 #: forsendelsesportal/templates/forsendelsesportal/template/list.html
+#: forsendelsesportal/templates/forsendelsesportal/template/render.html
 msgid "Skabeloner"
 msgstr ""
 
@@ -111,6 +112,22 @@ msgstr ""
 msgid "Alle versioner"
 msgstr ""
 
+#: forsendelsesportal/templates/forsendelsesportal/template/detail_operations.html
+msgid "Vis rendering"
+msgstr ""
+
 #: forsendelsesportal/templates/forsendelsesportal/template/list_operations.html
 msgid "Åbn"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/render.html
+msgid "Forhåndsvisning"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/render.html
+msgid "Opdatér"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/render.html
+msgid "Udfyld formularen for at se en renderet skabelon"
 msgstr ""

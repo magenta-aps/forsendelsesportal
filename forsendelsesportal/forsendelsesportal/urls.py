@@ -10,6 +10,8 @@ from forsendelsesportal.views import (
     TemplateDetailView,
     TemplateDownloadView,
     TemplateListView,
+    TemplateRenderFormView,
+    TemplateRenderOutputView,
 )
 
 app_name = "forsendelsesportal"
@@ -22,5 +24,15 @@ urlpatterns: List[URLResolver | URLPattern] = [
         "template/<int:pk>/download",
         TemplateDownloadView.as_view(),
         name="template_download",
+    ),
+    path(
+        "template/<int:pk>/render_form",
+        TemplateRenderFormView.as_view(),
+        name="template_render_form",
+    ),
+    path(
+        "template/<int:pk>/render",
+        TemplateRenderOutputView.as_view(),
+        name="template_render",
     ),
 ]

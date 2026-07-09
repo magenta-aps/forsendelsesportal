@@ -2,3 +2,6 @@
 <a class="btn btn-primary" href="{% url 'forsendelsesportal:template_download' pk=object.pk %}?version={{record.annotated_index}}">
     {% translate "Download" %}
 </a>
+<a class="btn btn-primary" href="{% url 'forsendelsesportal:template_render_form' pk=object.pk %}?version={{record.annotated_index}}">
+    {% translate "Vis rendering" %}
+</a>

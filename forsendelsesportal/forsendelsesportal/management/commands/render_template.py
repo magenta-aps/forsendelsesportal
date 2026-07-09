@@ -18,7 +18,7 @@ class Command(BaseCommand):
         # This file is omitted in .coveragerc
         template = Template.objects.get(name="template1")
         odt_output_dir, odt_file_map = ODTUtil.render_template(
-            template.full_path, {"Lars": {"name": "Lars"}, "Peter": {"name": "Peter"}}
+            template.full_path(), {"Lars": {"name": "Lars"}, "Peter": {"name": "Peter"}}
         )
         pdf_output_dir, pdf_file_map = ODTUtil.to_pdf(odt_file_map)
 

@@ -1,4 +1,6 @@
 import os
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from bs4 import BeautifulSoup
 from django.conf import settings
@@ -9,6 +11,7 @@ from django.utils.formats import localize
 from django.utils.timezone import get_default_timezone
 from unittest_parametrize import ParametrizedTestCase, parametrize
 
+from forsendelsesportal.models import Template
 from forsendelsesportal.tests.base import (
     TemplateTestMixin,
     TestCase,
@@ -18,13 +21,15 @@ from forsendelsesportal.views import (
     TemplateDetailView,
     TemplateDownloadView,
     TemplateListView,
+    TemplateRenderFormView,
+    TemplateRenderOutputView,
 )
 
 
 class TemplateModelTest(TemplateTestMixin, TestCase):
     def test_full_path(self):
         self.assertTrue(
-            self.template1.full_path.startswith,
+            self.template1.full_path().startswith,
             "/tmp/storage-test/message_templates/FS/template",
         )
 
@@ -88,9 +93,9 @@ class TemplateDetailViewTest(TemplateTestMixin, ViewTestMixin, TestCase):
             table_data,
             [
                 [["Version"], ["Ændringsdato"], ["Handlinger"]],
-                [["3 (aktuel version)"], [dates[0]], ["Download"]],
-                [["2"], [dates[1]], ["Download"]],
-                [["1"], [dates[2]], ["Download"]],
+                [["3 (aktuel version)"], [dates[0]], ["Download", "Vis rendering"]],
+                [["2"], [dates[1]], ["Download", "Vis rendering"]],
+                [["1"], [dates[2]], ["Download", "Vis rendering"]],
             ],
         )
 
@@ -108,7 +113,7 @@ class TemplateDetailViewTest(TemplateTestMixin, ViewTestMixin, TestCase):
             None,
             reverse("forsendelsesportal:template_detail", kwargs=params),
             data,
-            **params
+            **params,
         )
         self.assertEqual(self.template1.history.count(), old_version_count + 1)
         new_version = self.template1.history.order_by("-history_date").first()
@@ -182,3 +187,77 @@ class TemplateDownloadViewTest(
             kwargs=params,
         )
         self.assertEqual(response.status_code, 400)
+
+
+class TemplateRenderFormViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
+    view_class = TemplateRenderFormView
+    #
+    # @classmethod
+    # def setUpTestData(cls):
+    #     super().setUpTestData()
+    #     with open(os.path.join(cls.resources_dir, "template.odt"), "rb") as fp:
+    #         cls.template = Template.objects.create(
+    #             type=DocumentType.FINAL_SETTLEMENT,
+    #             template_file=SimpleUploadedFile(
+    #                 "template.odt",
+    #                 fp.read()
+    #             )
+    #         )
+
+    def test_get(self):
+        params = {"pk": self.template1.pk}
+        view, response = self.request_get(
+            None,
+            reverse("forsendelsesportal:template_render_form", kwargs=params),
+            kwargs=params,
+        )
+        response.render()
+        soup = BeautifulSoup(response.content, "html.parser")
+        pdf_container = soup.find(id="pdf-container")
+        self.assertIsNotNone(pdf_container)
+        self.assertEqual(
+            pdf_container.text.strip(),
+            "Udfyld formularen for at se en renderet skabelon",
+        )
+
+    def test_post(self):
+        params = {"pk": self.template1.pk}
+        view, response = self.request_post(
+            None,
+            reverse("forsendelsesportal:template_render_form", kwargs=params),
+            data={"name": "Lars"},
+            **params,
+        )
+        response.render()
+        soup = BeautifulSoup(response.content, "html.parser")
+        pdf_iframe = soup.find(id="pdf-iframe")
+        self.assertIsNotNone(pdf_iframe)
+        self.assertEqual(
+            pdf_iframe.attrs["src"],
+            reverse("forsendelsesportal:template_render", kwargs=params) + "?name=Lars",
+        )
+
+
+class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
+    view_class = TemplateRenderOutputView
+
+    def test_get(self):
+        params = {"pk": self.template1.pk}
+        with patch.object(Template, "render") as mock_render:
+            temp_dir = TemporaryDirectory()
+            temp_filename = "test.pdf"
+            temp_fullpath = os.path.join(temp_dir.name, temp_filename)
+            with open(temp_fullpath, "wb") as fp:
+                fp.write(b"Rendered output")
+            mock_render.return_value = (temp_dir, {"default": temp_fullpath})
+            view, response = self.request_get(
+                None,
+                reverse("forsendelsesportal:template_render", kwargs=params)
+                + "?name=Lars",
+                kwargs=params,
+            )
+            mock_render.assert_called_once_with(
+                {"default": {"name": "Lars"}}, version=None
+            )
+            self.assertFalse(os.path.exists(temp_dir.name))
+            self.assertEqual(list(response)[0], b"Rendered output")

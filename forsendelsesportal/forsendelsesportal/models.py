@@ -88,19 +88,29 @@ class Template(models.Model):
     def document_type(self) -> DocumentType:
         return DocumentType(self.type)
 
-    @property
-    def full_path(self):
-        return os.path.join(settings.MEDIA_ROOT, self.template_file.path)
+    def path(self, version: int | None = None) -> str:
+        if version is None:
+            return self.template_file.path
+        else:
+            return self.history.order_by("history_date")[version - 1].template_file
+
+    def full_path(self, version: int | None = None) -> str:
+        return os.path.join(settings.MEDIA_ROOT, self.path(version))
 
     def render(
         self,
         contexts: Dict[
             str, Dict[str, str | int | float | bool | None | date | datetime]
         ],
+        version: int | None = None,
     ) -> Tuple[TemporaryDirectory, Dict[str, str]]:  # pragma: no cover
-        odt_out_dir, odt_mapping = ODTUtil.render_template(self.full_path, contexts)
-        pdf_out_dir, pdf_mapping = ODTUtil.to_pdf(odt_mapping)
-        odt_out_dir.cleanup()  # Remove odt files and temp dir
+        odt_out_dir, odt_mapping = ODTUtil.render_template(
+            self.full_path(version), contexts
+        )
+        try:
+            pdf_out_dir, pdf_mapping = ODTUtil.to_pdf(odt_mapping)
+        finally:
+            odt_out_dir.cleanup()  # Remove odt files and temp dir
         return pdf_out_dir, pdf_mapping
 
 

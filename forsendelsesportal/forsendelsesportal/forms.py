@@ -1,4 +1,4 @@
-from django.forms import FileField, ModelForm
+from django.forms import CharField, FileField, Form, ModelForm
 from django.forms.widgets import FileInput
 from django.utils.translation import gettext_lazy as _
 
@@ -17,3 +17,12 @@ class TemplateForm(ModelForm):
         ),
         required=True,
     )
+
+
+class TemplateRenderForm(Form):
+    # Define some fields
+    name = CharField(
+        required=False,
+    )
+    # TODO: Populér formen udfra de data vi ønsker man kan indsætte i skabelonen
+    # Dette er givetvis baseret på hvilke felter vi får fra eSkat, Dafo, Suila osv.

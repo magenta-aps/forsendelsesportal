@@ -7,6 +7,7 @@ from django.core.files.base import File
 from django.http import (
     Http404,
     HttpResponse,
+    HttpResponseBase,
     HttpResponseForbidden,
     HttpResponseNotFound,
 )
@@ -29,6 +30,8 @@ TEST_STORAGE = "/tmp/storage-test"
 
 @override_settings(MEDIA_ROOT=TEST_STORAGE)
 class TestCase(TestCaseBase):
+
+    resources_dir = os.path.join(os.path.dirname(__file__), "resources")
 
     @classmethod
     def create_storage_dir(cls):
@@ -136,7 +139,7 @@ class ViewTestMixin:
         path: str = "",
         query: Dict[str, Any] | None = None,
         kwargs: Dict[str, Any] | None = None,
-    ) -> Tuple[TemplateView, HttpResponse]:
+    ) -> Tuple[TemplateView, HttpResponseBase]:
         if kwargs is None:
             kwargs = {}
         view = self.view(user, path, query=query, **kwargs)

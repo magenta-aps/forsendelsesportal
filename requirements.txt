@@ -29,6 +29,6 @@ openexpressions==1.4
 psycopg==3.3.4
 requests==2.34.2
 tblib==3.2.2
-types-requests==2.33.0.20260518
+types-requests==2.33.0.20260712
 unittest-parametrize==1.8.0
 whitenoise==6.12.0

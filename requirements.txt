@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MPL-2.0
 
 beautifulsoup4==4.15.0
-coverage==7.15.3
+coverage==7.15.4
 Django==6.0.8
 django-bootstrap5==26.2
 django_compressor==4.6.0

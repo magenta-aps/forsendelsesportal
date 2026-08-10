@@ -53,7 +53,7 @@ ENV COMMIT_TAG=${COMMIT_TAG:-HEAD}
 COPY ./docker/entrypoint.sh /entrypoint.sh
 COPY --chown=forsendelsesportal:forsendelsesportal ./forsendelsesportal /app
 RUN chown forsendelsesportal:forsendelsesportal /app
-USER forsendelsesportal
+USER 75200
 EXPOSE 8000
 ENTRYPOINT ["/entrypoint.sh"]
 WORKDIR /app
@@ -62,7 +62,7 @@ RUN django-admin compilemessages --locale=da --locale=kl --verbosity=1
 ## Compress css & js in the image. Needs DJANGO_DEBUG=False
 COPY --chown=forsendelsesportal:forsendelsesportal ./dev-environment/forsendelsesportal.env forsendelsesportal.env
 RUN set -a && \
-    source forsendelsesportal.env && \
+    . forsendelsesportal.env && \
     export DJANGO_DEBUG=False && \
     set +a && \
     python manage.py collectstatic --verbosity=0 --no-input --clear && \

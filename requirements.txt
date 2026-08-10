@@ -15,7 +15,7 @@ uvicorn[standard]==0.54.0
 beautifulsoup4==4.15.0
 coverage==7.16.2
 dataclass-wizard==1.0.0
-Django==6.0.8
+Django==6.1
 django-bootstrap5==26.3
 django_compressor==4.6.0
 django_csp==4.0

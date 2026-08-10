@@ -1,0 +1,78 @@
+from datetime import datetime
+from decimal import Decimal
+from enum import Enum
+
+from dataclass_wizard import Alias, DataclassWizard
+
+
+class EskatReportType(Enum):
+    F1 = "F1"
+    F4 = "F4"
+    F10 = "F10"
+
+
+class EskatTaxScope(Enum):
+    FULL = "FULL"
+    LIM = "LIM"
+
+
+class EskatResponse(DataclassWizard):
+    cpr: str
+    tax_year: int = Alias(load="taxYear")
+
+
+class EskatPerson(EskatResponse):
+    postcode: str = Alias(load="postcode")
+    cpr_number: str = Alias(load="cprNumber")
+    full_name: str = Alias(load="fullName")
+    full_address: str = Alias(load="fullAddress")
+    municipality_code: str = Alias(load="municipalityCode")
+    pin_code: str = Alias(load="pinCode")
+    tax_scope: EskatTaxScope = Alias(load="taxScope")
+
+
+class EskatReportF4(EskatResponse):
+    personal_deduction: Decimal = Alias(load="personalDeduction")
+    use_deductionion: Decimal = Alias(load="useDeduction")
+    business_share_result: Decimal = Alias(load="businessShareResult")
+    old_debt_plus_interest: Decimal = Alias(load="oldDebtPlusInterest")
+    gross_without_catchsale: Decimal = Alias(load="grossWithoutCatchsale")
+    gross_with_catchsale: Decimal = Alias(load="grossWithCatchsale")
+    emp_name: str = Alias(load="empName")
+    emp_department: str = Alias(load="empDepartment")
+    emp_department_full_name: str = Alias(load="empDepartmentFullname")
+    deduction_per_day: Decimal = Alias(load="deductionPerDay")
+    deduction_per_week: Decimal = Alias(load="deductionPerWeek")
+    deduction_per_month: Decimal = Alias(load="deductionPerMonth")
+    free_card_amount: Decimal = Alias(load="freeCardAmount")
+    tax_percent: int = Alias(load="taxPercent")
+    valid_date: datetime = Alias(load="validDate")
+    reg_date: datetime = Alias(load="regDate")
+
+
+class EskatReportF1(EskatResponse):
+    expect_a_income: bool = Alias(load="expectAIncome")
+    capital_income: Decimal = Alias(load="capitalIncome")
+    education_support: Decimal = Alias(load="educationSupport")
+    care_fee: Decimal = Alias(load="careFee")
+    care_fee_deduction: Decimal = Alias(load="careFeeDeduction")
+    other_b_income: Decimal = Alias(load="otherBIncome")
+    capital_debt_interest: Decimal = Alias(load="capitalDebtInterest")
+    bsu_debt_interest: Decimal = Alias(load="bsuDebtInterest")
+    union_dues: Decimal = Alias(load="unionDues")
+    pension_contribution: Decimal = Alias(load="pensionContribution")
+    other_deduction: Decimal = Alias(load="otherDeduction")
+    business_turnover: Decimal = Alias(load="businessTurnover")
+    catchsale_factory: Decimal = Alias(load="catchsaleFactory")
+    catchsale_market: Decimal = Alias(load="catchsaleMarket")
+    catchsale_costs: Decimal = Alias(load="catchsaleCosts")
+    goods_consumption: Decimal = Alias(load="goodsConsumption")
+    operating_costs: Decimal = Alias(load="operatingCosts")
+    tax_depreciation: Decimal = Alias(load="taxDepreciation")
+    esu_debt_interest: Decimal = Alias(load="esuDebtInterest")
+    business_interest_income: Decimal = Alias(load="businessInterestIncome")
+    business_interest_deduction: Decimal = Alias(load="businessInterestDeduction")
+    extraordinary_income: Decimal = Alias(load="extraordinaryIncome")
+    extraordinary_deduction: Decimal = Alias(load="extraordinaryDeduction")
+    old_debt: Decimal = Alias(load="oldDebt")
+    old_debt_plus_interest: Decimal = Alias(load="oldDebtPlusInterest")

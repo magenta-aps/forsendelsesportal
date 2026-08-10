@@ -22,17 +22,26 @@
     iframe {
         height: 100%;
     }
+    #form-col, form {
+        height: 100%;
+    }
+    #form-fields {
+        height: calc(100% - 2.5rem);
+        overflow-y: scroll;
+    }
 </style>
 {% endblock %}
 
 {% block content %}
 
 <div class="row">
-    <div class="col-3">
-        <form method="post" action="">
+    <div id="form-col" class="col-3">
+        <form method="post" action="" data-preset-url="{% url 'forsendelsesportal:template_preset' pk=object.pk %}">
+            <div id="form-fields">
             {% csrf_token %}
-        {% bootstrap_form form %}
-        <button type="submit" class="btn btn-primary">{% translate "Opdatér" %}</button>
+            {% bootstrap_form form %}
+            </div>
+            <button type="submit" class="btn btn-primary">{% translate "Opdatér" %}</button>
         </form>
     </div>
     <div id="pdf-container" class="col-9 card">
@@ -44,4 +53,37 @@
     </div>
 </div>
 
+<script nonce="{{request.csp_nonce}}">
+    const form = document.getElementsByTagName("form")[0];
+    const preset_url = form.getAttribute("data-preset-url");
+    const csrf_token = form.querySelector("[name=csrfmiddlewaretoken]");
+    const eskat = form.querySelector("[name=eskat]");
+    eskat.addEventListener("change", async () => {
+        if (eskat.value) {
+            const formdata = new FormData();
+            formdata.append("csrfmiddlewaretoken", csrf_token.value);
+            formdata.append("eskat", eskat.value);
+            const response = await fetch(
+                preset_url,
+                {
+                    method: "POST",
+                    body: formdata,
+                }
+            );
+            if (response.ok) {
+                const response_data = await response.json();
+                for (let key in response_data) {
+                    let field = form.querySelector("[name=" + key + "]");
+                    if (field) {
+                        field.value = response_data[key];
+                    }
+                }
+            }
+        } else {
+            for (let field of form.querySelectorAll("input:not([name=eskat],[name=csrfmiddlewaretoken])")) {
+                field.value = "";
+            }
+        }
+    });
+</script>
 {% endblock %}

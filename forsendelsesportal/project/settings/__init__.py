@@ -18,4 +18,5 @@ include(
     "bootstrap5.py",
     "csp.py",
     "debug_toolbar.py",
+    "eskat.py",
 )

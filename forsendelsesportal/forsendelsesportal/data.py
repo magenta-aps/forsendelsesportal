@@ -33,7 +33,7 @@ class EskatPerson(EskatResponse):
 
 class EskatReportF4(EskatResponse):
     personal_deduction: Decimal = Alias(load="personalDeduction")
-    use_deductionion: Decimal = Alias(load="useDeduction")
+    use_deduction: Decimal = Alias(load="useDeduction")
     business_share_result: Decimal = Alias(load="businessShareResult")
     old_debt_plus_interest: Decimal = Alias(load="oldDebtPlusInterest")
     gross_without_catchsale: Decimal = Alias(load="grossWithoutCatchsale")
@@ -46,8 +46,10 @@ class EskatReportF4(EskatResponse):
     deduction_per_month: Decimal = Alias(load="deductionPerMonth")
     free_card_amount: Decimal = Alias(load="freeCardAmount")
     tax_percent: int = Alias(load="taxPercent")
+    catchsale_percent: int = Alias(load="catchSalePercent")
+    sent_to_employer: bool = Alias(load="sentToEmployer")
     valid_date: datetime = Alias(load="validDate")
-    reg_date: datetime = Alias(load="regDate")
+    registration_date: datetime = Alias(load="regDate")
 
 
 class EskatReportF1(EskatResponse):

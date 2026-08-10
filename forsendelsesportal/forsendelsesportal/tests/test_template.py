@@ -265,7 +265,7 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
                 kwargs=params,
             )
             expected = {
-                field.name: "" if field.type is str else None
+                field.name: "" if field.type in (str, bool) else None
                 for field in dataclasses.fields(EskatReportF4)
             }
             expected.update({"eskat": "", "name": "Lars"})
@@ -294,7 +294,7 @@ class TemplateRenderPresetViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
                 "cpr": "0000000001",
                 "tax_year": 2022,
                 "personal_deduction": "48000.0",
-                "use_deductionion": "10000",
+                "use_deduction": "10000",
                 "business_share_result": "0.0",
                 "old_debt_plus_interest": "0.0",
                 "gross_without_catchsale": "0.0",
@@ -307,8 +307,10 @@ class TemplateRenderPresetViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
                 "deduction_per_month": "4833.0",
                 "free_card_amount": "100.0",
                 "tax_percent": 42,
+                "catchsale_percent": 0,
+                "sent_to_employer": True,
                 "valid_date": "2022-01-01T00:00:00",
-                "reg_date": "2022-01-01T00:00:00",
+                "registration_date": "2022-01-01T00:00:00",
             },
         )
 

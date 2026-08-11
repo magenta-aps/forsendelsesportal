@@ -2,6 +2,7 @@ import os.path
 import subprocess
 import zipfile
 from decimal import Decimal
+from pathlib import Path
 from unittest.mock import patch
 
 from lxml import etree
@@ -15,7 +16,7 @@ class ODTUtilTest(TestCase):
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
-        cls.resources_dir = os.path.join(os.path.dirname(__file__), "resources")
+        cls.resources_dir = Path(os.path.dirname(__file__)) / "resources"
 
     def test_condition_parser_eq(self):
         self.assertTrue(
@@ -234,7 +235,7 @@ class ODTUtilTest(TestCase):
     def test_render_incorrect_template(self):
         with self.assertRaises(Exception) as ctx:
             ODTUtil.render_template(
-                os.path.join(self.resources_dir, "templates", "template.failing.odt"),
+                self.resources_dir / "templates" / "template.failing.odt",
                 {"test1": {"name": "Lars"}, "test2": {"name": "Peter"}},
             )
         self.assertEqual(
@@ -245,7 +246,7 @@ class ODTUtilTest(TestCase):
     def test_render_template(self):
         self.create_storage_dir()
         output_dir, output_files = ODTUtil.render_template(
-            os.path.join(self.resources_dir, "templates", "template.odt"),
+            self.resources_dir / "templates" / "template.odt",
             {"test1": {"name": "Lars"}, "test2": {"name": "Peter"}},
         )
         try:
@@ -347,7 +348,7 @@ class ODTUtilTest(TestCase):
     def test_render_template_incomplete_context(self):
         with self.assertRaises(Exception) as ctx:
             ODTUtil.render_template(
-                os.path.join(self.resources_dir, "templates", "template.odt"),
+                self.resources_dir / "templates" / "template.odt",
                 {"test1": {}},
             )
         self.assertEqual(
@@ -356,9 +357,7 @@ class ODTUtilTest(TestCase):
         )
 
     def test_to_pdf(self):
-        rendered_odt = os.path.join(
-            self.resources_dir, "templates", "template.rendered.odt"
-        )
+        rendered_odt = self.resources_dir / "templates" / "template.rendered.odt"
         odt_path_map = {"Lars": rendered_odt}
         with patch.object(subprocess, "run") as subprocess_mock:
             out_dir, pdf_path_map = ODTUtil.to_pdf(odt_path_map)
@@ -370,10 +369,10 @@ class ODTUtilTest(TestCase):
                     "pdf",
                     "--outdir",
                     out_dir.name,
-                    *odt_path_map.values(),
+                    *[str(path) for path in odt_path_map.values()],
                 ]
             )
             self.assertEqual(
                 pdf_path_map,
-                {"Lars": os.path.join(out_dir.name, "template.rendered.pdf")},
+                {"Lars": Path(out_dir.name) / "template.rendered.pdf"},
             )

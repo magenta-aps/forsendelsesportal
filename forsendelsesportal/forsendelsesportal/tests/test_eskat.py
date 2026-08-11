@@ -3,7 +3,6 @@
 # SPDX-License-Identifier: MPL-2.0
 
 import json
-import os
 import re
 from io import TextIOBase
 from math import ceil
@@ -155,10 +154,11 @@ class TestTaxCard(BaseTestCase):
     @classmethod
     def setUpTestData(cls):
         cls.taxcard_data = []
-        for subfolder in os.listdir(os.path.join(cls.resources_dir, "eskat")):
-            filepath = os.path.join(cls.resources_dir, "eskat", subfolder, "f4.json")
-            if os.path.isfile(filepath):
-                with open(filepath, "r") as fp:
+        eskat_path = cls.resources_dir / "eskat"
+        for subfolder_path in eskat_path.iterdir():
+            filepath = subfolder_path / "f4.json"
+            if filepath.is_file():
+                with filepath.open("r") as fp:
                     response = json.load(fp)
                 cls.taxcard_data.extend(response["data"])
         cls.eskat_client = EskatClient.from_settings()

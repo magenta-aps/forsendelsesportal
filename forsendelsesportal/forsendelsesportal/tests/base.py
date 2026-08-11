@@ -1,5 +1,6 @@
 import os
 from io import BytesIO
+from pathlib import Path
 from typing import Any, Dict, Tuple
 
 from django.core.exceptions import PermissionDenied
@@ -31,7 +32,7 @@ TEST_STORAGE = "/tmp/storage-test"
 @override_settings(MEDIA_ROOT=TEST_STORAGE)
 class TestCase(TestCaseBase):
 
-    resources_dir = os.path.join(os.path.dirname(__file__), "resources")
+    resources_dir = Path(os.path.dirname(__file__)) / "resources"
 
     @classmethod
     def create_storage_dir(cls):

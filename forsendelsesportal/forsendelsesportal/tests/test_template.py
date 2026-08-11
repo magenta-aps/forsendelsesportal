@@ -1,6 +1,6 @@
 import dataclasses
 import json
-import os
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
@@ -35,8 +35,9 @@ from forsendelsesportal.views import (
 class TemplateModelTest(TemplateTestMixin, TestCase):
     def test_full_path(self):
         self.assertTrue(
-            self.template1.full_path().startswith,
-            "/tmp/storage-test/message_templates/FS/template",
+            str(self.template1.full_path()).startswith(
+                "/tmp/storage-test/message_templates/FS/template",
+            )
         )
 
 
@@ -123,9 +124,8 @@ class TemplateDetailViewTest(TemplateTestMixin, ViewTestMixin, TestCase):
         )
         self.assertEqual(self.template1.history.count(), old_version_count + 1)
         new_version = self.template1.history.order_by("-history_date").first()
-        new_path = os.path.join(settings.MEDIA_ROOT, new_version.template_file)
-        with open(new_path, "rb") as fp:
-            contents = fp.read()
+        new_path = Path(settings.MEDIA_ROOT) / new_version.template_file
+        contents = new_path.read_bytes()
         self.assertEqual(contents, b"Ny version")
         self.assertEqual(response.status_code, 302)
         self.assertEqual(
@@ -170,15 +170,11 @@ class TemplateDownloadViewTest(
         self.assertEqual(
             response.headers["Content-Type"], "application/vnd.oasis.opendocument.text"
         )
-        with open(
-            os.path.join(
-                settings.MEDIA_ROOT,
-                self.template1.history.order_by("history_date")[0].template_file,
-            ),
-            "rb",
-        ) as fp:
-            known_contents = fp.read()
-
+        template_path = (
+            Path(settings.MEDIA_ROOT)
+            / self.template1.history.order_by("history_date")[0].template_file
+        )
+        known_contents = template_path.read_bytes()
         downloaded_contents = next(response.streaming_content)
         self.assertEqual(downloaded_contents, known_contents)
 
@@ -253,10 +249,9 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
         params = {"pk": self.template1.pk}
         with patch.object(Template, "render") as mock_render:
             temp_dir = TemporaryDirectory()
-            temp_filename = "test.pdf"
-            temp_fullpath = os.path.join(temp_dir.name, temp_filename)
-            with open(temp_fullpath, "wb") as fp:
-                fp.write(b"Rendered output")
+            temp_path = Path(temp_dir.name)
+            temp_fullpath = temp_path / "test.pdf"
+            temp_fullpath.write_bytes(b"Rendered output")
             mock_render.return_value = (temp_dir, {"default": temp_fullpath})
             view, response = self.request_get(
                 None,
@@ -270,7 +265,7 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
             }
             expected.update({"eskat": "", "name": "Lars"})
             mock_render.assert_called_once_with({"default": expected}, version=None)
-            self.assertFalse(os.path.exists(temp_dir.name))
+            self.assertFalse(temp_path.exists())
             self.assertEqual(list(response)[0], b"Rendered output")
 
 

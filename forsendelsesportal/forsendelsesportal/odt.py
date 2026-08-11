@@ -1,10 +1,10 @@
-import os
 import re
 import subprocess
 import zipfile
 from copy import deepcopy
 from datetime import date, datetime
 from decimal import Decimal
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Dict, List, Tuple
 
@@ -173,11 +173,11 @@ class ODTUtil:
 
     @staticmethod
     def render_template(
-        odt_path: str,
+        odt_path: Path,
         contexts: Dict[
             str, Dict[str, str | int | float | bool | None | date | datetime]
         ],
-    ) -> Tuple[TemporaryDirectory, Dict[str, str]]:
+    ) -> Tuple[TemporaryDirectory, Dict[str, Path]]:
         # Output will be a TemporaryDirectory with
         # one odt file for each item in `contexts`, named by the keys of that dict.
         # Make sure you call cleanup() on the output dir after
@@ -211,7 +211,7 @@ class ODTUtil:
                     file_buffer.append((item, zip_in.read(item.filename)))
 
             for key, context in contexts.items():
-                out_filename = os.path.join(out_dir.name, f"{key}.odt")
+                out_filename = Path(out_dir.name) / f"{key}.odt"
                 with zipfile.ZipFile(out_filename, "w") as zip_out:
 
                     # Write other files to new zip
@@ -283,8 +283,8 @@ class ODTUtil:
 
     @staticmethod
     def to_pdf(
-        odt_path_map: Dict[str, str],
-    ) -> Tuple[TemporaryDirectory, Dict[str, str]]:
+        odt_path_map: Dict[str, Path],
+    ) -> Tuple[TemporaryDirectory, Dict[str, Path]]:
         out_dir = TemporaryDirectory(dir=settings.MEDIA_ROOT)
         subprocess.run(
             [
@@ -294,13 +294,11 @@ class ODTUtil:
                 "pdf",
                 "--outdir",
                 out_dir.name,
-                *odt_path_map.values(),
+                *[str(path) for path in odt_path_map.values()],
             ]
         )
-        pdf_path_map: Dict[str, str] = {}
+        pdf_path_map: Dict[str, Path] = {}
         for key, odt_path in odt_path_map.items():
-            pdf_path = os.path.join(
-                out_dir.name, os.path.basename(odt_path).rsplit(".", 1)[0] + ".pdf"
-            )
+            pdf_path = Path(out_dir.name) / (odt_path.name.rsplit(".", 1)[0] + ".pdf")
             pdf_path_map[key] = pdf_path
         return out_dir, pdf_path_map

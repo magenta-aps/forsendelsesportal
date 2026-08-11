@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MPL-2.0
 import os
-from os import makedirs
+from pathlib import Path
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
@@ -21,11 +21,12 @@ class Command(BaseCommand):
             template.full_path(), {"Lars": {"name": "Lars"}, "Peter": {"name": "Peter"}}
         )
         pdf_output_dir, pdf_file_map = ODTUtil.to_pdf(odt_file_map)
+        pdf_output_dir_path = Path(pdf_output_dir.name)
 
-        real_output_dir = os.path.join(settings.MEDIA_ROOT, "rendered_templates")
-        makedirs(real_output_dir, exist_ok=True)
-        for file in os.listdir(pdf_output_dir.name):
+        real_output_dir = Path(settings.MEDIA_ROOT) / "rendered_templates"
+        real_output_dir.mkdir(parents=True, exist_ok=True)
+        for file_path in pdf_output_dir_path.iterdir():
             os.rename(
-                os.path.join(pdf_output_dir.name, file),
-                os.path.join(real_output_dir, file),
+                pdf_output_dir_path / file_path.name,
+                real_output_dir / file_path.name,
             )

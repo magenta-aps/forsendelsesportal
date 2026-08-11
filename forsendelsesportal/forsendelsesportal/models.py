@@ -1,6 +1,6 @@
-import os.path
 from datetime import date, datetime
 from hashlib import sha256
+from pathlib import Path, PurePath
 from tempfile import TemporaryDirectory
 from typing import Dict, Tuple
 
@@ -88,14 +88,16 @@ class Template(models.Model):
     def document_type(self) -> DocumentType:
         return DocumentType(self.type)
 
-    def path(self, version: int | None = None) -> str:
+    def path(self, version: int | None = None) -> PurePath:
         if version is None:
-            return self.template_file.path
+            return PurePath(self.template_file.path)
         else:
-            return self.history.order_by("history_date")[version - 1].template_file
+            return PurePath(
+                self.history.order_by("history_date")[version - 1].template_file
+            )
 
-    def full_path(self, version: int | None = None) -> str:
-        return os.path.join(settings.MEDIA_ROOT, self.path(version))
+    def full_path(self, version: int | None = None) -> Path:
+        return Path(settings.MEDIA_ROOT) / self.path(version)
 
     def render(
         self,
@@ -103,7 +105,7 @@ class Template(models.Model):
             str, Dict[str, str | int | float | bool | None | date | datetime]
         ],
         version: int | None = None,
-    ) -> Tuple[TemporaryDirectory, Dict[str, str]]:  # pragma: no cover
+    ) -> Tuple[TemporaryDirectory, Dict[str, Path]]:  # pragma: no cover
         odt_out_dir, odt_mapping = ODTUtil.render_template(
             self.full_path(version), contexts
         )

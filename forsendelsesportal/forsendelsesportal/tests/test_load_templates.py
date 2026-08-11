@@ -1,5 +1,6 @@
 import os
 import time
+from pathlib import Path
 from shutil import rmtree
 
 from django.conf import settings
@@ -21,10 +22,10 @@ class LoadTemplateTest(TestCase):
         self.clear_files()
 
     def create_file(self, typ: DocumentType, name: str, data: bytes):
-        path = os.path.join("/tmp", "fixtures", "templates", typ.name)
-        os.makedirs(path, exist_ok=True)
-        file_path = os.path.join(path, name)
-        with open(file_path, "wb") as fp:
+        path = Path("/tmp") / "fixtures" / "templates" / typ.name
+        path.mkdir(parents=True, exist_ok=True)
+        file_path = path / name
+        with file_path.open("wb") as fp:
             fp.write(data)
         return file_path
 
@@ -40,11 +41,10 @@ class LoadTemplateTest(TestCase):
         with template.template_file.open() as fp:
             self.assertEqual(fp.read(), b"testdata")
         self.assertEqual(template.history.count(), 1)
-        historic_file_name = os.path.join(
-            settings.MEDIA_ROOT, template.history.first().template_file
+        historic_file_path = (
+            Path(settings.MEDIA_ROOT) / template.history.first().template_file
         )
-        with open(historic_file_name, "rb") as fp:
-            self.assertEqual(fp.read(), b"testdata")
+        self.assertEqual(historic_file_path.read_bytes(), b"testdata")
 
     def test_update_existing(self):
         self.create_file(DocumentType.FINAL_SETTLEMENT, "tmp1.odt", b"testdata1")
@@ -58,11 +58,10 @@ class LoadTemplateTest(TestCase):
         with template.template_file.open() as fp:
             self.assertEqual(fp.read(), b"testdata2")
         self.assertEqual(template.history.count(), 2)
-        historic_file_name = os.path.join(
-            settings.MEDIA_ROOT, template.history.all()[1].template_file
+        historic_file_path = (
+            Path(settings.MEDIA_ROOT) / template.history.all()[1].template_file
         )
-        with open(historic_file_name, "rb") as fp:
-            self.assertEqual(fp.read(), b"testdata1")
+        self.assertEqual(historic_file_path.read_bytes(), b"testdata1")
 
     def test_fail_update_existing_unchanged(self):
         # Contents are the same, so checksum will match and we do not update
@@ -77,11 +76,10 @@ class LoadTemplateTest(TestCase):
         with template.template_file.open() as fp:
             self.assertEqual(fp.read(), b"testdata")
         self.assertEqual(template.history.count(), 1)
-        historic_file_name = os.path.join(
-            settings.MEDIA_ROOT, template.history.first().template_file
+        historic_file_path = (
+            Path(settings.MEDIA_ROOT) / template.history.first().template_file
         )
-        with open(historic_file_name, "rb") as fp:
-            self.assertEqual(fp.read(), b"testdata")
+        self.assertEqual(historic_file_path.read_bytes(), b"testdata")
 
     def test_fail_update_existing_older(self):
         path1 = self.create_file(
@@ -102,11 +100,10 @@ class LoadTemplateTest(TestCase):
         with template.template_file.open() as fp:
             self.assertEqual(fp.read(), b"testdata1")
         self.assertEqual(template.history.count(), 1)
-        historic_file_name = os.path.join(
-            settings.MEDIA_ROOT, template.history.first().template_file
+        historic_file_path = (
+            Path(settings.MEDIA_ROOT) / template.history.first().template_file
         )
-        with open(historic_file_name, "rb") as fp:
-            self.assertEqual(fp.read(), b"testdata1")
+        self.assertEqual(historic_file_path.read_bytes(), b"testdata1")
 
     def test_fail_not_odt(self):
         self.create_file(DocumentType.FINAL_SETTLEMENT, "tmp1.docx", b"testdata")

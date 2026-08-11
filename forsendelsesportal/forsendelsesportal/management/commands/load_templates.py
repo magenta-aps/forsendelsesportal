@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MPL-2.0
 import os
 from datetime import datetime
+from pathlib import Path
 
 from django.conf import settings
 from django.core.files.base import ContentFile
@@ -25,46 +26,45 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         self.verbosity = options["verbosity"]
-        fixtures_folder = settings.FIXTURES_FOLDER
-        if fixtures_folder is not None:
-            templates_folder = os.path.join(fixtures_folder, "templates")
-            if os.path.isdir(templates_folder):
+        if settings.FIXTURES_FOLDER is not None:
+            fixtures_folder = Path(settings.FIXTURES_FOLDER)
+            templates_folder = fixtures_folder / "templates"
+            if templates_folder.is_dir():
                 for typ in DocumentType:
-                    type_folder = os.path.join(templates_folder, typ.name)
-                    if os.path.isdir(type_folder):
-                        for file_name in os.listdir(type_folder):
-                            self.handle_file(file_name, typ, type_folder)
+                    type_folder = templates_folder / typ.name
+                    if type_folder.is_dir():
+                        for file_name in type_folder.iterdir():
+                            self.handle_file(file_name, typ)
 
-    def handle_file(self, file_name: str, typ: DocumentType, folder: str):
-        if file_name.endswith(".odt"):
+    def handle_file(self, file_path: Path, typ: DocumentType):
+        if file_path.name.endswith(".odt"):
+            file_name = file_path.name
             template_name = file_name.rsplit(".")[0]
-            file_path = os.path.join(folder, file_name)
-            with open(file_path, "rb") as fp:
-                file_data = ContentFile(content=fp.read(), name=file_name)
-                modification_time = datetime.fromtimestamp(
-                    os.path.getmtime(file_path), tz=timezone.now().tzinfo
-                )
-                try:
-                    template = Template.objects.get(name=template_name, type=typ)
-                    newest_version_date = template.history.aggregate(
-                        max_date=Max("history_date")
-                    )["max_date"]
-                    if modification_time < newest_version_date:
-                        self.print(
-                            f"Skipping {typ.name}/{file_name} (existing file is newer)"
-                        )
-                    elif file_checksum(file_data) == template.file_checksum:
-                        self.print(f"Skipping {typ.name}/{file_name} (same checksum)")
-                    else:
-                        template.template_file = file_data
-                        # template.modification_time = modification_time
-                        template.save(update_fields=("template_file",))
-                        self.print(f"Updated {typ.name}/{file_name}")
-                except Template.DoesNotExist:
-                    Template.objects.create(
-                        name=template_name,
-                        type=typ,
-                        template_file=file_data,
-                        # modification_time=modification_time,
+            file_data = ContentFile(content=file_path.read_bytes(), name=file_name)
+            modification_time = datetime.fromtimestamp(
+                os.path.getmtime(file_path), tz=timezone.get_current_timezone()
+            )
+            try:
+                template = Template.objects.get(name=template_name, type=typ)
+                newest_version_date = template.history.aggregate(
+                    max_date=Max("history_date")
+                )["max_date"]
+                if modification_time < newest_version_date:
+                    self.print(
+                        f"Skipping {typ.name}/{file_name} (existing file is newer)"
                     )
-                    self.print(f"Created {typ.name}/{file_name}")
+                elif file_checksum(file_data) == template.file_checksum:
+                    self.print(f"Skipping {typ.name}/{file_name} (same checksum)")
+                else:
+                    template.template_file = file_data
+                    # template.modification_time = modification_time
+                    template.save(update_fields=("template_file",))
+                    self.print(f"Updated {typ.name}/{file_name}")
+            except Template.DoesNotExist:
+                Template.objects.create(
+                    name=template_name,
+                    type=typ,
+                    template_file=file_data,
+                    # modification_time=modification_time,
+                )
+                self.print(f"Created {typ.name}/{file_name}")

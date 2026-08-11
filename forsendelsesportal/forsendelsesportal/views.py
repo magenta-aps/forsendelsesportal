@@ -1,4 +1,4 @@
-import os
+from pathlib import Path
 
 from django.conf import settings
 from django.core.files.base import File
@@ -83,9 +83,7 @@ class TemplateDownloadView(BaseDetailView):
             if int_version < 1:
                 return HttpResponseBadRequest("Invalid version number")
             try:
-                filepath = os.path.join(
-                    settings.MEDIA_ROOT, self.object.path(int(version))
-                )
+                filepath = Path(settings.MEDIA_ROOT) / self.object.path(int(version))
             except IndexError:
                 return HttpResponseBadRequest("Invalid version number")
             file = File(open(filepath, "rb"))

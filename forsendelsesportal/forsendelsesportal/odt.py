@@ -1,3 +1,4 @@
+import json
 import re
 import subprocess
 import zipfile
@@ -281,17 +282,25 @@ class ODTUtil:
                     out_files[key] = out_filename
         return out_dir, out_files
 
+    # See doc at
+    # https://help.libreoffice.org/latest/en-US/text/shared/guide/pdf_params.html
+    pdf_spec = json.dumps(
+        {"SelectPdfVersion": {"type": "long", "value": "3"}},  # PDF/A-3b,
+        separators=(",", ":"),
+    )
+
     @staticmethod
     def to_pdf(
         odt_path_map: Dict[str, Path],
     ) -> Tuple[TemporaryDirectory, Dict[str, Path]]:
         out_dir = TemporaryDirectory(dir=settings.MEDIA_ROOT)
+
         subprocess.run(
             [
                 "libreoffice",
                 "--headless",
                 "--convert-to",
-                "pdf",
+                f"pdf:writer_pdf_Export:{ODTUtil.pdf_spec}",
                 "--outdir",
                 out_dir.name,
                 *[str(path) for path in odt_path_map.values()],

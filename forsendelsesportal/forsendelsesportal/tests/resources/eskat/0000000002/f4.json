@@ -2,7 +2,7 @@
   "data": [
     {
       "cpr": "0000000002",
-      "taxYear": 2022,
+      "taxYear": 2026,
       "personalDeduction": 48000.0,
       "useDeduction": 10000,
       "businessShareResult": 0.0,
@@ -19,11 +19,11 @@
       "taxPercent": 42,
       "catchSalePercent": 0,
       "sentToEmployer": 0,
-      "validDate": "2022-01-01T00:00:00",
-      "regDate": "2022-01-01T00:00:00"
+      "validDate": "2026-01-01T00:00:00",
+      "regDate": "2026-01-01T00:00:00"
     }
   ],
-  "message": "https://localhost:44311/api/taxcard/get/2703286723/2022 | cpr: 0000000002 | year: 2022",
+  "message": "https://localhost:44311/api/taxcard/get/2703286723/2026 | cpr: 0000000002 | year: 2026",
   "chunk": 1,
   "chunkSize": 1,
   "totalChunks": 1,

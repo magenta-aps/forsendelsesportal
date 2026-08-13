@@ -3,11 +3,10 @@ import re
 import subprocess
 import zipfile
 from copy import deepcopy
-from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Dict, List, Tuple
+from typing import Any, Dict, List, Tuple
 
 from django.conf import settings
 from lxml import etree
@@ -175,9 +174,7 @@ class ODTUtil:
     @staticmethod
     def render_template(
         odt_path: Path,
-        contexts: Dict[
-            str, Dict[str, str | int | float | bool | None | date | datetime]
-        ],
+        contexts: Dict[str, Dict[str, Any]],
     ) -> Tuple[TemporaryDirectory, Dict[str, Path]]:
         # Output will be a TemporaryDirectory with
         # one odt file for each item in `contexts`, named by the keys of that dict.

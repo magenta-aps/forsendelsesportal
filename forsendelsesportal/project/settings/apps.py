@@ -25,6 +25,7 @@ INSTALLED_APPS = [
     "django_tables2",
     "forsendelsesportal",
     "ninja",
+    "ninja_extra",
 ]
 if not TESTING:
     INSTALLED_APPS = [

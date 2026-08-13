@@ -17,7 +17,7 @@ from requests import HTTPError, Response, Session
 
 from forsendelsesportal.clients.eskat import EskatClient
 from forsendelsesportal.data import EskatReportF4
-from forsendelsesportal.tests.base import TestCase
+from forsendelsesportal.tests.base import EskatTestMixin, TestCase
 
 
 def make_response(status_code: int, content: str | dict):
@@ -149,18 +149,11 @@ class BaseTestCase(TestCase):
     ESKAT_PASSWORD="testpass",
     ESKAT_VERIFY=False,
 )
-class TestTaxCard(BaseTestCase):
+class TestTaxCard(EskatTestMixin, BaseTestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.taxcard_data = []
-        eskat_path = cls.resources_dir / "eskat"
-        for subfolder_path in eskat_path.iterdir():
-            filepath = subfolder_path / "f4.json"
-            if filepath.is_file():
-                with filepath.open("r") as fp:
-                    response = json.load(fp)
-                cls.taxcard_data.extend(response["data"])
+        super().setUpTestData()
         cls.eskat_client = EskatClient.from_settings()
 
     def taxcard_testdata(self, url):
@@ -201,33 +194,33 @@ class TestTaxCard(BaseTestCase):
 
     def test_get_annual_income_by_year(self):
         with patch.object(Session, "get", side_effect=self.taxcard_testdata):
-            data = self.get_tax_card(2022)
+            data = self.get_tax_card(2026)
             self.assertEqual(len(data), 2)
             data.sort(key=lambda item: item.cpr)
 
             self.assertEqual(data[0].cpr, "0000000001")
-            self.assertEqual(data[0].tax_year, 2022)
+            self.assertEqual(data[0].tax_year, 2026)
             self.assertEqual(data[1].cpr, "0000000002")
-            self.assertEqual(data[1].tax_year, 2022)
+            self.assertEqual(data[1].tax_year, 2026)
 
     def test_get_annual_income_by_year_chunked(self):
         with patch.object(Session, "get", side_effect=self.taxcard_testdata):
-            data = self.get_tax_card(2022, chunk_size=1)
+            data = self.get_tax_card(2026, chunk_size=1)
             self.assertEqual(len(data), 2)
             data.sort(key=lambda item: item.cpr)
             self.assertEqual(data[0].cpr, "0000000001")
-            self.assertEqual(data[0].tax_year, 2022)
+            self.assertEqual(data[0].tax_year, 2026)
             self.assertEqual(data[1].cpr, "0000000002")
-            self.assertEqual(data[1].tax_year, 2022)
+            self.assertEqual(data[1].tax_year, 2026)
 
     def test_get_annual_income_by_cpr_year(self):
         with patch.object(Session, "get", side_effect=self.taxcard_testdata):
-            data = self.get_tax_card(2022, cpr="0000000001")
+            data = self.get_tax_card(2026, cpr="0000000001")
             self.assertEqual(len(data), 1)
             self.assertEqual(data[0].cpr, "0000000001")
-            self.assertEqual(data[0].tax_year, 2022)
+            self.assertEqual(data[0].tax_year, 2026)
 
-            data = self.get_tax_card(2022, cpr="0000000002")
+            data = self.get_tax_card(2026, cpr="0000000002")
             self.assertEqual(len(data), 1)
             self.assertEqual(data[0].cpr, "0000000002")
-            self.assertEqual(data[0].tax_year, 2022)
+            self.assertEqual(data[0].tax_year, 2026)

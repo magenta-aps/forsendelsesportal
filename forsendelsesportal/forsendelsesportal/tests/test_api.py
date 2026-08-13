@@ -1,17 +1,22 @@
+import json
 from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+from urllib.parse import urlencode
 
+from django.contrib.auth.hashers import make_password
 from django.http.response import FileResponse, Http404
 from django.test import override_settings
 from django.utils import timezone
 from django.utils.timezone import get_current_timezone
 from freezegun import freeze_time
+from login.models import User
 from ninja import Status
 from unittest_parametrize import ParametrizedTestCase, parametrize
 
 from forsendelsesportal.api import (
+    APIKeyAuth,
     DocumentAPI,
     DocumentQuerySchema,
     DocumentStatusSchema,
@@ -20,6 +25,157 @@ from forsendelsesportal.clients.eskat import EskatClient
 from forsendelsesportal.exceptions import EboksSendingFailed
 from forsendelsesportal.models import Document, DocumentStatus, Template
 from forsendelsesportal.tests.base import DocumentTestMixin, EskatTestMixin, TestCase
+
+
+class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
+
+    def test_api_key_auth(self):
+        user = User.objects.create(
+            username="tester", api_key_hash=make_password("test1234")
+        )
+        auth_obj = APIKeyAuth()
+
+        authenticated_user = auth_obj.authenticate(Mock(), None)
+        self.assertIsNone(authenticated_user)
+
+        authenticated_user = auth_obj.authenticate(Mock(), "incorrect")
+        self.assertIsNone(authenticated_user)
+
+        authenticated_user = auth_obj.authenticate(Mock(), "test1234")
+        self.assertIsNotNone(authenticated_user)
+        self.assertEqual(authenticated_user, user)
+
+    @override_settings(
+        ESKAT_BASE_URL="https://eskattest/eTaxCommonDataApi",
+        ESKAT_USERNAME="testuser",
+        ESKAT_PASSWORD="testpass",
+        ESKAT_VERIFY=False,
+    )
+    def test_get_with_api_key(self):
+        User.objects.create(username="tester", api_key_hash=make_password("test1234"))
+        url = "/api/document?" + urlencode(
+            {
+                "recipient_id": self.document1.recipient_id,
+                "tax_year": self.document1.tax_year,
+                "document_type": self.document1.template.type,
+            }
+        )
+        tax_report = self.get_taxreport(
+            self.document1.recipient_id, self.document1.tax_year
+        )
+        dummy_rendered_folder = TemporaryDirectory()
+        with dummy_rendered_folder:
+            dummy_rendered_pdf_path = Path(dummy_rendered_folder.name) / "dummy.pdf"
+            dummy_rendered_pdf_path.write_bytes(b"New dummydata")
+
+            with (
+                patch.object(
+                    EskatClient,
+                    "get_taxcard",
+                    return_value=[tax_report],
+                ),
+                patch.object(
+                    Template,
+                    "render",
+                    return_value=(
+                        dummy_rendered_folder,
+                        {"0000000001": dummy_rendered_pdf_path},
+                    ),
+                ),
+            ):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 401)
+
+                response = self.client.get(url, headers={"x-api-key": "incorrect"})
+                self.assertEqual(response.status_code, 401)
+
+                response = self.client.get(url, headers={"x-api-key": "test1234"})
+                self.assertEqual(response.status_code, 200)
+                self.assertIsInstance(response, FileResponse)
+                self.assertEqual(response.getvalue(), b"New dummydata")
+
+    @override_settings(
+        ESKAT_BASE_URL="https://eskattest/eTaxCommonDataApi",
+        ESKAT_USERNAME="testuser",
+        ESKAT_PASSWORD="testpass",
+        ESKAT_VERIFY=False,
+    )
+    def test_get_with_jwt_token(self):
+        user = User.objects.create(username="tester")
+        user.set_password("test1234")
+        user.save()
+        url = "/api/document?" + urlencode(
+            {
+                "recipient_id": self.document1.recipient_id,
+                "tax_year": self.document1.tax_year,
+                "document_type": self.document1.template.type,
+            }
+        )
+        tax_report = self.get_taxreport(
+            self.document1.recipient_id, self.document1.tax_year
+        )
+        dummy_rendered_folder = TemporaryDirectory()
+        with dummy_rendered_folder:
+            dummy_rendered_pdf_path = Path(dummy_rendered_folder.name) / "dummy.pdf"
+            dummy_rendered_pdf_path.write_bytes(b"New dummydata")
+
+            with (
+                patch.object(
+                    EskatClient,
+                    "get_taxcard",
+                    return_value=[tax_report],
+                ),
+                patch.object(
+                    Template,
+                    "render",
+                    return_value=(
+                        dummy_rendered_folder,
+                        {"0000000001": dummy_rendered_pdf_path},
+                    ),
+                ),
+            ):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 401)
+
+                token_response = self.client.post(
+                    "/api/token/pair",
+                    {"username": user.username, "password": "incorrect"},
+                    content_type="application/json",
+                )
+                self.assertEqual(token_response.status_code, 401)
+
+                token_response = self.client.post(
+                    "/api/token/pair",
+                    {"username": user.username, "password": "test1234"},
+                    content_type="application/json",
+                )
+                self.assertEqual(token_response.status_code, 200)
+                token_data = json.loads(token_response.content)
+                access_token = token_data["access"]
+                refresh_token = token_data["refresh"]
+
+                response = self.client.get(
+                    url, headers={"Authorization": f"Bearer {access_token}"}
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertIsInstance(response, FileResponse)
+                self.assertEqual(response.getvalue(), b"New dummydata")
+
+                token_response = self.client.post(
+                    "/api/token/refresh",
+                    {"refresh": refresh_token},
+                    content_type="application/json",
+                )
+                self.assertEqual(token_response.status_code, 200)
+                token_data = json.loads(token_response.content)
+                access_token = token_data["access"]
+
+                response = self.client.get(
+                    url, headers={"Authorization": f"Bearer {access_token}"}
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertIsInstance(response, FileResponse)
+                self.assertEqual(response.getvalue(), b"New dummydata")
 
 
 class DocumentQuerySchemaTest(ParametrizedTestCase, TestCase):
@@ -38,13 +194,7 @@ class DocumentQuerySchemaTest(ParametrizedTestCase, TestCase):
     ESKAT_PASSWORD="testpass",
     ESKAT_VERIFY=False,
 )
-class DocumentAPITest(EskatTestMixin, DocumentTestMixin, TestCase):
-
-    @staticmethod
-    def mock_send(document):
-        document.status = DocumentStatus.SENT
-        document.sent_time = timezone.now()
-        document.save(update_fields=("status", "sent_time"))
+class DocumentGetTest(EskatTestMixin, DocumentTestMixin, TestCase):
 
     def test_get_not_found(self):
         api = DocumentAPI()
@@ -173,6 +323,21 @@ class DocumentAPITest(EskatTestMixin, DocumentTestMixin, TestCase):
             self.assertEqual(
                 self.document1.eskat_registration_date, tax_report.registration_date
             )
+
+
+@override_settings(
+    ESKAT_BASE_URL="https://eskattest/eTaxCommonDataApi",
+    ESKAT_USERNAME="testuser",
+    ESKAT_PASSWORD="testpass",
+    ESKAT_VERIFY=False,
+)
+class DocumentCreateTest(EskatTestMixin, DocumentTestMixin, TestCase):
+
+    @staticmethod
+    def mock_send(document):
+        document.status = DocumentStatus.SENT
+        document.sent_time = timezone.now()
+        document.save(update_fields=("status", "sent_time"))
 
     def test_create_existing(self):
         now = timezone.now()

@@ -38,13 +38,11 @@ if [ "${CREATE_USER_GROUPS,,}" = true ]; then
 fi
 if [ "${CREATE_DUMMY_ADMIN,,}" = true ]; then
   echo 'creating superuser'
-  python manage.py create_user admin admin --is_superuser
+  python manage.py create_user admin admin adminsen admin --is_superuser
 fi
 if [ "${CREATE_DUMMY_USERS,,}" = true ]; then
   echo 'creating test user'
-  # TODO: call
-  #  python manage.py create_user
-  # with the relevant arguments
+  python manage.py create_user test tester testersen test -a abcd1234
 fi
 #if [ "${CREATE_DUMMY_DATA,,}" = true ]; then
 #  echo 'creating dummy data'

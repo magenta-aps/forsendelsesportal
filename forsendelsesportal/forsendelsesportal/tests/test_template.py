@@ -287,7 +287,7 @@ class TemplateRenderPresetViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
             data,
             {
                 "cpr": "0000000001",
-                "tax_year": 2022,
+                "tax_year": 2026,
                 "personal_deduction": "48000.0",
                 "use_deduction": "10000",
                 "business_share_result": "0.0",
@@ -304,8 +304,8 @@ class TemplateRenderPresetViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
                 "tax_percent": 42,
                 "catchsale_percent": 0,
                 "sent_to_employer": True,
-                "valid_date": "2022-01-01T00:00:00",
-                "registration_date": "2022-01-01T00:00:00",
+                "valid_date": "2026-01-01T00:00:00",
+                "registration_date": "2026-01-01T00:00:00",
             },
         )
 

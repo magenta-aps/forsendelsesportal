@@ -1,0 +1,442 @@
+from datetime import datetime, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from django.http.response import FileResponse, Http404
+from django.test import override_settings
+from django.utils import timezone
+from django.utils.timezone import get_current_timezone
+from freezegun import freeze_time
+from ninja import Status
+from unittest_parametrize import ParametrizedTestCase, parametrize
+
+from forsendelsesportal.api import (
+    DocumentAPI,
+    DocumentQuerySchema,
+    DocumentStatusSchema,
+)
+from forsendelsesportal.clients.eskat import EskatClient
+from forsendelsesportal.exceptions import EboksSendingFailed
+from forsendelsesportal.models import Document, DocumentStatus, Template
+from forsendelsesportal.tests.base import DocumentTestMixin, EskatTestMixin, TestCase
+
+
+class DocumentQuerySchemaTest(ParametrizedTestCase, TestCase):
+
+    @parametrize("recipient_id", [("0",), ("-1",), ("1000",), ("foo",), ("123456789")])
+    def test_validation(self, recipient_id):
+        with self.assertRaises(ValueError):
+            DocumentQuerySchema(
+                recipient_id=recipient_id, tax_year=2026, document_type="FS"
+            )
+
+
+@override_settings(
+    ESKAT_BASE_URL="https://eskattest/eTaxCommonDataApi",
+    ESKAT_USERNAME="testuser",
+    ESKAT_PASSWORD="testpass",
+    ESKAT_VERIFY=False,
+)
+class DocumentAPITest(EskatTestMixin, DocumentTestMixin, TestCase):
+
+    @staticmethod
+    def mock_send(document):
+        document.status = DocumentStatus.SENT
+        document.sent_time = timezone.now()
+        document.save(update_fields=("status", "sent_time"))
+
+    def test_get_not_found(self):
+        api = DocumentAPI()
+        with self.assertRaises(Http404):
+            api.get(
+                DocumentQuerySchema(
+                    recipient_id="1111111111",
+                    tax_year=self.document1.tax_year,
+                    document_type=self.template1.type,
+                )
+            )
+        with self.assertRaises(Http404):
+            api.get(
+                DocumentQuerySchema(
+                    recipient_id="0000000001",
+                    tax_year=2020,
+                    document_type=self.template1.type,
+                )
+            )
+        with self.assertRaises(Http404):
+            api.get(
+                DocumentQuerySchema(
+                    recipient_id="0000000001",
+                    tax_year=self.document1.tax_year,
+                    document_type="TR",
+                )
+            )
+
+    def test_get_with_no_update(self):
+        with patch.object(Document, "update_from_data") as mock_update:
+            api = DocumentAPI()
+            response = api.get(
+                DocumentQuerySchema(
+                    recipient_id=self.document1.recipient_id,
+                    tax_year=self.document1.tax_year,
+                    document_type=self.template1.type,
+                )
+            )
+            self.assertIsInstance(response, FileResponse)
+            mock_update.assert_called()
+            self.assertTrue(response.as_attachment)
+            self.assertEqual(response.filename, "Årsopgørelse_0000000001_2026.pdf")
+
+    def test_get_with_update_newer(self):
+        now = timezone.now()
+        # Let existing document have an old timestamp
+        self.document1.eskat_registration_date = now - timedelta(days=2)
+        self.document1.save(update_fields=("eskat_registration_date",))
+        # Let eskat mock return a newer timestamp
+        tax_report = self.get_taxreport("0000000001", 2026)
+        tax_report.registration_date = now - timedelta(days=1)
+
+        dummy_rendered_folder = TemporaryDirectory()
+        with dummy_rendered_folder:
+            dummy_rendered_pdf_path = Path(dummy_rendered_folder.name) / "dummy.pdf"
+            dummy_rendered_pdf_path.write_bytes(b"New dummydata")
+
+            with (
+                patch.object(
+                    EskatClient,
+                    "get_taxcard",
+                    return_value=[tax_report],
+                ) as mock_get_taxcard,
+                patch.object(
+                    Template,
+                    "render",
+                    return_value=(
+                        dummy_rendered_folder,
+                        {"0000000001": dummy_rendered_pdf_path},
+                    ),
+                ),
+            ):
+                api = DocumentAPI()
+                response = api.get(
+                    DocumentQuerySchema(
+                        recipient_id=self.document1.recipient_id,
+                        tax_year=self.document1.tax_year,
+                        document_type=self.template1.type,
+                    )
+                )
+                mock_get_taxcard.assert_called()
+                self.document1.refresh_from_db()
+                self.assertIsInstance(response, FileResponse)
+                self.assertTrue(response.as_attachment)
+                self.assertEqual(response.filename, "Årsopgørelse_0000000001_2026.pdf")
+                self.assertEqual(response.getvalue(), b"New dummydata")
+                self.assertEqual(
+                    self.document1.eskat_registration_date, tax_report.registration_date
+                )
+
+    def test_get_with_update_not_newer(self):
+        now = timezone.now()
+        # Let existing document have an old timestamp
+        self.document1.eskat_registration_date = now - timedelta(days=2)
+        self.document1.save(update_fields=("eskat_registration_date",))
+        # Let eskat mock return a newer timestamp
+        tax_report = self.get_taxreport("0000000001", 2026)
+        tax_report.registration_date = self.document1.eskat_registration_date
+
+        with (
+            patch.object(
+                EskatClient,
+                "get_taxcard",
+                return_value=[tax_report],
+            ) as mock_get_taxcard,
+            patch.object(
+                Template,
+                "render",
+            ) as mock_render,
+        ):
+            api = DocumentAPI()
+            response = api.get(
+                DocumentQuerySchema(
+                    recipient_id=self.document1.recipient_id,
+                    tax_year=self.document1.tax_year,
+                    document_type=self.template1.type,
+                )
+            )
+            mock_get_taxcard.assert_called()
+            mock_render.assert_not_called()
+            self.document1.refresh_from_db()
+            self.assertIsInstance(response, FileResponse)
+            self.assertTrue(response.as_attachment)
+            self.assertEqual(response.filename, "Årsopgørelse_0000000001_2026.pdf")
+            self.assertEqual(response.getvalue(), b"This is a test")
+            self.assertEqual(
+                self.document1.eskat_registration_date, tax_report.registration_date
+            )
+
+    def test_create_existing(self):
+        now = timezone.now()
+        with (
+            patch.object(
+                EskatClient,
+                "get_taxcard",
+                return_value=[self.get_taxreport("0000000001", 2026)],
+            ) as mock_get_taxcard,
+            patch.object(Document, "send", autospec=True) as mock_send,
+            freeze_time(now),
+        ):
+            document_count_before = Document.objects.count()
+            mock_send.side_effect = self.mock_send
+            api = DocumentAPI()
+            response = api.create_single(
+                DocumentQuerySchema(
+                    recipient_id="0000000001",
+                    tax_year=2026,
+                    document_type=self.template1.type,
+                )
+            )
+
+            self.assertIsInstance(response, Status)
+            self.assertEqual(response.status_code, 200)
+            self.assertIsInstance(response.value, DocumentStatusSchema)
+            self.assertEqual(
+                response.value.message,
+                "\n".join(
+                    [
+                        f"Found existing document (pk={self.document1.pk}) "
+                        f"for recipient 0000000001",
+                        "It was not sent previously. Sending now.",
+                        f"Document sent at {now}.",
+                    ]
+                ),
+            )
+            mock_get_taxcard.assert_not_called()
+            document_count_after = Document.objects.count()
+            self.assertEqual(document_count_after, document_count_before)
+            self.document1.refresh_from_db()
+            self.assertEqual(self.document1.recipient_id, "0000000001")
+            self.assertEqual(self.document1.status, DocumentStatus.SENT)
+
+    def test_create_new(self):
+        now = timezone.now()
+        taxreport = self.get_taxreport("0000000002", 2026)
+        with (
+            patch.object(
+                EskatClient, "get_taxcard", return_value=[taxreport]
+            ) as mock_get_taxcard,
+            patch.object(Document, "send", autospec=True) as mock_send,
+            patch.object(Template, "render") as mock_render,
+            freeze_time(now),
+        ):
+            document_count_before = Document.objects.count()
+            mock_send.side_effect = self.mock_send
+
+            temp_dir = TemporaryDirectory()
+            temp_path = Path(temp_dir.name)
+            temp_fullpath = temp_path / "test.pdf"
+            temp_fullpath.write_bytes(b"Rendered output")
+            mock_render.return_value = (temp_dir, {"0000000002": temp_fullpath})
+
+            api = DocumentAPI()
+            response = api.create_single(
+                DocumentQuerySchema(
+                    recipient_id="0000000002",
+                    tax_year=2026,
+                    document_type=self.template1.type,
+                )
+            )
+            self.assertIsInstance(response, Status)
+            self.assertEqual(response.status_code, 200)
+            self.assertIsInstance(response.value, DocumentStatusSchema)
+            mock_get_taxcard.assert_called()
+            mock_render.assert_called_with({"0000000002": taxreport.to_dict()}, None)
+            document_count_after = Document.objects.count()
+            self.assertEqual(document_count_after - document_count_before, 1)
+            document = Document.objects.order_by("-pk").first()
+            self.assertEqual(
+                response.value.message,
+                "\n".join(
+                    [
+                        f"New document (pk={document.pk}) for 0000000002",
+                        f"Document sent at {now}.",
+                    ]
+                ),
+            )
+            self.assertEqual(document.recipient_id, "0000000002")
+            self.assertEqual(document.status, DocumentStatus.SENT)
+
+    def test_create_new_eskat_ambiguous(self):
+        taxreport = self.get_taxreport("0000000002", 2026)
+        with (
+            patch.object(
+                EskatClient, "get_taxcard", return_value=[taxreport, taxreport]
+            ) as mock_get_taxcard,
+            patch.object(
+                Document,
+                "send",
+            ) as mock_send,
+            patch.object(Template, "render") as mock_render,
+        ):
+            document_count_before = Document.objects.count()
+
+            api = DocumentAPI()
+            response = api.create_single(
+                DocumentQuerySchema(
+                    recipient_id="0000000002",
+                    tax_year=2026,
+                    document_type=self.template1.type,
+                )
+            )
+            self.assertIsInstance(response, Status)
+            self.assertEqual(response.status_code, 500)
+            self.assertIsInstance(response.value, DocumentStatusSchema)
+            self.assertEqual(
+                response.value.message,
+                "Multiple TaxCards returned from eSkat for this "
+                "recipient and taxyear, needs one unambiguous.",
+            )
+            mock_get_taxcard.assert_called()
+            mock_render.assert_not_called()
+            mock_send.assert_not_called()
+            document_count_after = Document.objects.count()
+            self.assertEqual(document_count_after, document_count_before)
+
+    def test_create_existing_send_failed(self):
+        taxreport = self.get_taxreport("0000000001", 2026)
+        with (
+            patch.object(
+                EskatClient, "get_taxcard", return_value=[taxreport]
+            ) as mock_get_taxcard,
+            patch.object(Document, "send", autospec=True) as mock_send,
+            patch.object(Template, "render") as mock_render,
+        ):
+            document_count_before = Document.objects.count()
+            self.document1.save_status(DocumentStatus.FAILED)
+            mock_send.side_effect = EboksSendingFailed("Fail because of test")
+
+            api = DocumentAPI()
+            response = api.create_single(
+                DocumentQuerySchema(
+                    recipient_id="0000000001",
+                    tax_year=2026,
+                    document_type=self.template1.type,
+                )
+            )
+            self.assertIsInstance(response, Status)
+            self.assertEqual(response.status_code, 500)
+            self.assertIsInstance(response.value, DocumentStatusSchema)
+            self.assertEqual(
+                response.value.message,
+                "\n".join(
+                    [
+                        f"Found existing document (pk={self.document1.pk}) "
+                        f"for recipient 0000000001",
+                        "It failed sending previously. Attempting to send again.",
+                        "Attempted to send now, but failed with message: "
+                        "Fail because of test",
+                    ]
+                ),
+            )
+            mock_get_taxcard.assert_not_called()
+            mock_render.assert_not_called()
+            document_count_after = Document.objects.count()
+            self.assertEqual(document_count_after, document_count_before)
+
+    def test_create_existing_already_sending(self):
+        taxreport = self.get_taxreport("0000000001", 2026)
+        with (
+            patch.object(
+                EskatClient, "get_taxcard", return_value=[taxreport]
+            ) as mock_get_taxcard,
+            patch.object(
+                Document,
+                "send",
+            ) as mock_send,
+            patch.object(Template, "render") as mock_render,
+        ):
+            document_count_before = Document.objects.count()
+            self.document1.save_status(DocumentStatus.SENDING)
+
+            api = DocumentAPI()
+            response = api.create_single(
+                DocumentQuerySchema(
+                    recipient_id="0000000001",
+                    tax_year=2026,
+                    document_type=self.template1.type,
+                )
+            )
+            self.assertIsInstance(response, Status)
+            self.assertEqual(response.status_code, 409)
+            self.assertIsInstance(response.value, DocumentStatusSchema)
+            self.assertEqual(
+                response.value.message,
+                "\n".join(
+                    [
+                        f"Found existing document (pk={self.document1.pk}) "
+                        f"for recipient 0000000001",
+                        "It is currently in queue to being sent.",
+                    ]
+                ),
+            )
+            mock_get_taxcard.assert_not_called()
+            mock_render.assert_not_called()
+            mock_send.assert_not_called()
+            document_count_after = Document.objects.count()
+            self.assertEqual(document_count_after, document_count_before)
+
+    def test_create_existing_already_sent(self):
+        time1 = datetime.now(tz=get_current_timezone()) - timedelta(seconds=3600)
+        time2 = timezone.now()
+        taxreport = self.get_taxreport("0000000001", 2026)
+        with (
+            patch.object(
+                EskatClient, "get_taxcard", return_value=[taxreport]
+            ) as mock_get_taxcard,
+            patch.object(Document, "send", autospec=True) as mock_send,
+            patch.object(Template, "render") as mock_render,
+            freeze_time(time2),
+        ):
+            document_count_before = Document.objects.count()
+            self.document1.status = DocumentStatus.SENT
+            self.document1.sent_time = time1
+            self.document1.save(update_fields=("status", "sent_time"))
+            mock_send.side_effect = self.mock_send
+
+            api = DocumentAPI()
+            response = api.create_single(
+                DocumentQuerySchema(
+                    recipient_id="0000000001",
+                    tax_year=2026,
+                    document_type=self.template1.type,
+                )
+            )
+            self.assertIsInstance(response, Status)
+            self.assertEqual(response.status_code, 200)
+            self.assertIsInstance(response.value, DocumentStatusSchema)
+            self.assertEqual(
+                response.value.message,
+                "\n".join(
+                    [
+                        f"Found existing document (pk={self.document1.pk}) "
+                        f"for recipient 0000000001",
+                        f"It has already been sent at {time1}. "
+                        f"Attempting to send again.",
+                        f"Document sent at {time2}.",
+                    ]
+                ),
+            )
+            mock_get_taxcard.assert_not_called()
+            mock_render.assert_not_called()
+            mock_send.assert_called()
+            document_count_after = Document.objects.count()
+            self.assertEqual(document_count_after, document_count_before)
+
+    def test_invalid_template(self):
+        Template.objects.filter(type="TR").delete()
+        with self.assertRaises(Http404) as ctx:
+            DocumentAPI().get_template(
+                DocumentQuerySchema(
+                    recipient_id="0000000001", tax_year=2026, document_type="TR"
+                )
+            )
+        self.assertEqual(str(ctx.exception), "Template with type TR not found")

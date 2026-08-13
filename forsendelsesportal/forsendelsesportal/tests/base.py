@@ -1,3 +1,4 @@
+import json
 import os
 from io import BytesIO
 from pathlib import Path
@@ -18,6 +19,7 @@ from django.test import override_settings
 from django.views.generic import TemplateView
 from login.models import User
 
+from forsendelsesportal.data import EskatReportF4
 from forsendelsesportal.models import (
     Document,
     DocumentBatch,
@@ -42,7 +44,9 @@ class TestCase(TestCaseBase):
 class TemplateTestMixin:
 
     @classmethod
-    def create_template_with_versions(cls, content_base: str, versions: int):
+    def create_template_with_versions(
+        cls, content_base: str, versions: int
+    ) -> Template:
         if versions < 1:
             raise ValueError()
         files = [
@@ -106,11 +110,12 @@ class DocumentTestMixin(DocumentBatchTestMixin):
     def setUpTestData(cls):
         super().setUpTestData()
         cls.testdata1 = b"This is a test"
-        cls.document1 = Document.objects.create(
+        cls.document1: Document = Document.objects.create(
             status=DocumentStatus.GENERATED,
             document=File(BytesIO(cls.testdata1), name="test.pdf"),
             batch=cls.documentbatch1,
             tax_year=2026,
+            recipient_id="0000000001",
         )
 
 
@@ -177,3 +182,30 @@ class ViewTestMixin:
             ]
             for row in soup_element.find_all("tr")
         ]
+
+
+class EskatTestMixin:
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.taxcard_data = []
+        eskat_path = cls.resources_dir / "eskat"
+        for subfolder_path in eskat_path.iterdir():
+            filepath = subfolder_path / "f4.json"
+            if filepath.is_file():
+                with filepath.open("r") as fp:
+                    response = json.load(fp)
+                cls.taxcard_data.extend(response["data"])
+
+    def get_taxreport(self, cpr: str, tax_year: int) -> EskatReportF4 | None:
+        try:
+            return EskatReportF4.from_dict(
+                next(
+                    filter(
+                        lambda x: x["cpr"] == cpr and x["taxYear"] == tax_year,
+                        self.taxcard_data,
+                    )
+                )
+            )
+        except StopIteration:
+            return None

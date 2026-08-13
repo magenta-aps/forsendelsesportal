@@ -1,8 +1,10 @@
-from datetime import date, datetime
+import os
+import shutil
 from hashlib import sha256
 from pathlib import Path, PurePath
 from tempfile import TemporaryDirectory
-from typing import Dict, Tuple
+from typing import Any, Dict, Tuple
+from uuid import uuid4
 
 from django.conf import settings
 from django.core.files.base import File
@@ -12,6 +14,8 @@ from django.db.models.enums import TextChoices
 from django.utils.translation import gettext_lazy as _
 from simple_history.models import HistoricalRecords
 
+from forsendelsesportal.clients.eskat import EskatClient
+from forsendelsesportal.data import EskatReportF4
 from forsendelsesportal.odt import ODTUtil
 
 
@@ -50,7 +54,7 @@ def template_path(template: "Template", filename: str) -> str:
 
 
 def document_path(document: "Document", filename: str) -> str:
-    return f"message_documents/{document.template.type}/{document.pk}.pdf"
+    return f"message_documents/{document.template.type}/{uuid4()}.pdf"
 
 
 class TemplateQuerySet(QuerySet):
@@ -70,15 +74,13 @@ class Template(models.Model):
         blank=False,
         max_length=2,
         choices=DocumentType.choices,
+        unique=True,
     )
     template_file = models.FileField(
         null=False,
         blank=False,
         upload_to=template_path,
     )
-
-    class Meta:
-        unique_together = [("name", "type")]
 
     @property
     def file_checksum(self) -> bytes:
@@ -101,9 +103,7 @@ class Template(models.Model):
 
     def render(
         self,
-        contexts: Dict[
-            str, Dict[str, str | int | float | bool | None | date | datetime]
-        ],
+        contexts: Dict[str, Dict[str, Any]],
         version: int | None = None,
     ) -> Tuple[TemporaryDirectory, Dict[str, Path]]:  # pragma: no cover
         odt_out_dir, odt_mapping = ODTUtil.render_template(
@@ -164,6 +164,30 @@ class DocumentBatch(models.Model):
         blank=False,
     )
 
+    def create_documents(
+        self,
+        contexts: Dict[str, Dict[str, Any]],
+        tax_year: int,
+        version: int | None = None,
+    ):
+        pdf_out_dir, pdf_mapping = self.template.render(contexts, version)
+        with pdf_out_dir:
+            for recipient_id, pdf_path in pdf_mapping.items():
+                context = contexts[recipient_id]
+                document = Document(
+                    status=DocumentStatus.GENERATED,
+                    tax_year=tax_year,
+                    batch=self,
+                    recipient_id=recipient_id,
+                    eskat_registration_date=context.get("registration_date"),
+                )
+                document.set_document(pdf_path)
+                document.save()
+
+    def save_status(self, status: DocumentBatchStatus):
+        self.status = status
+        self.save(update_fields=("status",))
+
 
 class DocumentQuerySet(QuerySet):
     pass
@@ -191,7 +215,6 @@ class Document(models.Model):
         null=False,
         blank=False,
     )
-    checksum = models.BinaryField(max_length=32)
     batch = models.ForeignKey(
         DocumentBatch, null=False, blank=False, on_delete=models.CASCADE
     )
@@ -200,13 +223,68 @@ class Document(models.Model):
         db_index=True,
     )
 
+    eskat_registration_date = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
     @property
     def template(self) -> Template:
         return self.batch.template
 
-    @property
-    def file_checksum(self) -> bytes:
-        return file_checksum(self.document)
+    def update_from_data(self):
+        # Should query data sources, and if there is updated data
+        # (compared to when the current version was generated),
+        # generate a new PDF and save a new version of the Document
+        context = {}
+        should_rerender = False
+
+        # Query Eskat
+        eskat_client = EskatClient.from_settings()
+        eskat_reports = list(
+            eskat_client.get_taxcard(year=self.tax_year, cpr=self.recipient_id)
+        )
+        assert len(eskat_reports) == 1
+        eskat_report: EskatReportF4 = eskat_reports[0]
+
+        # Always update context, even if eskat data is not newer,
+        # because another data source may trigger a rendering,
+        # and we need the eskat data for that
+        context.update(eskat_report.to_dict())
+
+        if (
+            self.eskat_registration_date is None
+            or eskat_report.registration_date > self.eskat_registration_date
+        ):
+            # Fetched data is newer
+            should_rerender = True
+            self.eskat_registration_date = eskat_report.registration_date
+
+        # TODO: other data sources
+
+        if should_rerender:
+            pdf_out_dir, pdf_mapping = self.batch.template.render(
+                {self.recipient_id: context}
+            )
+            with pdf_out_dir:
+                pdf_path = pdf_mapping[self.recipient_id]
+                self.set_document(pdf_path)
+                self.save()
+
+    def send(self):
+        # Send document to eboks, update status
+        raise NotImplementedError  # pragma: no cover
+
+    def save_status(self, status: DocumentStatus):
+        self.status = status
+        self.save(update_fields=("status",))
+
+    def set_document(self, pdf_path):
+        document_file_path = document_path(self, "unused")
+        document_file_path_full = Path(settings.MEDIA_ROOT) / document_file_path
+        os.makedirs(document_file_path_full.parent, exist_ok=True)
+        shutil.move(pdf_path, document_file_path_full)
+        self.document.name = document_file_path
 
 
 def file_checksum(file: File) -> bytes:

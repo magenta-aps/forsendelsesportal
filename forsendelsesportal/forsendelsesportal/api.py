@@ -1,13 +1,43 @@
-from ninja import Field, Query, Schema
-from ninja_extra import api_controller, permissions, route
+import re
+from typing import Annotated, List, Tuple
 
-from forsendelsesportal.models import DocumentStatus, DocumentType
+from django.http.response import (
+    FileResponse,
+    Http404,
+)
+from ninja import Field, Query, Schema, Status
+from ninja_extra import api_controller, permissions, route
+from pydantic import AfterValidator
+
+from forsendelsesportal.clients.eskat import EskatClient
+from forsendelsesportal.data import EskatReportF4
+from forsendelsesportal.exceptions import (
+    EboksSendingFailed,
+)
+from forsendelsesportal.models import (
+    Document,
+    DocumentBatch,
+    DocumentBatchStatus,
+    DocumentStatus,
+    DocumentType,
+    Template,
+)
+
+recipient_id_pattern = re.compile(r"^\d{8}(?:\d{2})?$")
+
+
+def validate_recipient_id(value: str) -> str:
+    if not recipient_id_pattern.match(value):
+        raise ValueError("Muse be 8 or 10 digits")
+    return value
+
+
+RecipientId = Annotated[str, AfterValidator(validate_recipient_id)]
 
 
 class DocumentQuerySchema(Schema):
-    recipient_id: str = Field(
-        pattern=r"^\d{8}(?:\d{2})?$",
-        gt=10000000,
+    # Used when an interface needs to look up one document
+    recipient_id: RecipientId = Field(
         description="Recipient's CVR number (8 digits) or CPR number (10 digits)",
         json_schema_extra={"example": "0101011234"},
     )
@@ -33,6 +63,19 @@ class DocumentQuerySchema(Schema):
             "example": 2026,
         },
     )
+
+
+# class DocumentsQuerySchema(DocumentQuerySchema):
+#     # Used when an interface needs to look up one or more documents
+#     recipient_id: RecipientId|List[RecipientId] = Field(
+#         description="Recipient's CVR number (8 digits) or CPR number (10 digits)",
+#         json_schema_extra={"example": ["0101011234", "0202021234"]},
+#     )
+#     @property
+#     def recipient_id_list(self):
+#         if type(self.recipient_id) is str:
+#             return [self.recipient_id]
+#         return self.recipient_id
 
 
 class DocumentStatusSchema(Schema):
@@ -81,18 +124,109 @@ pdf_response_spec = {
 )
 class DocumentAPI:
 
+    @staticmethod
+    def get_template(payload: DocumentQuerySchema) -> Template:
+        try:
+            return Template.objects.get(type=payload.document_type)
+        except Template.DoesNotExist:
+            raise Http404(f"Template with type {payload.document_type} not found")
+
+    @staticmethod
+    def get_document(payload: DocumentQuerySchema) -> Document | None:
+        return Document.objects.filter(
+            tax_year=payload.tax_year,
+            batch__template__type=payload.document_type,
+            recipient_id=payload.recipient_id,
+        ).first()
+
+    #
+    # @staticmethod
+    # def get_documents(
+    #         payload: DocumentsQuerySchema
+    # ) -> QuerySet[Document]:
+    #     return Document.objects.filter(
+    #         tax_year=payload.tax_year,
+    #         batch__template__type=payload.document_type,
+    #         recipient_id__in=payload.recipient_id_list
+    #     )
+
+    @staticmethod
+    def send_document(
+        document: Document, preexisting: bool = False
+    ) -> Tuple[int, DocumentStatusSchema]:
+        messages = []
+        code = 200
+        if preexisting:
+            messages.append(
+                f"Found existing document (pk={document.pk}) "
+                f"for recipient {document.recipient_id}"
+            )
+        else:
+            messages.append(
+                f"New document (pk={document.pk}) for {document.recipient_id}"
+            )
+        try_send = False
+
+        if document.status == DocumentStatus.SENDING:
+            messages.append("It is currently in queue to being sent.")
+            code = 409
+
+        elif document.status in (DocumentStatus.SENT, DocumentStatus.PRINTED):
+            messages.append(
+                f"It has already been sent at {document.sent_time}. "
+                f"Attempting to send again."
+            )
+            try_send = True
+
+        elif document.status == DocumentStatus.GENERATED:
+            if preexisting:
+                messages.append("It was not sent previously. Sending now.")
+            try_send = True
+
+        elif document.status == DocumentStatus.FAILED:
+            messages.append("It failed sending previously. Attempting to send again.")
+            try_send = True
+
+        else:
+            raise ValueError(
+                f"Invalid document status {document.status}"
+            )  # pragma: no cover
+
+        if try_send:
+            try:
+                document.send()
+                messages.append(f"Document sent at {document.sent_time}.")
+            except EboksSendingFailed as e:
+                messages.append(
+                    f"Attempted to send now, but failed with message: {e.message}"
+                )
+                code = 500
+        return code, DocumentStatusSchema(
+            status=DocumentStatus(document.status), message="\n".join(messages)
+        )
+
     @route.get(
         "",
         url_name="document_get",
         openapi_extra=pdf_response_spec,
     )
     def get(self, query: Query[DocumentQuerySchema]):
-        raise NotImplementedError  # pragma: no cover
+        document = self.get_document(query)
+        if document is None:
+            raise Http404
+        document.update_from_data()
+        return FileResponse(
+            document.document.open("rb"),
+            as_attachment=True,
+            filename=f"{document.template.document_type.label}_"
+            f"{document.recipient_id}_{document.tax_year}.pdf",
+        )
 
     @route.post(
         "",
         url_name="document_create",
         response={
+            200: DocumentStatusSchema,
             201: DocumentStatusSchema,
             403: None,
             404: None,
@@ -100,5 +234,156 @@ class DocumentAPI:
             500: DocumentStatusSchema,
         },
     )
-    def create(self, payload: DocumentQuerySchema) -> DocumentStatusSchema:
-        raise NotImplementedError  # pragma: no cover
+    def create_single(
+        self, payload: DocumentQuerySchema
+    ) -> Status[DocumentStatusSchema]:
+        template: Template = self.get_template(payload)
+        existing_document = self.get_document(payload)
+        if existing_document:
+            code, status = self.send_document(existing_document, True)
+            return Status(code, status)
+
+        # Look up their data in eSkat
+        eskat_client = EskatClient.from_settings()
+        eskat_data: List[EskatReportF4] = list(
+            eskat_client.get_taxcard(year=payload.tax_year, cpr=payload.recipient_id)
+        )
+        if len(eskat_data) > 1:
+            return Status(
+                500,
+                DocumentStatusSchema(
+                    status=DocumentStatus.FAILED,
+                    message="Multiple TaxCards returned from eSkat for this "
+                    "recipient and taxyear, needs one unambiguous.",
+                ),
+            )
+
+        batch: DocumentBatch = DocumentBatch.objects.create(template=template)
+        batch.create_documents(
+            contexts={
+                payload.recipient_id: eskat_data[0].to_dict()
+            },  # Just this one person
+            tax_year=payload.tax_year,
+            version=None,  # Latest template version
+        )
+        batch.save_status(DocumentBatchStatus.GENERATED)
+        document: Document = batch.document_set.get(recipient_id=payload.recipient_id)
+
+        batch.save_status(DocumentBatchStatus.SENDING)
+        code, status = self.send_document(document, False)
+
+        batch.save_status(DocumentBatchStatus.SENT)
+        return Status(code, status)
+
+    #
+    # @route.post(
+    #     "",
+    #     url_name="document_create",
+    #     response={
+    #         200: DocumentStatusSchema,
+    #         201: DocumentStatusSchema,
+    #         403: None,
+    #         404: None,
+    #         409: DocumentStatusSchema,
+    #         500: DocumentStatusSchema,
+    #     },
+    # )
+    # def create(
+    #     self, payload: DocumentsQuerySchema
+    # ) -> Dict[str, DocumentStatusSchema] | HttpResponse:
+    #
+    #     output_status: Dict[str, DocumentStatusSchema] = {}
+    #     recipient_ids: Set[str] = set(payload.recipient_id_list)
+    #     template: Template = self.get_template(payload)
+    #     existing_documents = self.get_documents(payload)
+    #     documents_to_send = []
+    #     messages = defaultdict(list)
+    #     send_future_map: Dict[Future, Document] = {}
+    #
+    #     with ThreadPoolExecutor() as send_executor:
+    #
+    #         # Look for existing documents of the given type, tax_year and recipient
+    #         # Call send_document on them.
+    #         # Only documents that have not already been sent
+    #         # (or queued for sending) will actually be sent
+    #         for existing_document in existing_documents:
+    #             # try_send, document_messages = self.prepare_send_document(
+    #             existing_document.pk, True
+    #             )
+    #             # if try_send:
+    #             #     documents_to_send.append(existing_document)
+    #             # messages[existing_document.recipient_id].extend(document_messages)
+    #
+    #             print(
+    #                 f"Found existing document {existing_document.pk} with "
+    #                 f"status {existing_document.status} for recipient "
+    #                 f"{existing_document.recipient_id}, queueing for send"
+    #             )
+    #             future = send_executor.submit(
+    #                 self.prepare_send_document,
+    #                 document_pk=existing_document.pk,
+    #                 preexisting=True,
+    #             )
+    #             send_future_map[future] = existing_document
+    #
+    #         # Retain the recipients that do not already have a document
+    #         # of the requested type and tax_year
+    #         recipients_to_create_documents_for = recipient_ids.difference(
+    #             set(existing_documents.values_list("recipient_id", flat=True))
+    #         )
+    #
+    #         if len(recipients_to_create_documents_for) > 0:
+    #             # Look up their data in eSkat
+    #             eskat_client = EskatClient.from_settings()
+    #             eskat_data_map: Dict[str, EskatReportF4] = {}
+    #             with ThreadPoolExecutor() as eskat_data_executor:
+    #                 eskat_future_map: Dict[Future, str] = {}
+    #                 for recipient_id in recipients_to_create_documents_for:
+    #                     print(f"Queueing eskat query for {recipient_id}")
+    #                     future = eskat_data_executor.submit(
+    #                         self.get_eskat_data,
+    #                         client=eskat_client,
+    #                         tax_year=payload.tax_year,
+    #                         recipient_id=recipient_id,
+    #                     )
+    #                     eskat_future_map[future] = recipient_id
+    #
+    #                 for future in as_completed(eskat_future_map):
+    #                     recipient_id = eskat_future_map[future]
+    #                     print(f"Got eskat response for {recipient_id}")
+    #                     try:
+    #                         eskat_data_map[recipient_id] = future.result()
+    #                     except EskatMultipleObjectsReturned as e:
+    #                         output_status[recipient_id] = DocumentStatusSchema(
+    #                             status=DocumentStatus.FAILED, message=e.message
+    #                         )
+    #
+    #             # Create documents with the data obtained from eSkat
+    #             print("Creating document batch")
+    #             batch: DocumentBatch = DocumentBatch.objects.create(template=template)
+    #             batch.create_documents(
+    #                 template=template,
+    #                 contexts=eskat_data_map,
+    #                 version=None,  # Latest template version
+    #                 tax_year=payload.tax_year,
+    #             )
+    #             batch.status = DocumentBatchStatus.GENERATED
+    #             batch.save(update_fields=("status",))
+    #             print(f"Created {batch.document_set.count()} documents in batch")
+    #
+    #             # Call send_document on the newly created documents
+    #             for new_document in batch.document_set.all():
+    #                 print(f"Queueing document {new_document.pk} for sending")
+    #                 future = send_executor.submit(
+    #                     self.send_document, document=new_document, preexisting=False
+    #                 )
+    #                 send_future_map[future] = new_document
+    #
+    #         # Collect all document sendings and put the result in the output dict
+    #         for future in as_completed(send_future_map):
+    #             document: Document = send_future_map[future]
+    #             print(Document.objects.filter(pk=document.pk).exists())
+    #             status_schema: DocumentStatusSchema = future.result()
+    #             print(f"Document {document.pk} sending complete")
+    #             output_status[document.recipient_id] = status_schema
+    #     return output_status

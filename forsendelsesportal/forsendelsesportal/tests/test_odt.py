@@ -366,7 +366,8 @@ class ODTUtilTest(TestCase):
                     "libreoffice",
                     "--headless",
                     "--convert-to",
-                    "pdf",
+                    "pdf:writer_pdf_Export:"
+                    '{"SelectPdfVersion":{"type":"long","value":"3"}}',
                     "--outdir",
                     out_dir.name,
                     *[str(path) for path in odt_path_map.values()],

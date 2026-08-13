@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: MPL-2.0
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand
 
@@ -11,21 +12,27 @@ User = get_user_model()
 class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("username", type=str)
+        parser.add_argument("firstname", type=str)
+        parser.add_argument("lastname", type=str)
         parser.add_argument("password", type=str)
         parser.add_argument("-s", "--is_staff", action="store_true")
         parser.add_argument("-S", "--is_superuser", action="store_true")
         parser.add_argument("-g", "--groups", type=str, nargs="+")
+        parser.add_argument("-a", "--api_key", type=str)
         # TODO: more arguments?
 
     def handle(self, *args, **options):
-        name = options["username"].capitalize()
+        api_key = options["api_key"] or None
+        api_key_hash = make_password(api_key) if api_key not in (None, "") else None
+
         user, _ = User.objects.update_or_create(
             username=options["username"],
             defaults={
                 "is_staff": options["is_staff"],
                 "is_superuser": options["is_superuser"],
-                "first_name": name,
-                "last_name": f"{name}sen",
+                "first_name": options["firstname"],
+                "last_name": options["lastname"],
+                "api_key_hash": api_key_hash,
             },
         )
         password = options["password"]

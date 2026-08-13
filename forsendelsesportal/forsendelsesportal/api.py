@@ -1,12 +1,16 @@
 import re
 from typing import Annotated, List, Tuple
 
+from django.contrib.auth.hashers import check_password
 from django.http.response import (
     FileResponse,
     Http404,
 )
+from login.models import User
 from ninja import Field, Query, Schema, Status
+from ninja.security import APIKeyHeader
 from ninja_extra import api_controller, permissions, route
+from ninja_jwt.authentication import JWTAuth
 from pydantic import AfterValidator
 
 from forsendelsesportal.clients.eskat import EskatClient
@@ -24,6 +28,23 @@ from forsendelsesportal.models import (
 )
 
 recipient_id_pattern = re.compile(r"^\d{8}(?:\d{2})?$")
+
+
+class APIKeyAuth(APIKeyHeader):
+    param_name = "X-API-Key"
+
+    def authenticate(self, request, api_key):
+        if api_key is not None:
+            for user in User.objects.filter(api_key_hash__isnull=False):
+                if check_password(api_key, user.api_key_hash):
+                    request.user = user
+                    return user
+        return None
+
+
+def get_auth_methods():
+    """This function defines the authentication methods available for this API."""
+    return JWTAuth(), APIKeyAuth()
 
 
 def validate_recipient_id(value: str) -> str:
@@ -208,6 +229,7 @@ class DocumentAPI:
     @route.get(
         "",
         url_name="document_get",
+        auth=get_auth_methods(),
         openapi_extra=pdf_response_spec,
     )
     def get(self, query: Query[DocumentQuerySchema]):
@@ -225,6 +247,7 @@ class DocumentAPI:
     @route.post(
         "",
         url_name="document_create",
+        auth=get_auth_methods(),
         response={
             200: DocumentStatusSchema,
             201: DocumentStatusSchema,
@@ -279,6 +302,7 @@ class DocumentAPI:
     # @route.post(
     #     "",
     #     url_name="document_create",
+    #     auth=get_auth_methods(),
     #     response={
     #         200: DocumentStatusSchema,
     #         201: DocumentStatusSchema,

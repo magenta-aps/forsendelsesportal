@@ -304,8 +304,8 @@ class TemplateRenderPresetViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
                 "tax_percent": 42,
                 "catchsale_percent": 0,
                 "sent_to_employer": True,
-                "valid_date": "2026-01-01T00:00:00",
-                "registration_date": "2026-01-01T00:00:00",
+                "valid_date": "2026-01-01T00:00:00Z",
+                "registration_date": "2026-01-01T00:00:00Z",
             },
         )
 

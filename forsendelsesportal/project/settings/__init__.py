@@ -19,4 +19,5 @@ include(
     "csp.py",
     "debug_toolbar.py",
     "eskat.py",
+    "eboks.py",
 )

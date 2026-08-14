@@ -14,6 +14,7 @@ from django.db.models.enums import TextChoices
 from django.utils.translation import gettext_lazy as _
 from simple_history.models import HistoricalRecords
 
+from forsendelsesportal.clients.eboks import EboksClient, MessageFailureException
 from forsendelsesportal.clients.eskat import EskatClient
 from forsendelsesportal.data import EskatReportF4
 from forsendelsesportal.odt import ODTUtil
@@ -45,6 +46,7 @@ class DocumentStatus(TextChoices):
     GENERATED = "G", _("Oprettet")
     SENDING = "s", _("Sender")
     SENT = "S", _("Sendt")
+    PRINT_QUEUED = "p", _("I kø til fjernprint")
     PRINTED = "P", _("Fjernprintet")
     FAILED = "F", _("Fejlet")
 
@@ -232,6 +234,11 @@ class Document(models.Model):
     def template(self) -> Template:
         return self.batch.template
 
+    @property
+    def pdf_data(self):
+        with self.document.open("rb") as fp:
+            return fp.read()
+
     def update_from_data(self):
         # Should query data sources, and if there is updated data
         # (compared to when the current version was generated),
@@ -273,7 +280,11 @@ class Document(models.Model):
 
     def send(self):
         # Send document to eboks, update status
-        raise NotImplementedError  # pragma: no cover
+        message = EboksMessage.objects.create(document=self)
+        try:
+            message.send()
+        finally:
+            self.save_status(message.status)
 
     def save_status(self, status: DocumentStatus):
         self.status = status
@@ -285,6 +296,97 @@ class Document(models.Model):
         os.makedirs(document_file_path_full.parent, exist_ok=True)
         shutil.move(pdf_path, document_file_path_full)
         self.document.name = document_file_path
+
+
+class EboksMessage(models.Model):
+    document = models.ForeignKey(
+        Document, null=False, blank=False, on_delete=models.CASCADE
+    )
+    sent_time = models.DateTimeField(
+        auto_now_add=True,
+        null=False,
+        blank=False,
+        db_index=True,
+    )
+    message_id = models.CharField(
+        max_length=40,
+        null=True,
+        blank=True,
+    )
+    status = models.CharField(
+        max_length=1,
+        choices=DocumentStatus,
+    )
+    post_processing_status = models.CharField(
+        choices=(
+            ("", ""),
+            ("pending", _("Afventer processering")),
+            ("address resolved", _("Fundet gyldig postadresse")),
+            ("address not found", _("Ingen gyldig postadresse")),
+            ("remote printed", _("Overført til fjernprint")),
+        ),
+        default="",
+        blank=True,
+        max_length=20,
+    )
+
+    @property
+    def pdf_data(self):
+        return self.document.pdf_data
+
+    @property
+    def recipient_id(self):
+        return self.document.recipient_id
+
+    def send(self):
+        with EboksClient.from_settings() as client:
+            try:
+                message_id, response = client.send_message(self, retries=5)
+                self.message_id = message_id
+            except MessageFailureException as e:
+                self.status = DocumentStatus.FAILED
+                self.message_id = e.message_id
+                raise
+            else:
+                response_json = response.json()
+                self.message_id = response_json["message_id"]
+                recipient = response_json["recipients"][0]
+                if recipient["post_processing_status"] == "":
+                    self.status = DocumentStatus.SENT
+                else:
+                    self.status = DocumentStatus.PRINT_QUEUED
+            finally:
+                self.save(update_fields=("status", "message_id"))
+
+    @staticmethod
+    def update_final_statuses(client: EboksClient | None = None):
+        qs = EboksMessage.objects.filter(status=DocumentStatus.PRINT_QUEUED)
+        if qs.exists():
+            if client is None:
+                client = EboksClient.from_settings()
+            messages: Dict[str, EboksMessage] = {
+                message.message_id: message
+                for message in qs
+                if message.message_id is not None
+            }
+            response = client.get_recipient_status(list(messages.keys()))
+            for response_message in response.json():
+                message_id = response_message["message_id"]
+                message = messages[message_id]
+                recipient = response_message["recipients"][0]
+                post_processing_status = recipient["post_processing_status"]
+                if post_processing_status != "pending":
+                    message.post_processing_status = post_processing_status
+                    if post_processing_status == "remote printed":
+                        message.status = DocumentStatus.PRINTED
+                    elif post_processing_status == "address not found":
+                        message.status = DocumentStatus.FAILED
+                    message.save(
+                        update_fields=[
+                            "status",
+                            "post_processing_status",
+                        ]
+                    )
 
 
 def file_checksum(file: File) -> bytes:

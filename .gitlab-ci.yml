@@ -163,6 +163,14 @@ Lint Javascript:
     POSTGRES_HOST: forsendelsesportal-db
     ENVIRONMENT: development
     ALLOWED_HOSTS: '["forsendelsesportal-web", "localhost", "host.docker.internal"]'
+    EBOKS_CLIENT_CERT: /ssl/eboks/client.crt
+    EBOKS_CLIENT_KEY: /ssl/eboks/client.key
+    EBOKS_HOST_VERIFY: ""
+    EBOKS_CLIENT_ID: aa
+    EBOKS_SYSTEM_ID: 1234
+    EBOKS_HOST: https://eboxtest.nanoq.gl
+    EBOKS_CONTENT_TYPE_ID: 123456
+
 
   image: ${IMAGE_SHA}
   before_script:

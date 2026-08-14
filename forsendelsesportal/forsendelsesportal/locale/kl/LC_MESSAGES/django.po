@@ -58,11 +58,31 @@ msgid "Sendt"
 msgstr ""
 
 #: forsendelsesportal/models.py
+msgid "I kø til fjernprint"
+msgstr ""
+
+#: forsendelsesportal/models.py
 msgid "Fjernprintet"
 msgstr ""
 
 #: forsendelsesportal/models.py
 msgid "Fejlet"
+msgstr ""
+
+#: forsendelsesportal/models.py
+msgid "Afventer processering"
+msgstr ""
+
+#: forsendelsesportal/models.py
+msgid "Fundet gyldig postadresse"
+msgstr ""
+
+#: forsendelsesportal/models.py
+msgid "Ingen gyldig postadresse"
+msgstr ""
+
+#: forsendelsesportal/models.py
+msgid "Overført til fjernprint"
 msgstr ""
 
 #: forsendelsesportal/tables.py

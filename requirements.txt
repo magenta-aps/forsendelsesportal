@@ -25,7 +25,7 @@ django-tables2==3.0.0
 django-two-factor-auth==1.18.1
 freezegun==1.5.5
 gunicorn==26.0.0
-mypy==2.3.0
+mypy==2.3.1
 mypy-extensions==1.1.0
 lxml==6.1.1
 openexpressions==1.4

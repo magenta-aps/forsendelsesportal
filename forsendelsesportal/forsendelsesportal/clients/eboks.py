@@ -2,7 +2,6 @@ import os
 import time
 from base64 import b64encode
 from functools import cached_property
-from typing import TYPE_CHECKING
 from urllib.parse import urljoin
 from uuid import uuid4
 
@@ -11,15 +10,27 @@ from django.conf import settings
 from lxml.etree import Element, tostring
 from requests import RequestException
 
-if TYPE_CHECKING:  # pragma: no cover
-    from forsendelsesportal.models import EboksMessage
+
+class EboksMessageType:
+
+    @property
+    def title(self):
+        raise NotImplementedError  # pragma: no cover
+
+    @property
+    def pdf_data(self):
+        raise NotImplementedError  # pragma: no cover
+
+    @property
+    def recipient_id(self):
+        raise NotImplementedError  # pragma: no cover
 
 
 class MessageFailureException(Exception):
     def __init__(
         self,
         message_id: str,
-        message: "EboksMessage",
+        message: EboksMessageType,
         cause: Exception,
         text: str | None = None,
     ):
@@ -30,7 +41,7 @@ class MessageFailureException(Exception):
 
 
 class MessageCollisionException(MessageFailureException):
-    def __init__(self, message_id: str, message: "EboksMessage", cause: Exception):
+    def __init__(self, message_id: str, message: EboksMessageType, cause: Exception):
         super().__init__(
             message_id,
             message,
@@ -118,18 +129,15 @@ class EboksClient:
     def generate_message_id(self):
         return f"{self.system_id.zfill(6)}{self.client_id}{uuid4().hex}"
 
-    def send_message(self, message: "EboksMessage", retries: int = 0, **kwargs):
+    def send_message(self, message: EboksMessageType, retries: int = 0, **kwargs):
         message_id: str = self.generate_message_id()
         url: str = urljoin(
             self.url_with_prefix,
             f"3/dispatchsystem/{self.system_id}/dispatches/{message_id}",
         )
-        title: str = (
-            ""  # TODO: get type from a mapping that involves self.template.type
-        )
         content_type: int = settings.EBOKS["content_type"]  # type: ignore[misc]
         xml: bytes = EboksClient.generate_xml(
-            message.recipient_id, title, content_type, message.pdf_data
+            message.recipient_id, message.title, content_type, message.pdf_data
         )
         try:
             return message_id, self._make_request(

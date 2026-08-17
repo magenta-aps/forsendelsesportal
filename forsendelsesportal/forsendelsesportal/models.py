@@ -14,7 +14,11 @@ from django.db.models.enums import TextChoices
 from django.utils.translation import gettext_lazy as _
 from simple_history.models import HistoricalRecords
 
-from forsendelsesportal.clients.eboks import EboksClient, MessageFailureException
+from forsendelsesportal.clients.eboks import (
+    EboksClient,
+    EboksMessageType,
+    MessageFailureException,
+)
 from forsendelsesportal.clients.eskat import EskatClient
 from forsendelsesportal.data import EskatReportF4
 from forsendelsesportal.odt import ODTUtil
@@ -239,6 +243,22 @@ class Document(models.Model):
         with self.document.open("rb") as fp:
             return fp.read()
 
+    @property
+    def eboks_title(self):
+        document_type = self.template.type
+        year = self.tax_year
+        if document_type == DocumentType.FINAL_SETTLEMENT:
+            return f"Slutopgørelse {year}"
+        if document_type == DocumentType.ADVANCE_TAX_REGISTRATON:
+            return f"Forskudsopgørelse {year}"
+        if document_type == DocumentType.INFORMATION_LETTER:
+            return f"Informationsbrev {year}"
+        if document_type == DocumentType.TAX_CARD:
+            return f"Skattekort {year}"
+        if document_type == DocumentType.TAX_RETURN:
+            return f"Returopgørelse {year}"
+        raise ValueError(f"Document type '{document_type}' is not a valid DocumentType")
+
     def update_from_data(self):
         # Should query data sources, and if there is updated data
         # (compared to when the current version was generated),
@@ -298,7 +318,7 @@ class Document(models.Model):
         self.document.name = document_file_path
 
 
-class EboksMessage(models.Model):
+class EboksMessage(EboksMessageType, models.Model):
     document = models.ForeignKey(
         Document, null=False, blank=False, on_delete=models.CASCADE
     )
@@ -329,6 +349,10 @@ class EboksMessage(models.Model):
         blank=True,
         max_length=20,
     )
+
+    @property
+    def title(self):
+        return self.document.eboks_title
 
     @property
     def pdf_data(self):

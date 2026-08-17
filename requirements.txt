@@ -14,7 +14,7 @@ django-debug-toolbar==7.1.1
 django-extended-makemessages==1.9.0
 django-forms-dynamic==1.0.0
 django-libsass==0.9
-django-ninja==1.6.2
+django-ninja==1.6.3
 django-ninja-extra==0.31.6
 django-ninja-jwt==5.4.5
 django-simple-history==3.13.0

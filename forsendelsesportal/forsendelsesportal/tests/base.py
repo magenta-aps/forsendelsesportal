@@ -19,7 +19,7 @@ from django.test import override_settings
 from django.views.generic import TemplateView
 from login.models import User
 
-from forsendelsesportal.data import EskatReportF4
+from forsendelsesportal.data import DafoPerson, EskatReportF4
 from forsendelsesportal.models import (
     Document,
     DocumentBatch,
@@ -209,3 +209,20 @@ class EskatTestMixin:
             )
         except StopIteration:
             return None
+
+
+class DafoTestMixin:
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.dafo_person_data = {}
+        dafo_path = cls.resources_dir / "dafo"
+        for filepath in dafo_path.iterdir():
+            if filepath.is_file():
+                with filepath.open("r") as fp:
+                    response = json.load(fp)
+                cls.dafo_person_data[filepath.stem] = response
+
+    def get_person(self, cpr: str):
+        return DafoPerson.from_dict(self.dafo_person_data[cpr])

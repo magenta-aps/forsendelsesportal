@@ -21,10 +21,16 @@ from forsendelsesportal.api import (
     DocumentQuerySchema,
     DocumentStatusSchema,
 )
+from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eskat import EskatClient
 from forsendelsesportal.exceptions import EboksSendingFailed
 from forsendelsesportal.models import Document, DocumentStatus, Template
-from forsendelsesportal.tests.base import DocumentTestMixin, EskatTestMixin, TestCase
+from forsendelsesportal.tests.base import (
+    DafoTestMixin,
+    DocumentTestMixin,
+    EskatTestMixin,
+    TestCase,
+)
 
 
 class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
@@ -330,8 +336,9 @@ class DocumentGetTest(EskatTestMixin, DocumentTestMixin, TestCase):
     ESKAT_USERNAME="testuser",
     ESKAT_PASSWORD="testpass",
     ESKAT_VERIFY=False,
+    PITU_URL="https://localhost",
 )
-class DocumentCreateTest(EskatTestMixin, DocumentTestMixin, TestCase):
+class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestCase):
 
     @staticmethod
     def mock_send(document):
@@ -385,10 +392,14 @@ class DocumentCreateTest(EskatTestMixin, DocumentTestMixin, TestCase):
     def test_create_new(self):
         now = timezone.now()
         taxreport = self.get_taxreport("0000000002", 2026)
+        person = self.get_person("0000000002")
         with (
             patch.object(
                 EskatClient, "get_taxcard", return_value=[taxreport]
             ) as mock_get_taxcard,
+            patch.object(
+                DafoClient, "get_person", return_value=person
+            ) as mock_get_person,
             patch.object(Document, "send", autospec=True) as mock_send,
             patch.object(Template, "render") as mock_render,
             freeze_time(now),
@@ -414,7 +425,10 @@ class DocumentCreateTest(EskatTestMixin, DocumentTestMixin, TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertIsInstance(response.value, DocumentStatusSchema)
             mock_get_taxcard.assert_called()
-            mock_render.assert_called_with({"0000000002": taxreport.to_dict()}, None)
+            mock_get_person.assert_called()
+            mock_render.assert_called_with(
+                {"0000000002": {**taxreport.to_dict(), **person.to_dict()}}, None
+            )
             document_count_after = Document.objects.count()
             self.assertEqual(document_count_after - document_count_before, 1)
             document = Document.objects.order_by("-pk").first()

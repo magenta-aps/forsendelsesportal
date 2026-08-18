@@ -21,7 +21,8 @@ path = [
     ".renovaterc",
     "dev-idp/**",
     "rfc/**",
-    "data/**"
+    "data/**",
+    "scripts/**"
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Magenta ApS <info@magenta.dk>"

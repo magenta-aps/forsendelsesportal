@@ -20,4 +20,5 @@ include(
     "debug_toolbar.py",
     "eskat.py",
     "eboks.py",
+    "pitu.py",
 )

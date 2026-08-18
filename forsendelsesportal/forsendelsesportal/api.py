@@ -1,5 +1,5 @@
 import re
-from typing import Annotated, List, Tuple
+from typing import Annotated, Any, Dict, List, Tuple
 
 from django.contrib.auth.hashers import check_password
 from django.http.response import (
@@ -13,6 +13,7 @@ from ninja_extra import api_controller, permissions, route
 from ninja_jwt.authentication import JWTAuth
 from pydantic import AfterValidator
 
+from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eskat import EskatClient
 from forsendelsesportal.data import EskatReportF4
 from forsendelsesportal.exceptions import (
@@ -266,11 +267,14 @@ class DocumentAPI:
             code, status = self.send_document(existing_document, True)
             return Status(code, status)
 
+        context: Dict[str, Any] = {}
+
         # Look up their data in eSkat
         eskat_client = EskatClient.from_settings()
         eskat_data: List[EskatReportF4] = list(
             eskat_client.get_taxcard(year=payload.tax_year, cpr=payload.recipient_id)
         )
+
         if len(eskat_data) > 1:
             return Status(
                 500,
@@ -280,12 +284,16 @@ class DocumentAPI:
                     "recipient and taxyear, needs one unambiguous.",
                 ),
             )
+        context.update(eskat_data[0].to_dict())
+
+        # Look up their data in Datafordeler
+        with DafoClient.from_settings() as dafo_client:
+            dafo_person = dafo_client.get_person(cpr=payload.recipient_id)
+        context.update(dafo_person.to_dict())
 
         batch: DocumentBatch = DocumentBatch.objects.create(template=template)
         batch.create_documents(
-            contexts={
-                payload.recipient_id: eskat_data[0].to_dict()
-            },  # Just this one person
+            contexts={payload.recipient_id: context},  # Just this one person
             tax_year=payload.tax_year,
             version=None,  # Latest template version
         )

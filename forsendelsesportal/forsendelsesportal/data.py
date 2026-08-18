@@ -78,3 +78,43 @@ class EskatReportF1(EskatResponse):
     extraordinary_deduction: Decimal = Alias(load="extraordinaryDeduction")
     old_debt: Decimal = Alias(load="oldDebt")
     old_debt_plus_interest: Decimal = Alias(load="oldDebtPlusInterest")
+
+
+class DafoResponse(DataclassWizard):
+    pass
+
+
+class DafoPerson(DafoResponse):
+    cpr: str = Alias(load="cprNummer")
+    first_name: str = Alias(load="fornavn")
+    last_name: str = Alias(load="efternavn")
+    address: str = Alias(load="adresse")
+    post_code: int = Alias(load="postnummer")
+    city: str = Alias(load="bynavn")
+    municipality_code: int = Alias(load="myndighedskode")
+    municipality_name: str = Alias(load="kommune")
+    country_code: str = Alias(load="landekode")
+
+    @property
+    def full_name(self) -> str:
+        return f"{self.first_name} {self.last_name}"
+
+    def __post_init__(self):
+        if self.municipality_name:
+            self.municipality_name = self.municipality_name.capitalize()
+
+
+class DafoCompany(DafoResponse):
+    cvr: str = Alias(load="cvrNummer")
+    name: str | None = Alias(load="navn", default=None)
+    address: str | None = Alias(load="adresse", default=None)
+    post_code: int | None = Alias(load="postnummer", default=None)
+    post_box: int | None = Alias(load="postboks", default=None)
+    city: str | None = Alias(load="bynavn", default=None)
+    municipality_code: int | None = Alias(load="myndighedskode", default=None)
+    municipality_name: str | None = Alias(load="kommune", default=None)
+    country_code: str | None = Alias(load="landekode", default=None)
+
+    def __post_init__(self):
+        if self.municipality_name:
+            self.municipality_name = self.municipality_name.capitalize()

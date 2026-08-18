@@ -56,7 +56,10 @@ class EboksTestMixin:
     @staticmethod
     def get_xml(document: Document):
         return EboksClient.generate_xml(
-            document.recipient_id, "", settings.EBOKS["content_type"], document.pdf_data
+            document.recipient_id,
+            document.eboks_title,
+            settings.EBOKS["content_type"],
+            document.pdf_data,
         )
 
 
@@ -107,12 +110,7 @@ class SendTest(EboksTestMixin, DocumentTestMixin, TestCase):
         self.assertIsNotNone(message)
         message_id = message.message_id
 
-        xml = EboksClient.generate_xml(
-            self.document1.recipient_id,
-            "",
-            settings.EBOKS["content_type"],
-            self.document1.pdf_data,
-        )
+        xml = self.get_xml(self.document1)
 
         mock_request.assert_called_with(
             "PUT",
@@ -136,12 +134,7 @@ class SendTest(EboksTestMixin, DocumentTestMixin, TestCase):
         self.assertIsNotNone(message)
         message_id = message.message_id
 
-        xml = EboksClient.generate_xml(
-            self.document1.recipient_id,
-            "",
-            settings.EBOKS["content_type"],
-            self.document1.pdf_data,
-        )
+        xml = self.get_xml(self.document1)
 
         mock_request.assert_called_with(
             "PUT",

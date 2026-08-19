@@ -27,7 +27,7 @@ freezegun==1.5.5
 gunicorn==26.1.0
 mypy==2.3.1
 mypy-extensions==1.1.0
-lxml==6.1.1
+lxml==6.1.2
 openexpressions==1.4
 psycopg==3.3.4
 requests==2.34.2

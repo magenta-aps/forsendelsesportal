@@ -14,6 +14,7 @@ from forsendelsesportal.views import (
     RootView,
     TemplateDetailView,
     TemplateDownloadView,
+    TemplateGuideView,
     TemplateListView,
     TemplateRenderFormView,
     TemplateRenderOutputView,
@@ -45,6 +46,11 @@ urlpatterns: List[URLResolver | URLPattern] = [
         "template/<int:pk>/preset",
         TemplateRenderPresetView.as_view(),
         name="template_preset",
+    ),
+    path(
+        "template/guide",
+        TemplateGuideView.as_view(),
+        name="template_guide",
     ),
     path(
         "documentbatch",

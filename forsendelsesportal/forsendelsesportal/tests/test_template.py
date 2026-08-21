@@ -25,6 +25,7 @@ from forsendelsesportal.tests.base import (
 from forsendelsesportal.views import (
     TemplateDetailView,
     TemplateDownloadView,
+    TemplateGuideView,
     TemplateListView,
     TemplateRenderFormView,
     TemplateRenderOutputView,
@@ -320,3 +321,105 @@ class TemplateRenderPresetViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
         self.assertTrue(isinstance(response, JsonResponse))
         data = json.loads(response.content)
         self.assertEqual(data, {})
+
+
+class TemplateGuideViewTest(ViewTestMixin, TestCase):
+    view_class = TemplateGuideView
+
+    def test_keys(self):
+        view, response = self.request_get(
+            None,
+            reverse("forsendelsesportal:template_guide"),
+        )
+        field_name_groups = view.get_context_data()["field_name_groups"]
+        self.assertEqual(
+            field_name_groups[0],
+            (
+                "Når modtageren er en person",
+                "Data fra datafordeleren",
+                [
+                    "address",
+                    "city",
+                    "country_code",
+                    "cpr",
+                    "first_name",
+                    "full_name",
+                    "last_name",
+                    "municipality_code",
+                    "municipality_name",
+                    "post_code",
+                ],
+            ),
+        )
+        self.assertEqual(
+            field_name_groups[1],
+            (
+                "Når modtageren er en virksomhed",
+                "Data fra datafordeleren",
+                [
+                    "address",
+                    "city",
+                    "country_code",
+                    "cvr",
+                    "municipality_code",
+                    "municipality_name",
+                    "name",
+                    "post_box",
+                    "post_code",
+                ],
+            ),
+        )
+
+        self.assertEqual(
+            field_name_groups[2],
+            (
+                "Når skabelonen er af typen Skattekort",
+                "Data fra eSkat",
+                [
+                    "bsu_debt_interest",
+                    "business_interest_deduction",
+                    "business_interest_income",
+                    "business_share_result",
+                    "business_turnover",
+                    "capital_debt_interest",
+                    "capital_income",
+                    "care_fee",
+                    "care_fee_deduction",
+                    "catchsale_costs",
+                    "catchsale_factory",
+                    "catchsale_market",
+                    "catchsale_percent",
+                    "cpr",
+                    "deduction_per_day",
+                    "deduction_per_month",
+                    "deduction_per_week",
+                    "education_support",
+                    "emp_department",
+                    "emp_department_full_name",
+                    "emp_name",
+                    "esu_debt_interest",
+                    "expect_a_income",
+                    "extraordinary_deduction",
+                    "extraordinary_income",
+                    "free_card_amount",
+                    "goods_consumption",
+                    "gross_with_catchsale",
+                    "gross_without_catchsale",
+                    "old_debt",
+                    "old_debt_plus_interest",
+                    "operating_costs",
+                    "other_b_income",
+                    "other_deduction",
+                    "pension_contribution",
+                    "personal_deduction",
+                    "registration_date",
+                    "sent_to_employer",
+                    "tax_depreciation",
+                    "tax_percent",
+                    "tax_year",
+                    "union_dues",
+                    "use_deduction",
+                    "valid_date",
+                ],
+            ),
+        )

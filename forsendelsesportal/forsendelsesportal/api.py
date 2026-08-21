@@ -15,7 +15,7 @@ from pydantic import AfterValidator
 
 from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eskat import EskatClient
-from forsendelsesportal.data import EskatReportF4
+from forsendelsesportal.data import EskatResponse
 from forsendelsesportal.exceptions import (
     EboksSendingFailed,
 )
@@ -271,9 +271,13 @@ class DocumentAPI:
 
         # Look up their data in eSkat
         eskat_client = EskatClient.from_settings()
-        eskat_data: List[EskatReportF4] = list(
-            eskat_client.get_taxcard(year=payload.tax_year, cpr=payload.recipient_id)
-        )
+        eskat_data: List[EskatResponse] = []
+        if template.type == DocumentType.TAX_CARD:  # pragma: no branch
+            eskat_data = list(
+                eskat_client.get_taxcard(
+                    year=payload.tax_year, cpr=payload.recipient_id
+                )
+            )
 
         if len(eskat_data) > 1:
             return Status(

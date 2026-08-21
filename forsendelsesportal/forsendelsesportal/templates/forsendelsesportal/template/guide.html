@@ -1,0 +1,117 @@
+{% extends "forsendelsesportal/base.html" %}
+{% load i18n %}
+
+{% load django_bootstrap5 %}
+{% load render_table from django_tables2 %}
+{% load static %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'forsendelsesportal:template_list' %}">{% translate "Skabeloner" %}</a></li>
+<li class="breadcrumb-item">{% translate "Guide" %}</li>
+{% endblock %}
+
+{% block content %}
+<h1>
+    Guide til skabelonoprettelse og -redigering
+</h1>
+<p>
+    Skabeloner er dokumenter i LibreOffice-format,
+    der indeholder brevfletningsfelter som vi udfylder med data fra eSkat og Datafordeleren i Forsendelsesportalen.
+    Vi anbefaler at redigeringen foretages i LibreOffice Writer, da den følgende guide baserer sig på dette programs brugergrænseflade..
+</p>
+
+<h2>Indsætning af felter</h2>
+<p>
+    For at indsætte et felt, markér det sted i dokumentet hvor det skal indsættes, og tryk Ctrl+F2. En dialogboks kommer op. Vælg fanen <strong>Variable</strong>.
+</p>
+<p>
+    <img src="{% static 'images/template_dialog_base.png' %}"/>
+</p>
+
+<p>
+    I listen <strong>Vælg</strong> kan man vælge en tidligere defineret variabel,
+    eller man kan oprette en ny ved at udfylde <strong>Navn</strong> med et nyt variabelnavn.
+    Her bør man bruge et af de feltnavne der er tilgængelige i data fra eSkat og Datafordeler.
+</p>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#variables-modal">
+        Liste af variabler til skabeloner
+    </button>
+<p>
+    Feltet <strong>Værdi</strong> bruges til at lægge en eksempelværdi på variablen, så man kan se værdien når man redigerer.
+    Tryk på flueben-knappen for at gemme variablen.
+</p>
+<p>
+    Tryk så på <strong>Indsæt</strong> for at indsætte feltet i dokumentet.
+</p>
+<p>
+    Visningen af feltet i dokumentet kan ændres ved indstillingerne i <strong>Vis</strong>-menuen:
+</p>
+<p>
+    <img src="{% static 'images/template_show_menu.png' %}" />
+</p>
+
+<h2>Udskiftning af tekst baseret på variabel</h2>
+<p>
+    Simpel tekst kan udskiftes ud fra data i datakilderne.
+    Denne funktion er begrænset til almindelig tekst, uden variabler, typografiændringer, billeder osv.
+    Det betyder at der indsættes enten den tekst eller den anden tekst, afhængigt af om en betingelse i data er opfyldt.
+</p>
+<p>
+    For at indsætte en tekst der afhænger af data, tryk Ctrl+F2, og vælg fanen <strong>Funktioner</strong>.
+    Vælg så <strong>Betinget tekst</strong> under <strong>Type</strong>.
+    Udfyld betingelsen samt den tekst der skal vises når betingelsen er opfyldt / ikke opfyldt.
+    Tryk <strong>Indsæt</strong> for at indsætte i dokumentet.
+</p>
+<p>
+    <a href="https://help.libreoffice.org/latest/en-US/text/swriter/01/04090200.html" target="_blank">Guide til betingelser.</a>
+</p>
+<p>
+    <img src="{% static 'images/template_dialog_text_flip.png' %}" />
+</p>
+
+<h2>Skjulning af afsnit baseret på variabel</h2>
+<p>
+    Større afsnit af tekst kan skjules ud fra data i datakilderne, ligesom den udskiftelige tekst, men disse afsnit kan indeholde typografi og variabler.
+    To sådanne afsnit med omvendte betingelser kan således vi den ene eller den anden.
+</p>
+<p>
+    Begynd med at skrive det afsnit som skal betingelsesvist skjules.
+    Markér så afsnittet, og vælg <strong>Indsæt</strong> i menuen, derefter <strong>Sektion...</strong>
+</p>
+<p>
+    Giv sektionen et nyt navn, aktivér checkboxen <strong>Skjul</strong>, og udfyld betingelsen.
+</p>
+<p>
+    <a href="https://help.libreoffice.org/latest/en-US/text/swriter/01/04090200.html" target="_blank">Guide til betingelser.</a>
+</p>
+<p>
+    <img src="{% static 'images/template_dialog_hidden_section.png' %}" />
+</p>
+
+
+<div id="variables-modal" class="modal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Liste af variabler til skabeloner</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>
+                    Ikke alle feltnavne er tilgængelige for alle skabeloner. F.eks. giver det ikke mening at have virksomhedsdata såsom CVR-nummer på en forsendelse til personer.
+                </p>
+                {% for header, subheader, fields in field_name_groups %}
+                <h3>{{header}}</h3>
+                <p>{{subheader}}</p>
+                <ul>
+                    {% for field_name in fields %}
+                    <li>{{field_name}}</li>
+                    {% endfor %}
+                </ul>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

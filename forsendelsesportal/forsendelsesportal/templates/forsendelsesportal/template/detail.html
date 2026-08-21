@@ -14,9 +14,12 @@
 
 <h2>{% translate "Aktuel version" %}</h2>
 <div class="mt-1 mb-3">
-<a id="current_version_download" href="{% url 'forsendelsesportal:template_download' pk=object.pk %}" class="btn btn-primary">
-    {% translate "Download" %}
-</a>
+    <a id="current_version_download" href="{% url 'forsendelsesportal:template_download' pk=object.pk %}" class="btn btn-primary">
+        {% translate "Download" %}
+    </a>
+    <a id="guide" href="{% url 'forsendelsesportal:template_guide' %}" class="btn btn-primary">
+        {% translate "Guide til redigering" %}
+    </a>
 </div>
 
 <h2>{% translate "Upload ny version" %}</h2>

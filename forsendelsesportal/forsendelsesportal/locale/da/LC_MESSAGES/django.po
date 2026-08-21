@@ -18,6 +18,15 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: forsendelsesportal/filters.py forsendelsesportal/models.py
+msgid "Dokumenttype"
+msgstr ""
+
+#: forsendelsesportal/filters.py forsendelsesportal/models.py
+#: forsendelsesportal/tables.py
+msgid "Skatteår"
+msgstr ""
+
 #: forsendelsesportal/forms.py
 msgid "Indlæs ny version"
 msgstr ""
@@ -70,6 +79,18 @@ msgstr ""
 msgid "Fejlet"
 msgstr ""
 
+#: forsendelsesportal/models.py forsendelsesportal/tables.py
+msgid "Status"
+msgstr ""
+
+#: forsendelsesportal/models.py forsendelsesportal/tables.py
+msgid "Dokumentbundt"
+msgstr ""
+
+#: forsendelsesportal/models.py forsendelsesportal/tables.py
+msgid "Modtager"
+msgstr ""
+
 #: forsendelsesportal/models.py
 msgid "Afventer processering"
 msgstr ""
@@ -104,6 +125,67 @@ msgstr ""
 
 #: forsendelsesportal/tables.py
 msgid "aktuel version"
+msgstr ""
+
+#: forsendelsesportal/tables.py
+msgid "Antal dokumenter"
+msgstr ""
+
+#: forsendelsesportal/tables.py
+msgid "Afsendt"
+msgstr ""
+
+#: forsendelsesportal/tables.py
+msgid "Skabelon"
+msgstr ""
+
+#: forsendelsesportal/tables.py
+msgid "Afsendt tidspunkt"
+msgstr ""
+
+#: forsendelsesportal/tables.py
+msgid "Antal afsendelser"
+msgstr ""
+
+#: forsendelsesportal/tables.py
+msgid "Besked-ID"
+msgstr ""
+
+#: forsendelsesportal/tables.py
+msgid "Fjernprintsstatus"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/list.html
+msgid "Dokumenter"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/operations.html
+msgid "Download PDF"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/operations.html
+msgid "Vis afsendelser"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/operations.html
+msgid "Send igen"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/list.html
+msgid "Dokumentbundter"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/operations.html
+msgid "Vis dokumentliste"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/eboksmessage/list.html
+#, python-format
+msgid "Dokument %(pk)s"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/eboksmessage/list.html
+msgid "Eboks-afsendelser"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/template/detail.html

@@ -16,6 +16,7 @@ omit =
     */__init__.py
     */migrations/*
     */tests/*
+    */management/commands/create_dummy_data.py
     */management/commands/create_user.py
     */management/commands/make_messages.py
     */management/commands/render_template.py

@@ -1,9 +1,18 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from urllib.parse import urlencode
 
-from forsendelsesportal.models import Document, Template
-from forsendelsesportal.tests.base import DocumentBatchTestMixin, TestCase
+from django.urls import reverse
+
+from forsendelsesportal.models import Document, DocumentBatch, DocumentType, Template
+from forsendelsesportal.tests.base import (
+    DocumentBatchTestMixin,
+    DocumentTestMixin,
+    TestCase,
+    ViewTestMixin,
+)
+from forsendelsesportal.views import DocumentBatchListView
 
 
 class DocumentBatchTest(DocumentBatchTestMixin, TestCase):
@@ -36,3 +45,45 @@ class DocumentBatchTest(DocumentBatchTestMixin, TestCase):
                 {"0000000001": {"foo": "bar"}, "0000000002": {"foo": "bat"}}, None
             )
             mock_set_document.assert_called_with(temp_fullpath)
+
+    def test_str(self):
+        self.assertEqual(
+            str(self.documentbatch1),
+            f"DocumentBatch {self.documentbatch1.pk} "
+            f"({DocumentType.FINAL_SETTLEMENT.label})",
+        )
+
+
+class DocumentBatchListTest(ViewTestMixin, DocumentTestMixin, TestCase):
+    view_class = DocumentBatchListView
+
+    def test_queryset(self):
+        view: DocumentBatchListView
+        view, response = self.request_get(
+            None, reverse("forsendelsesportal:batch_list")
+        )
+        data = view.get_table_data()
+        self.assertEqual(data.count(), 1)
+        batch = data.first()
+        self.assertEqual(batch.pk, self.documentbatch1.pk)
+        self.assertIsInstance(batch, DocumentBatch)
+        self.assertTrue(hasattr(batch, "document_count"))
+        self.assertEqual(batch.document_count, 1)
+
+    def test_filter(self):
+        batch_template_type = self.documentbatch1.template.type
+        expect_no_results = {
+            "tax_year": (self.document1.tax_year - 1, self.document1.tax_year + 1),
+            "template_type": filter(lambda t: t != batch_template_type, DocumentType),
+        }
+        for key, values in expect_no_results.items():
+            for value in values:
+                view: DocumentBatchListView
+                view, response = self.request_get(
+                    None,
+                    reverse("forsendelsesportal:batch_list")
+                    + "?"
+                    + urlencode({key: value}),
+                )
+                data = view.get_table_data()
+                self.assertEqual(data.count(), 0)

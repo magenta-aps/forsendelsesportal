@@ -194,16 +194,17 @@ header nav.navbar {
         color: $primary;
       }
     }
-    .btn {
-      color: $black;
 
-      &:hover,
-      &:focus {
-        color: $black; // keep black text even when hovered
-      }
-    }    
   }
 }
+
+.btn {
+   color: $black;
+   &:hover,
+   &:focus {
+     color: var(--bs-btn-hover-color); // keep black text even when hovered
+   }
+ }
 
 .dropdown-menu {
   border-color: transparent;

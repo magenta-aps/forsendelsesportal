@@ -46,6 +46,7 @@ class EboksTestMixin:
     def test_settings(cls, **kwargs):
         return {
             **settings.EBOKS,
+            "email_instead": False,
             "client_certificate": {
                 "cert": cls.client_cert_file.name,
                 "key": cls.client_key_file.name,
@@ -101,6 +102,7 @@ class SendTest(EboksTestMixin, DocumentTestMixin, TestCase):
         mock.side_effect = side_effect
         return mock
 
+    @override_settings(EBOKS=EboksTestMixin.test_settings())
     @patch.object(requests.sessions.Session, "request")
     def test_send_success(self, mock_request: Mock):
         mock_request.side_effect = self.mock_request("", "")

@@ -40,3 +40,59 @@ class TemplateVersionTable(Table):
             self.marked_current = True
             return f"{value} ({_('aktuel version')})"
         return value
+
+
+class DocumentBatchTable(Table):
+    id = Column(
+        verbose_name="ID",
+        accessor="pk",
+    )
+    count_documents = Column(
+        verbose_name=_("Antal dokumenter"),
+        accessor="document_count",
+    )
+    sent_date = Column(verbose_name=_("Afsendt"))
+    template = Column(
+        verbose_name=_("Skabelon"),
+        accessor="template__type",
+    )
+    status = Column(verbose_name=_("Status"))
+    operation = TemplateColumn(
+        template_name="forsendelsesportal/documentbatch/operations.html",
+        verbose_name=_("Handlinger"),
+        orderable=False,
+    )
+
+
+class DocumentTable(Table):
+    batch = Column(
+        verbose_name=_("Dokumentbundt"),
+    )
+    status = Column(verbose_name=_("Status"))
+    sent_time = Column(verbose_name=_("Afsendt tidspunkt"))
+    sendings = Column(
+        verbose_name=_("Antal afsendelser"),
+        accessor="eboks_message_count",
+    )
+    tax_year = Column(verbose_name=_("Skatteår"))
+    recipient_id = Column(verbose_name=_("Modtager"))
+    operation = TemplateColumn(
+        template_name="forsendelsesportal/document/operations.html",
+        verbose_name=_("Handlinger"),
+        orderable=False,
+    )
+
+
+class EboksMessageTable(Table):
+    status = Column(
+        verbose_name=_("Status"),
+    )
+    sent_time = Column(
+        verbose_name=_("Afsendt tidspunkt"),
+    )
+    message_id = Column(
+        verbose_name=_("Besked-ID"),
+    )
+    post_processing_status = Column(
+        verbose_name=_("Fjernprintsstatus"),
+    )

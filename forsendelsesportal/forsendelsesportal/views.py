@@ -1,27 +1,42 @@
 from pathlib import Path
+from typing import Any
 
 from django.conf import settings
 from django.core.files.base import File
-from django.db.models import Count, F, Window
+from django.db.models import Count, F, Func, OuterRef, Subquery, Window
 from django.db.models.functions import DenseRank
-from django.http.response import FileResponse, HttpResponseBadRequest, JsonResponse
+from django.http.response import (
+    FileResponse,
+    HttpResponseBadRequest,
+    JsonResponse,
+)
+from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.http import urlencode
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.generic import FormView, TemplateView, UpdateView
-from django.views.generic.detail import BaseDetailView, DetailView
+from django.views.generic.detail import BaseDetailView, DetailView, SingleObjectMixin
+from django_filters.views import FilterView
 from django_tables2 import SingleTableMixin, SingleTableView
 from login.view_mixins import LoginRequiredMixin
 
 from forsendelsesportal.clients.eskat import EskatClient
+from forsendelsesportal.filters import DocumentBatchFilter, DocumentFilter
 from forsendelsesportal.forms import (
+    ActionForm,
     TemplateForm,
     TemplatePresetForm,
     TemplateRenderForm,
 )
-from forsendelsesportal.models import Template
-from forsendelsesportal.tables import TemplateTable, TemplateVersionTable
+from forsendelsesportal.models import Document, DocumentBatch, EboksMessage, Template
+from forsendelsesportal.tables import (
+    DocumentBatchTable,
+    DocumentTable,
+    EboksMessageTable,
+    TemplateTable,
+    TemplateVersionTable,
+)
 from forsendelsesportal.util import opt_int
 from forsendelsesportal.view_mixins import GetFormView
 
@@ -163,3 +178,91 @@ class TemplateRenderPresetView(FormView):
                 output.update(response.to_dict())
             return JsonResponse(output)
         return JsonResponse({})
+
+
+class DocumentBatchListView(SingleTableMixin, FilterView):
+    model = DocumentBatch
+    template_name = "forsendelsesportal/documentbatch/list.html"
+    table_class = DocumentBatchTable
+    filterset_class = DocumentBatchFilter
+
+    def get_queryset(self):
+        return DocumentBatch.objects.all().annotate(
+            document_count=Subquery(
+                Document.objects.filter(batch=OuterRef("pk"))
+                .order_by()
+                .annotate(count=Func(F("id"), function="Count"))
+                .values("count")
+            )
+        )
+
+
+class DocumentListView(SingleTableMixin, FilterView):
+    model = Document
+    template_name = "forsendelsesportal/document/list.html"
+    table_class = DocumentTable
+    filterset_class = DocumentFilter
+
+    def get_queryset(self):
+        return (
+            Document.objects.all()
+            .annotate(eboks_message_count=Count("eboksmessage"))
+            .select_related("batch", "batch__template")
+        )
+
+
+class DocumentDownloadView(BaseDetailView):
+    model = Document
+
+    def render_to_response(self, context):
+        version = self.request.GET.get("version")
+        if version is None:
+            # latest version
+            file = self.object.document
+            version = self.object.history.count()
+
+        else:
+            # older version
+            try:
+                int_version = int(version)
+            except ValueError:
+                return HttpResponseBadRequest("Invalid version number")
+            if int_version < 1:
+                return HttpResponseBadRequest("Invalid version number")
+            try:
+                filepath = Path(settings.MEDIA_ROOT) / self.object.path(int(version))
+            except IndexError:
+                return HttpResponseBadRequest("Invalid version number")
+            file = File(open(filepath, "rb"))
+        filename = f"{self.object.pk}_{version}.pdf"
+
+        return FileResponse(
+            streaming_content=file, filename=filename, as_attachment=True
+        )
+
+
+class DocumentSendView(SingleObjectMixin, FormView):
+    form_class = ActionForm
+    model = Document
+
+    def form_valid(self, form):
+        document: Document = self.get_object()
+        document.send()
+        return redirect(form.cleaned_data["success_url"])
+
+
+class EboksMessageListView(SingleTableView):
+    model = EboksMessage
+    template_name = "forsendelsesportal/eboksmessage/list.html"
+    table_class = EboksMessageTable
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        return super().get_context_data(
+            **{
+                "document_pk": self.kwargs["document_pk"],
+                **kwargs,
+            }
+        )
+
+    def get_queryset(self):
+        return EboksMessage.objects.filter(document_id=self.kwargs["document_pk"])

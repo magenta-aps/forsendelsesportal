@@ -55,7 +55,7 @@ class TemplateListViewTest(TemplateTestMixin, ViewTestMixin, TestCase):
         self.assertEqual(
             table_data,
             [
-                [["Type"], ["Versioner"], ["Handlinger"]],
+                [["Dokumenttype"], ["Versioner"], ["Handlinger"]],
                 [["Årsopgørelse"], ["3"], ["Åbn"]],
                 [["Skattekort"], ["1"], ["Åbn"]],
                 [["Informationsbrev"], ["1"], ["Åbn"]],

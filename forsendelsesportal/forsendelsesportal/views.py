@@ -22,6 +22,12 @@ from django_tables2 import SingleTableMixin, SingleTableView
 from login.view_mixins import LoginRequiredMixin
 
 from forsendelsesportal.clients.eskat import EskatClient
+from forsendelsesportal.data import (
+    DafoCompany,
+    DafoPerson,
+    EskatReportF1,
+    EskatReportF4,
+)
 from forsendelsesportal.filters import DocumentBatchFilter, DocumentFilter
 from forsendelsesportal.forms import (
     ActionForm,
@@ -178,6 +184,37 @@ class TemplateRenderPresetView(FormView):
                 output.update(response.to_dict())
             return JsonResponse(output)
         return JsonResponse({})
+
+
+class TemplateGuideView(TemplateView):
+    template_name = "forsendelsesportal/template/guide.html"
+
+    data_fields = [
+        (
+            "Når modtageren er en person",
+            "Data fra datafordeleren",
+            sorted(DafoPerson.get_keys()),
+        ),
+        (
+            "Når modtageren er en virksomhed",
+            "Data fra datafordeleren",
+            sorted(DafoCompany.get_keys()),
+        ),
+        (
+            "Når skabelonen er af typen Skattekort",
+            "Data fra eSkat",
+            sorted(set(EskatReportF4.get_keys() + EskatReportF1.get_keys())),
+        ),
+        # TODO: Flere dokumenttyper
+    ]
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(
+            **{
+                **kwargs,
+                "field_name_groups": self.data_fields,
+            }
+        )
 
 
 class DocumentBatchListView(SingleTableMixin, FilterView):

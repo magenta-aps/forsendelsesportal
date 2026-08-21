@@ -1,8 +1,15 @@
+import dataclasses
 from datetime import datetime
 from decimal import Decimal
 from enum import Enum
 
 from dataclass_wizard import Alias, DataclassWizard
+
+
+class DataClass(DataclassWizard):
+    @classmethod
+    def get_keys(cls):
+        return [field.name for field in dataclasses.fields(cls)]
 
 
 class EskatReportType(Enum):
@@ -16,7 +23,7 @@ class EskatTaxScope(Enum):
     LIM = "LIM"
 
 
-class EskatResponse(DataclassWizard):
+class EskatResponse(DataClass):
     cpr: str
     tax_year: int = Alias(load="taxYear")
 
@@ -80,7 +87,7 @@ class EskatReportF1(EskatResponse):
     old_debt_plus_interest: Decimal = Alias(load="oldDebtPlusInterest")
 
 
-class DafoResponse(DataclassWizard):
+class DafoResponse(DataClass):
     pass
 
 
@@ -94,14 +101,12 @@ class DafoPerson(DafoResponse):
     municipality_code: int = Alias(load="myndighedskode")
     municipality_name: str = Alias(load="kommune")
     country_code: str = Alias(load="landekode")
-
-    @property
-    def full_name(self) -> str:
-        return f"{self.first_name} {self.last_name}"
+    full_name: str = Alias(skip=True, default="")
 
     def __post_init__(self):
         if self.municipality_name:
             self.municipality_name = self.municipality_name.capitalize()
+        self.full_name = f"{self.first_name} {self.last_name}"
 
 
 class DafoCompany(DafoResponse):

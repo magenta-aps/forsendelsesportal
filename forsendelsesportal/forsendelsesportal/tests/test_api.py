@@ -418,7 +418,7 @@ class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestC
                 DocumentQuerySchema(
                     recipient_id="0000000002",
                     tax_year=2026,
-                    document_type=self.template1.type,
+                    document_type=self.template2.type,
                 )
             )
             self.assertIsInstance(response, Status)
@@ -463,7 +463,7 @@ class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestC
                 DocumentQuerySchema(
                     recipient_id="0000000002",
                     tax_year=2026,
-                    document_type=self.template1.type,
+                    document_type=self.template2.type,
                 )
             )
             self.assertIsInstance(response, Status)

@@ -188,6 +188,7 @@ msgid "Eboks-afsendelser"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/template/detail.html
+#: forsendelsesportal/templates/forsendelsesportal/template/guide.html
 #: forsendelsesportal/templates/forsendelsesportal/template/list.html
 #: forsendelsesportal/templates/forsendelsesportal/template/render.html
 msgid "Skabeloner"
@@ -216,6 +217,10 @@ msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/template/detail_operations.html
 msgid "Vis rendering"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/guide.html
+msgid "Guide"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/template/list_operations.html

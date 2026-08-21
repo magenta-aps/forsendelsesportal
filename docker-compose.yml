@@ -79,6 +79,7 @@ services:
     networks:
       - default
       - database
+      - mail
     ports:
       - "0.0.0.0:8150:8000"
     command: gunicorn -b 0.0.0.0:8000 project.wsgi:application --timeout 120 --reload -w 1 --access-logfile - --error-logfile - --capture-output # reload on code changes
@@ -122,6 +123,19 @@ services:
     networks:
       - default
       - database
+      - mail
+
+
+  forsendelsesportal-mailhog:
+    container_name: forsendelsesportal-mailhog
+    image: mailhog/mailhog
+    logging:
+      driver: 'none' # Disable saving logs
+    networks:
+      - mail
+    ports:
+      - "8151:8025"
+
 
   forsendelsesportal-hosts-updater:
     container_name: forsendelsesportal-hosts-updater
@@ -145,3 +159,5 @@ volumes:
 networks:
   default:
   database:
+    internal: true
+  mail:

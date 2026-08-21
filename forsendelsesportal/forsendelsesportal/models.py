@@ -76,6 +76,7 @@ class Template(models.Model):
         max_length=255,
     )
     type = models.CharField(
+        verbose_name=_("Dokumenttype"),
         null=False,
         blank=False,
         max_length=2,
@@ -189,10 +190,14 @@ class DocumentBatch(models.Model):
                 )
                 document.set_document(pdf_path)
                 document.save()
+        self.save_status(DocumentBatchStatus.GENERATED)
 
     def save_status(self, status: DocumentBatchStatus):
         self.status = status
         self.save(update_fields=("status",))
+
+    def __str__(self):
+        return f"DocumentBatch {self.pk} ({DocumentType(self.template.type).label})"
 
 
 class DocumentQuerySet(QuerySet):
@@ -203,6 +208,7 @@ class Document(models.Model):
     objects = DocumentQuerySet.as_manager()
     history = HistoricalRecords()
     status = models.CharField(
+        verbose_name=_("Status"),
         max_length=1,
         choices=DocumentStatus,
     )
@@ -218,13 +224,19 @@ class Document(models.Model):
         upload_to=document_path,
     )
     tax_year = models.PositiveSmallIntegerField(
+        verbose_name=_("Skatteår"),
         null=False,
         blank=False,
     )
     batch = models.ForeignKey(
-        DocumentBatch, null=False, blank=False, on_delete=models.CASCADE
+        DocumentBatch,
+        null=False,
+        blank=False,
+        on_delete=models.CASCADE,
+        verbose_name=_("Dokumentbundt"),
     )
     recipient_id = models.CharField(
+        verbose_name=_("Modtager"),
         max_length=10,
         db_index=True,
     )
@@ -317,6 +329,14 @@ class Document(models.Model):
         shutil.move(pdf_path, document_file_path_full)
         self.document.name = document_file_path
 
+    def path(self, version: int | None = None) -> PurePath:
+        if version is None:
+            return PurePath(self.document.path)
+        else:
+            return Path(settings.MEDIA_ROOT) / PurePath(
+                self.history.order_by("history_date")[version - 1].document
+            )
+
 
 class EboksMessage(EboksMessageType, models.Model):
     document = models.ForeignKey(
@@ -363,6 +383,10 @@ class EboksMessage(EboksMessageType, models.Model):
         return self.document.recipient_id
 
     def send(self):
+        if settings.EBOKS["email_instead"]:  # pragma: no cover
+            EboksClient.email(self)
+            return
+
         with EboksClient.from_settings() as client:
             try:
                 message_id, response = client.send_message(self, retries=5)

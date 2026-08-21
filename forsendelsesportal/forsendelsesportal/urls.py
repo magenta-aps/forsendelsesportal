@@ -6,6 +6,11 @@ from typing import List
 from django.urls import URLPattern, URLResolver, path
 
 from forsendelsesportal.views import (
+    DocumentBatchListView,
+    DocumentDownloadView,
+    DocumentListView,
+    DocumentSendView,
+    EboksMessageListView,
     RootView,
     TemplateDetailView,
     TemplateDownloadView,
@@ -41,4 +46,25 @@ urlpatterns: List[URLResolver | URLPattern] = [
         TemplateRenderPresetView.as_view(),
         name="template_preset",
     ),
+    path(
+        "documentbatch",
+        DocumentBatchListView.as_view(),
+        name="batch_list",
+    ),
+    path(
+        "document",
+        DocumentListView.as_view(),
+        name="document_list",
+    ),
+    path(
+        "document/<int:pk>/download",
+        DocumentDownloadView.as_view(),
+        name="document_download",
+    ),
+    path(
+        "document/<int:document_pk>/eboks_messages",
+        EboksMessageListView.as_view(),
+        name="document_eboks_messages",
+    ),
+    path("document/<int:pk>/send", DocumentSendView.as_view(), name="document_send"),
 ]

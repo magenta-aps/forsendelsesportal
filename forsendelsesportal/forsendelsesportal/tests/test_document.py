@@ -1,5 +1,27 @@
-from forsendelsesportal.models import Document, DocumentBatch, DocumentType, Template
-from forsendelsesportal.tests.base import DocumentTestMixin, TestCase
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from urllib.parse import urlencode
+
+from django.conf import settings
+from django.http import FileResponse, HttpResponseBadRequest
+from django.urls import reverse
+from unittest_parametrize import ParametrizedTestCase, parametrize
+
+from forsendelsesportal.models import (
+    Document,
+    DocumentBatch,
+    DocumentType,
+    EboksMessage,
+    Template,
+)
+from forsendelsesportal.tests.base import DocumentTestMixin, TestCase, ViewTestMixin
+from forsendelsesportal.views import (
+    DocumentDownloadView,
+    DocumentListView,
+    DocumentSendView,
+    EboksMessageListView,
+)
 
 
 class DocumentTest(DocumentTestMixin, TestCase):
@@ -49,3 +71,205 @@ class DocumentTest(DocumentTestMixin, TestCase):
             str(ctx.exception),
             "Document type 'nonexisting' is not a valid DocumentType",
         )
+
+    def test_path(self):
+        original_path = self.document1.document.path
+        new_content = b"Other data"
+        with TemporaryDirectory() as tmp_dir:
+            file_path = Path(tmp_dir) / "tmp_file"
+            file_path.write_bytes(new_content)
+            self.document1.set_document(file_path)
+            self.document1.save()
+            root_path = Path(settings.MEDIA_ROOT)
+            self.assertEqual(
+                self.document1.path(), root_path / self.document1.document.path
+            )
+            self.assertEqual(
+                self.document1.path(self.document1.history.count()),
+                root_path / self.document1.document.path,
+            )
+            self.assertEqual(self.document1.path(1), root_path / original_path)
+
+
+class DocumentListTest(ViewTestMixin, DocumentTestMixin, TestCase):
+    view_class = DocumentListView
+
+    def test_queryset(self):
+        view: DocumentListView
+        view, response = self.request_get(
+            None, reverse("forsendelsesportal:document_list")
+        )
+        data = view.get_table_data()
+        self.assertEqual(data.count(), 1)
+        document = data.first()
+        self.assertEqual(document.pk, self.document1.pk)
+        self.assertIsInstance(document, Document)
+        self.assertTrue(hasattr(document, "eboks_message_count"))
+        self.assertEqual(document.eboks_message_count, 0)
+
+    def test_queryset_with_messages(self):
+        with patch.object(EboksMessage, "send") as mock_send:
+            self.document1.send()
+            mock_send.assert_called()
+            view: DocumentListView
+            view, response = self.request_get(
+                None, reverse("forsendelsesportal:document_list")
+            )
+            data = view.get_table_data()
+            document = data.first()
+            self.assertTrue(hasattr(document, "eboks_message_count"))
+            self.assertEqual(document.eboks_message_count, 1)
+
+    def test_filter(self):
+        template_type = self.document1.template.type
+        expect_no_results = {
+            "batch": (self.document1.batch_id - 1, self.document1.batch_id + 1),
+            "template_type": filter(lambda t: t != template_type, DocumentType),
+            "tax_year": (self.document1.tax_year - 1, self.document1.tax_year + 1),
+            "recipient_id": (str(int(self.document1.recipient_id) + 1).zfill(10),),
+        }
+        for key, values in expect_no_results.items():
+            for value in values:
+                view: DocumentListView
+                view, response = self.request_get(
+                    None,
+                    reverse("forsendelsesportal:document_list")
+                    + "?"
+                    + urlencode({key: value}),
+                )
+                data = view.get_table_data()
+                self.assertEqual(data.count(), 0)
+
+        expect_result = {
+            "batch": self.document1.batch_id,
+            "template_type": template_type,
+            "tax_year": self.document1.tax_year,
+            "recipient_id": self.document1.recipient_id,
+        }
+        for key, value in expect_result.items():
+            view: DocumentListView
+            view, response = self.request_get(
+                None,
+                reverse("forsendelsesportal:document_list")
+                + "?"
+                + urlencode({key: value}),
+            )
+            data = view.get_table_data()
+            self.assertEqual(data.count(), 1)
+        view, response = self.request_get(
+            None,
+            reverse("forsendelsesportal:document_list")
+            + "?"
+            + urlencode(expect_result),
+        )
+        data = view.get_table_data()
+        self.assertEqual(data.count(), 1)
+
+
+class DocumentDownloadViewTest(
+    ViewTestMixin, DocumentTestMixin, ParametrizedTestCase, TestCase
+):
+
+    view_class = DocumentDownloadView
+
+    def test_current_version(self):
+        view, response = self.request_get(
+            None,
+            reverse(
+                "forsendelsesportal:document_download", kwargs={"pk": self.document1.pk}
+            ),
+            None,
+            {"pk": self.document1.pk},
+        )
+        self.assertIsInstance(response, FileResponse)
+        data: bytes = response.getvalue()
+        self.assertEqual(data, self.document1.document.read())
+
+    def test_older_version(self):
+        original_content = self.document1.document.read()
+        new_content = b"Other data"
+        with TemporaryDirectory() as tmp_dir:
+            file_path = Path(tmp_dir) / "tmp_file"
+            file_path.write_bytes(new_content)
+            self.document1.set_document(file_path)
+            self.document1.save()
+            view, response = self.request_get(
+                None,
+                reverse(
+                    "forsendelsesportal:document_download",
+                    kwargs={"pk": self.document1.pk},
+                ),
+                {"version": 1},
+                {"pk": self.document1.pk},
+            )
+            self.assertIsInstance(response, FileResponse)
+            data: bytes = response.getvalue()
+            self.assertEqual(data, original_content)
+
+            view, response = self.request_get(
+                None,
+                reverse(
+                    "forsendelsesportal:document_download",
+                    kwargs={"pk": self.document1.pk},
+                ),
+                {"version": 2},
+                {"pk": self.document1.pk},
+            )
+            self.assertIsInstance(response, FileResponse)
+            data = response.getvalue()
+            self.assertEqual(data, new_content)
+
+    @parametrize("version", [(0,), (-1,), (2,), ("abc",)])
+    def test_invalid_version(self, version):
+        view, response = self.request_get(
+            None,
+            reverse(
+                "forsendelsesportal:document_download", kwargs={"pk": self.document1.pk}
+            ),
+            {"version": version},
+            {"pk": self.document1.pk},
+        )
+        self.assertIsInstance(response, HttpResponseBadRequest)
+        self.assertEqual(response.content, b"Invalid version number")
+
+
+class DocumentSendViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
+    view_class = DocumentSendView
+
+    def test_post(self):
+        with patch.object(Document, "send") as mock_send:
+            view, response = self.request_post(
+                None,
+                reverse(
+                    "forsendelsesportal:document_send", kwargs={"pk": self.document1.pk}
+                ),
+                {"success_url": "/foo"},
+                pk=self.document1.pk,
+            )
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.headers["Location"], "/foo")
+            mock_send.assert_called()
+
+
+class EboksMessageListViewTest(ViewTestMixin, DocumentTestMixin, TestCase):
+    view_class = EboksMessageListView
+
+    def test_queryset(self):
+        message1 = EboksMessage.objects.create(document=self.document1)
+        EboksMessage.objects.create(document=self.document1)
+        view: EboksMessageListView
+        view, response = self.request_get(
+            None,
+            reverse(
+                "forsendelsesportal:document_eboks_messages",
+                kwargs={"document_pk": self.document1.pk},
+            ),
+            None,
+            {"document_pk": self.document1.pk},
+        )
+        data = view.get_table_data()
+        self.assertEqual(data.count(), 2)
+        message = data.first()
+        self.assertEqual(message.pk, message1.pk)
+        context = view.get_context_data()
+        self.assertEqual(context["document_pk"], self.document1.pk)

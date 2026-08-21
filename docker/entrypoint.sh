@@ -44,10 +44,10 @@ if [ "${CREATE_DUMMY_USERS,,}" = true ]; then
   echo 'creating test user'
   python manage.py create_user test tester testersen test -a abcd1234
 fi
-#if [ "${CREATE_DUMMY_DATA,,}" = true ]; then
-#  echo 'creating dummy data'
-#  python manage.py create_dummy_data
-#fi
+if [ "${CREATE_DUMMY_DATA,,}" = true ]; then
+  echo 'creating dummy data'
+  python manage.py create_dummy_data
+fi
 
 
 if [ "${CREATE_CACHE_TABLE,,}" = true ]; then

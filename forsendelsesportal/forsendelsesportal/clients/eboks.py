@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import requests
 from django.conf import settings
+from django.core.mail import EmailMultiAlternatives
 from lxml.etree import Element, tostring
 from requests import RequestException
 
@@ -198,3 +199,19 @@ class EboksClient:
         content.append(file_extension)
         root.append(content)
         return tostring(root, xml_declaration=True, encoding="UTF-8")
+
+    @staticmethod
+    def email(message: EboksMessageType):  # pragma: no cover
+        # For local development, so we can send messages to a mailhog container
+        msg = EmailMultiAlternatives(
+            message.title,
+            "See attachment",
+            from_email="noreply@nassiussivik.gl",
+            to=(f"{message.recipient_id}@nassiussivik.gl",),
+        )
+        msg.attach(
+            f"{message.recipient_id}.pdf",
+            message.pdf_data,
+            "application/pdf",
+        )
+        msg.send()

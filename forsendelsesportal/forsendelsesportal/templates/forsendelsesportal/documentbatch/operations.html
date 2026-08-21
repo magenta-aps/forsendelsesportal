@@ -1,0 +1,4 @@
+{% load i18n %}
+<a class="btn btn-primary" href="{% url 'forsendelsesportal:document_list' %}?batch={{record.pk}}">
+  {% translate "Vis dokumentliste" %}
+</a>

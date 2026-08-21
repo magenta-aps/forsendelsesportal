@@ -5,7 +5,7 @@ from decimal import Decimal
 from django.db.models import BLANK_CHOICE_DASH
 from django.forms import CharField, FileField, Form, ModelForm
 from django.forms.fields import ChoiceField, DateTimeField, DecimalField, IntegerField
-from django.forms.widgets import FileInput
+from django.forms.widgets import FileInput, HiddenInput
 from django.utils.translation import gettext_lazy as _
 from dynamic_forms import DynamicField, DynamicFormMixin
 
@@ -60,3 +60,7 @@ class TemplatePresetForm(Form):
     eskat = CharField(
         required=False,
     )
+
+
+class ActionForm(Form):
+    success_url = CharField(widget=HiddenInput)

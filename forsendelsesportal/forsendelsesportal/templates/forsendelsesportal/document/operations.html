@@ -1,0 +1,14 @@
+{% load i18n %}
+<a class="btn btn-primary" href="{% url 'forsendelsesportal:document_download' pk=record.pk %}">
+    {% translate "Download PDF" %}
+</a>
+<a class="btn btn-primary" href="{% url 'forsendelsesportal:document_eboks_messages' document_pk=record.pk %}">
+    {% translate "Vis afsendelser" %}
+</a>
+<form method="POST" action="{% url 'forsendelsesportal:document_send' pk=record.pk %}">
+    <button class="btn btn-primary" type="submit">
+        {% translate "Send igen" %}
+    </button>
+    <input type="hidden" name="success_url" value="{{ request.get_full_path }}"/>
+    {% csrf_token %}
+</form>

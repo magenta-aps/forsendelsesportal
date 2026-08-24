@@ -3,12 +3,14 @@ import re
 import subprocess
 import zipfile
 from copy import deepcopy
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, Dict, List, Tuple
 
 from django.conf import settings
+from django.template import defaultfilters
 from lxml import etree
 from lxml.etree import Element
 from openexpressions.ExpressionNodes import (
@@ -236,9 +238,10 @@ class ODTUtil:
                             variable_name in declared_variables
                             and variable_name in context
                         ):
-                            ODTUtil.replace_with_text(
-                                field, str(context[variable_name])
+                            variable_value: str = ODTUtil.variable_value_to_string(
+                                context[variable_name]
                             )
+                            ODTUtil.replace_with_text(field, variable_value)
 
                     # Find conditional texts, evaluate condition,
                     # and substitute with true-value or false-value
@@ -285,6 +288,14 @@ class ODTUtil:
         {"SelectPdfVersion": {"type": "long", "value": "3"}},  # PDF/A-3b,
         separators=(",", ":"),
     )
+
+    @staticmethod
+    def variable_value_to_string(value: Any) -> str:
+        if value is None:
+            return ""
+        if type(value) is date:
+            return defaultfilters.date(value, "j. F Y")
+        return str(value)
 
     @staticmethod
     def to_pdf(

@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
@@ -427,7 +427,14 @@ class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestC
             mock_get_taxcard.assert_called()
             mock_get_person.assert_called()
             mock_render.assert_called_with(
-                {"0000000002": {**taxreport.to_dict(), **person.to_dict()}}, None
+                {
+                    "0000000002": {
+                        **taxreport.to_dict(),
+                        **person.to_dict(),
+                        "generated_date": date.today(),
+                    }
+                },
+                None,
             )
             document_count_after = Document.objects.count()
             self.assertEqual(document_count_after - document_count_before, 1)

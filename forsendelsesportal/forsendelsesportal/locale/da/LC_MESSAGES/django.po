@@ -205,6 +205,10 @@ msgid "Download"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/template/detail.html
+msgid "Guide til redigering"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
 msgid "Upload ny version"
 msgstr ""
 

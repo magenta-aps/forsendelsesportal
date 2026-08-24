@@ -57,6 +57,10 @@ class EskatReportF4(EskatResponse):
     sent_to_employer: bool = Alias(load="sentToEmployer")
     valid_date: datetime = Alias(load="validDate")
     registration_date: datetime = Alias(load="regDate")
+    deduction_per_2_weeks: Decimal = Alias(default=Decimal(0))
+
+    def __post_init__(self):
+        self.deduction_per_2_weeks = 2 * self.deduction_per_week
 
 
 class EskatReportF1(EskatResponse):
@@ -101,7 +105,7 @@ class DafoPerson(DafoResponse):
     municipality_code: int = Alias(load="myndighedskode")
     municipality_name: str = Alias(load="kommune")
     country_code: str = Alias(load="landekode")
-    full_name: str = Alias(skip=True, default="")
+    full_name: str = Alias(default="")
 
     def __post_init__(self):
         if self.municipality_name:

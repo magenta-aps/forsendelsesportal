@@ -1,6 +1,7 @@
 import os.path
 import subprocess
 import zipfile
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
@@ -344,6 +345,31 @@ class ODTUtilTest(TestCase):
             )
         finally:
             output_dir.cleanup()
+
+    def test_render_template_date(self):
+        output_dir, output_files = ODTUtil.render_template(
+            self.resources_dir / "templates" / "template.odt",
+            {"test1": {"name": date(year=2026, month=10, day=1)}},
+        )
+        xml1 = self.get_odt_xml(output_files["test1"])
+        self.assertEqual(
+            len(
+                xml1.xpath(
+                    "//text:span[text()='1. oktober 2026']", namespaces=ODTUtil.NS
+                )
+            ),
+            2,
+        )
+
+    def test_render_template_none(self):
+        output_dir, output_files = ODTUtil.render_template(
+            self.resources_dir / "templates" / "template.odt",
+            {"test1": {"name": None}},
+        )
+        xml1 = self.get_odt_xml(output_files["test1"])
+        self.assertEqual(
+            len(xml1.xpath("//text:span[not(text())]", namespaces=ODTUtil.NS)), 2
+        )
 
     def test_render_template_incomplete_context(self):
         with self.assertRaises(Exception) as ctx:

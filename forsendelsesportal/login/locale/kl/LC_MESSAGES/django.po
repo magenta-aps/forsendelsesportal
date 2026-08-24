@@ -51,8 +51,17 @@ msgstr "Iserfissaq"
 msgid "Log ind på forsendelsesportal"
 msgstr ""
 
+#: login/templates/login/login.html login/templates/login/reset_complete.html
+#: login/templates/two_factor/_wizard_actions.html
+msgid "Log ind"
+msgstr "Iserit"
+
 #: login/templates/login/login.html
 msgid "Indtast venligst koden, der er genereret af din token-generator."
+msgstr ""
+
+#: login/templates/login/login.html
+msgid "Glemt adgangskode?"
 msgstr ""
 
 #: login/templates/login/login_failed.html
@@ -71,13 +80,96 @@ msgstr ""
 msgid "Log ud"
 msgstr "Anigit"
 
+#: login/templates/login/password_reset_email.html
+#, python-format
+msgid ""
+"Du modtager denne e-mail, fordi du har anmodet om en nulstilling af "
+"adgangskoden til din brugerkonto ved %(site_name)s."
+msgstr ""
+
+#: login/templates/login/password_reset_email.html
+msgid "Følg dette link og vælg en ny adgangskode:"
+msgstr ""
+
+#: login/templates/login/password_reset_email.html
+msgid "Dit brugernavn er:"
+msgstr ""
+
+#: login/templates/login/reset_begin.html
+msgid "Nulstilling af adgangskode"
+msgstr ""
+
+#: login/templates/login/reset_begin.html
+msgid "Nulstil din adgangskode"
+msgstr ""
+
+#: login/templates/login/reset_begin.html
+msgid ""
+"Har du glemt din adgangskode? Skriv din e-mail-adresse herunder, så sender "
+"vi dig instruktioner til at vælge en ny adgangskode."
+msgstr ""
+
+#: login/templates/login/reset_begin.html
+msgid "Send mail"
+msgstr ""
+
+#: login/templates/login/reset_begin.html login/templates/login/reset_done.html
+msgid "Tilbage til login"
+msgstr ""
+
+#: login/templates/login/reset_complete.html
+#: login/templates/login/reset_done.html
+msgid "Password reset"
+msgstr ""
+
+#: login/templates/login/reset_complete.html
+msgid "Adgangskode ændret"
+msgstr ""
+
+#: login/templates/login/reset_complete.html
+msgid "Din adgangskode er blevet sat. Du kan logge ind med den nu."
+msgstr ""
+
+#: login/templates/login/reset_confirm.html
+msgid "Password reset confirmation"
+msgstr ""
+
+#: login/templates/login/reset_confirm.html
+msgid ""
+"Please enter your new password twice so we can verify you typed it in "
+"correctly."
+msgstr ""
+
+#: login/templates/login/reset_confirm.html
+msgid "Change my password"
+msgstr ""
+
+#: login/templates/login/reset_confirm.html
+msgid ""
+"The password reset link was invalid, possibly because it has already been "
+"used.  Please request a new password reset."
+msgstr ""
+
+#: login/templates/login/reset_confirm.html
+msgid "Nulstil adgangskode"
+msgstr ""
+
+#: login/templates/login/reset_done.html
+msgid ""
+"Vi har sendt dig en e-mail med instruktioner til at ændre din adgangskode, "
+"hvis en konto med den angivne e-mail-adresse findes. Du burde modtage den "
+"snarest."
+msgstr ""
+
+#: login/templates/login/reset_done.html
+msgid ""
+"Hvis du ikke modtager en e-mail, så tjek venligst, at du har indtastet den "
+"rigtige e-mail-adresse som du er registreret med, og tjek din spam-mappe."
+msgstr ""
+
 #: login/templates/two_factor/_wizard_actions.html
 msgid "Fortsæt"
 msgstr "Ingerlaqqigit"
-
-#: login/templates/two_factor/_wizard_actions.html
-msgid "Log ind"
-msgstr "Iserit"
 
 #: login/templates/two_factor/core/otp_required.html
 msgid "Ingen adgang"

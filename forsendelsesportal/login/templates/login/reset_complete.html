@@ -1,0 +1,17 @@
+{% extends "common/card.html" %}
+
+{% load i18n %}
+
+{% block title %}{% translate 'Password reset' %}{% endblock title %}
+
+{% block card_title %}{% translate 'Adgangskode ændret' %}{% endblock card_title %}
+
+{% block card_content %}
+<p>{% translate "Din adgangskode er blevet sat. Du kan logge ind med den nu." %}</p>
+<div class="d-flex pt-3">
+    <a href="{% url 'login:login' %}" class="btn btn-primary d-flex align-items-center">
+        <span class="material-icons me-1">login</span>
+        {% translate 'Log ind' %}
+    </a>
+</div>
+{% endblock %}

@@ -38,11 +38,11 @@ if [ "${CREATE_USER_GROUPS,,}" = true ]; then
 fi
 if [ "${CREATE_DUMMY_ADMIN,,}" = true ]; then
   echo 'creating superuser'
-  python manage.py create_user admin admin adminsen admin --is_superuser
+  python manage.py create_user admin admin adminsen admin --is_superuser --email admin@nassiussivik.gl
 fi
 if [ "${CREATE_DUMMY_USERS,,}" = true ]; then
   echo 'creating test user'
-  python manage.py create_user test tester testersen test -a abcd1234
+  python manage.py create_user test tester testersen test --api-key abcd1234 --email test@nassiussivik.gl
 fi
 if [ "${CREATE_DUMMY_DATA,,}" = true ]; then
   echo 'creating dummy data'

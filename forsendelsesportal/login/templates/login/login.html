@@ -5,21 +5,39 @@
 {% load i18n %}
 {% load two_factor_tags %}
 {% load compress %}
+
 {% block title %}
 {% translate "Log ind på forsendelsesportal" %}
+{% endblock %}
+
+{% block card_title %}
+{% translate "Log ind" %}
 {% endblock %}
 
 {% block card_content %}
 {% if wizard.steps.current == 'token' %}
 <p>{% translate "Indtast venligst koden, der er genereret af din token-generator." %}</p>
 {% endif %}
+
 <form action="" method="post">
     {% block main_form_content %}
+
+    <div class="row align-items-end">
     {% csrf_token %}
     {% include "two_factor/_wizard_forms.html" %}
     {# hidden submit button to enable [enter] key #}
     <input type="submit" value="" hidden/>
+        <div class="col-md-2 mb-3">
     {% include "two_factor/_wizard_actions.html" %}
+        </div>
+    </div>
     {% endblock %}
 </form>
+<div class="row">
+    <div class="col-md-5 align-self-start">
+        <div class="my-2">
+            <a href="{% url 'login:password_reset' %}">{% translate 'Glemt adgangskode?' %}</a>
+        </div>
+    </div>
+</div>
 {% endblock %}

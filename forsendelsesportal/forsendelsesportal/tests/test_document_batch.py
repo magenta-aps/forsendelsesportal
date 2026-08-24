@@ -60,7 +60,7 @@ class DocumentBatchListTest(ViewTestMixin, DocumentTestMixin, TestCase):
     def test_queryset(self):
         view: DocumentBatchListView
         view, response = self.request_get(
-            None, reverse("forsendelsesportal:batch_list")
+            self.admin_user, reverse("forsendelsesportal:batch_list")
         )
         data = view.get_table_data()
         self.assertEqual(data.count(), 1)
@@ -80,7 +80,7 @@ class DocumentBatchListTest(ViewTestMixin, DocumentTestMixin, TestCase):
             for value in values:
                 view: DocumentBatchListView
                 view, response = self.request_get(
-                    None,
+                    self.admin_user,
                     reverse("forsendelsesportal:batch_list")
                     + "?"
                     + urlencode({key: value}),

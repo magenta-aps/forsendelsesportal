@@ -3,7 +3,18 @@ SPDX-FileCopyrightText: 2026 Magenta ApS <info@magenta.dk>
 
 SPDX-License-Identifier: MPL-2.0
 -->
-<table class="table table-sm table-borderless">
-  {{ wizard.management_form }}
-  {{ wizard.form.as_p }}
-</table>
+{% load django_bootstrap5 %}
+{{ wizard.management_form }}
+
+{% if wizard.form.username %}
+{% bootstrap_field wizard.form.username wrapper_class="col-md-5 mb-3" %}
+{% endif %}
+{% if wizard.form.password %}
+{% bootstrap_field wizard.form.password wrapper_class="col-md-5 mb-3" %}
+{% endif %}
+
+{% if not wizard.form.username %}
+{% bootstrap_form wizard.form %}
+{% endif %}
+
+<input type="submit" value="" hidden/>

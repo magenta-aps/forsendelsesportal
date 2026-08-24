@@ -4,8 +4,6 @@ SPDX-FileCopyrightText: 2026 Magenta ApS <info@magenta.dk>
 SPDX-License-Identifier: MPL-2.0
 -->
 {% load i18n %}
-<div class="row my-1">
-<div class="col-12">
 
 {% if not wizard.steps.auth %}
     <button type="submit" class="btn btn-primary">{% translate "Fortsæt" %}</button>
@@ -15,5 +13,4 @@ SPDX-License-Identifier: MPL-2.0
         <span class="text-nowrap ms-1">{% translate 'Log ind' %}</span>
     </button>
 {% endif %}
-</div>
-</div>
+

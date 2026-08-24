@@ -1,0 +1,18 @@
+{% extends "common/card.html" %}
+
+{% load i18n %}
+
+{% block title %}{% translate 'Password reset' %}{% endblock %}
+
+{% block card_title %}{% translate 'Password reset' %}{% endblock card_title %}
+
+{% block card_content %}
+<p>{% translate 'Vi har sendt dig en e-mail med instruktioner til at ændre din adgangskode, hvis en konto med den angivne e-mail-adresse findes. Du burde modtage den snarest.' %}</p>
+<p>{% translate 'Hvis du ikke modtager en e-mail, så tjek venligst, at du har indtastet den rigtige e-mail-adresse som du er registreret med, og tjek din spam-mappe.' %}</p>
+<div class="mt-3 pt-3 d-flex">
+    <a href="{% url 'login:login' %}" class="btn btn-primary d-flex align-items-center">
+    <span class="material-icons me-1">arrow_back</span>
+        {% translate 'Tilbage til login' %}
+    </a>
+</div>
+{% endblock %}

@@ -1,0 +1,36 @@
+{# SPDX-FileCopyrightText: 2025 Magenta ApS <info@magenta.dk> #}
+{# SPDX-License-Identifier: MPL-2.0 #}
+{% load i18n %}
+{% load csp %}
+
+<form action="{% url 'set_language' %}" method="post" class="d-inline-block">
+    {% csrf_token %}
+    {% get_current_language as LANGUAGE_CODE %}
+    {% get_available_languages as LANGUAGES %}
+    {% get_language_info_list for LANGUAGES as languages %}
+
+    <div class="dropdown d-inline-block">
+        <button class="language-picker dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="material-icons me-1">language</span>
+            <span>
+                {% for language in languages %}
+                    {% if language.code == LANGUAGE_CODE %}
+                        {{ language.name_local|capfirst }}
+                    {% endif %}
+                {% endfor %}
+            </span>
+        </button>
+        <ul class="dropdown-menu">
+            {% for language in languages %}
+                <li>
+                    <button class="dropdown-item{% if language.code == LANGUAGE_CODE %} active{% endif %}" 
+                            type="submit" name="language" value="{{ language.code }}">
+                        {{ language.name_local|capfirst }}
+                    </button>
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+</form>
+
+

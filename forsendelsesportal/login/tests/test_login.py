@@ -92,7 +92,7 @@ class Django2FaLoginTest(LoginTest):
         )
         self.assertEqual(response.status_code, 200)
         soup = BeautifulSoup(response.content, "html.parser")
-        alert = soup.find(class_="errorlist")
+        alert = soup.find(class_="alert")
         self.assertIsNotNone(alert)
         self.assertIn("Indtast venligst korrekt brugernavn og adgangskode", str(alert))
 
@@ -137,7 +137,7 @@ class Django2FaLoginTest(LoginTest):
             "login_view-current_step": "auth",
         }
         response = self.client.post(reverse("login:login"), data)
-        self.assertContains(response, "Kode:")
+        self.assertContains(response, "Kode")
 
         data = {
             "token-otp_token": "123456",

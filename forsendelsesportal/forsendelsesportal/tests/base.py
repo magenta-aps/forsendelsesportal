@@ -125,6 +125,8 @@ class ViewTestMixin:
     def setUpClass(cls) -> None:
         super().setUpClass()
         cls.request_factory = RequestFactory()
+        cls.admin_user = User.objects.create(username="admin", is_superuser=True)
+        cls.admin_user.is_verified = lambda: True
 
     def view(
         self,

@@ -1,0 +1,30 @@
+{% extends "common/card.html" %}
+
+{% load i18n %}
+{% load django_bootstrap5 %}
+
+{% block title %}{% translate 'Nulstilling af adgangskode' %}{% endblock title %}
+
+{% block card_title %}{% translate 'Nulstil din adgangskode' %}{% endblock card_title %}
+
+{% block card_content %}
+<p>{% translate 'Har du glemt din adgangskode? Skriv din e-mail-adresse herunder, så sender vi dig instruktioner til at vælge en ny adgangskode.' %}</p>
+<form method="POST">
+    {% csrf_token %}
+    <div class="d-flex align-items-end">
+        <div class="col-4">
+            {% bootstrap_form form wrapper_class="" %}
+        </div>
+        <div class="col-4 ">
+            <button class="btn btn-primary mx-3 d-flex align-items-center" type="submit">
+
+            <span class="material-icons me-1">outgoing_mail</span>
+                {% translate 'Send mail' %}
+            </button>
+        </div>
+    </div>
+</form>
+<div class="row mt-3 pt-3">
+    <a href="{% url 'login:login' %}">{% translate 'Tilbage til login' %}</a>
+</div>
+{% endblock card_content %}

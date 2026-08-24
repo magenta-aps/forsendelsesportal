@@ -2,6 +2,7 @@ import dataclasses
 from datetime import datetime
 from decimal import Decimal
 from enum import Enum
+from typing import Any, Dict, List
 
 from dataclass_wizard import Alias, DataclassWizard
 
@@ -9,7 +10,21 @@ from dataclass_wizard import Alias, DataclassWizard
 class DataClass(DataclassWizard):
     @classmethod
     def get_keys(cls):
-        return [field.name for field in dataclasses.fields(cls)]
+        return [field.name for field in dataclasses.fields(cls)] + cls.get_extra_keys()
+
+    @classmethod
+    def get_extra_keys(cls) -> List[str]:
+        return []
+
+    @property
+    def extra_fields(self) -> Dict[str, Any]:
+        return {key: getattr(self, key) for key in self.get_extra_keys()}
+
+    def to_dict(self, base: bool = False, *args, **kwargs):
+        data = super().to_dict(*args, **kwargs)
+        if not base:
+            data.update(self.extra_fields)
+        return data
 
 
 class EskatReportType(Enum):
@@ -26,6 +41,18 @@ class EskatTaxScope(Enum):
 class EskatResponse(DataClass):
     cpr: str
     tax_year: int = Alias(load="taxYear")
+
+    @classmethod
+    def get_extra_keys(cls) -> List[str]:
+        return ["tax_year_minus_1", "tax_year_minus_2"]
+
+    @property
+    def tax_year_minus_1(self) -> int:
+        return self.tax_year - 1
+
+    @property
+    def tax_year_minus_2(self) -> int:
+        return self.tax_year - 2
 
 
 class EskatPerson(EskatResponse):
@@ -57,10 +84,14 @@ class EskatReportF4(EskatResponse):
     sent_to_employer: bool = Alias(load="sentToEmployer")
     valid_date: datetime = Alias(load="validDate")
     registration_date: datetime = Alias(load="regDate")
-    deduction_per_2_weeks: Decimal = Alias(default=Decimal(0))
 
-    def __post_init__(self):
-        self.deduction_per_2_weeks = 2 * self.deduction_per_week
+    @classmethod
+    def get_extra_keys(cls) -> List[str]:
+        return super().get_extra_keys() + ["deduction_per_2_weeks"]
+
+    @property
+    def deduction_per_2_weeks(self) -> Decimal:
+        return 2 * self.deduction_per_week
 
 
 class EskatReportF1(EskatResponse):
@@ -92,7 +123,9 @@ class EskatReportF1(EskatResponse):
 
 
 class DafoResponse(DataClass):
-    pass
+    @property
+    def id(self) -> str:
+        raise NotImplementedError  # pragma: no cover
 
 
 class DafoPerson(DafoResponse):
@@ -105,12 +138,22 @@ class DafoPerson(DafoResponse):
     municipality_code: int = Alias(load="myndighedskode")
     municipality_name: str = Alias(load="kommune")
     country_code: str = Alias(load="landekode")
-    full_name: str = Alias(default="")
+
+    @property
+    def id(self) -> str:
+        return self.cpr
 
     def __post_init__(self):
         if self.municipality_name:
             self.municipality_name = self.municipality_name.capitalize()
-        self.full_name = f"{self.first_name} {self.last_name}"
+
+    @classmethod
+    def get_extra_keys(cls) -> List[str]:
+        return ["full_name"]
+
+    @property
+    def full_name(self) -> str:
+        return f"{self.first_name} {self.last_name}"
 
 
 class DafoCompany(DafoResponse):
@@ -123,6 +166,10 @@ class DafoCompany(DafoResponse):
     municipality_code: int | None = Alias(load="myndighedskode", default=None)
     municipality_name: str | None = Alias(load="kommune", default=None)
     country_code: str | None = Alias(load="landekode", default=None)
+
+    @property
+    def id(self) -> str:
+        return self.cvr
 
     def __post_init__(self):
         if self.municipality_name:

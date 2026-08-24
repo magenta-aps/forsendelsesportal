@@ -1,11 +1,15 @@
 # SPDX-FileCopyrightText: 2026 Magenta ApS <info@magenta.dk>
 #
 # SPDX-License-Identifier: MPL-2.0
+import json
+from pathlib import Path
+from typing import List, Type
 
+from django.conf import settings
 from requests.exceptions import HTTPError
 
 from forsendelsesportal.clients.pitu import PituClient
-from forsendelsesportal.data import DafoCompany, DafoPerson
+from forsendelsesportal.data import DafoCompany, DafoPerson, DafoResponse
 from forsendelsesportal.exceptions import NotFoundException
 
 
@@ -40,3 +44,30 @@ class DafoClient(PituClient):
             if e.response.status_code == 404:
                 raise NotFoundException(cvr_str, "Datafordeler")
             raise
+
+    @staticmethod
+    def get_dummy_data_folder() -> Path:  # pragma: no cover
+        return Path(settings.FIXTURES_FOLDER) / "dafo"  # type: ignore[misc]
+
+    @staticmethod
+    def load_dummy_data(
+        cpr_cvr: str | None = None,
+    ) -> List[DafoResponse]:  # pragma: no cover
+        data_folder = DafoClient.get_dummy_data_folder()
+        responses: List[DafoResponse] = []
+        for data_file in data_folder.iterdir():
+            stem = data_file.stem
+            if (
+                data_file.is_file()
+                and len(stem) in (8, 10)
+                and (cpr_cvr is None or stem == cpr_cvr)
+            ):
+                data_class: Type[DafoResponse] = (
+                    DafoPerson if len(stem) == 10 else DafoCompany
+                )
+                with data_file.open("rb") as fp:
+                    item = json.load(fp)
+                    response = data_class.from_dict(item)
+                    if response is not None:
+                        responses.append(response)
+        return responses

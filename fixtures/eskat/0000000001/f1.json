@@ -1,0 +1,38 @@
+{
+  "data": [
+    {
+      "cpr": "0000000001",
+      "taxYear": 2026,
+      "expectAIncome": false,
+      "capitalIncome": "10000.00",
+      "educationSupport": "10000.00",
+      "careFee": "10000.00",
+      "careFeeDeduction": "10000.00",
+      "otherBIncome": "10000.00",
+      "capitalDebtInterest": "10000.00",
+      "bsuDebtInterest": "10000.00",
+      "unionDues": "10000.00",
+      "pensionContribution": "10000.00",
+      "otherDeduction": "10000.00",
+      "businessTurnover": "10000.00",
+      "catchsaleFactory": "10000.00",
+      "catchsaleMarket": "10000.00",
+      "catchsaleCosts": "10000.00",
+      "goodsConsumption": "10000.00",
+      "operatingCosts": "10000.00",
+      "taxDepreciation": "10000.00",
+      "esuDebtInterest": "10000.00",
+      "businessInterestIncome": "10000.00",
+      "businessInterestDeduction": "10000.00",
+      "extraordinaryIncome": "10000.00",
+      "extraordinaryDeduction": "10000.00",
+      "oldDebt": "10000.00",
+      "oldDebtPlusInterest": "10000.00"
+    }
+  ],
+  "message": "https://localhost:44311/api/taxcard/get/0000000001/2026 | cpr: 0000000001 | year: 2026",
+  "chunk": 1,
+  "chunkSize": 1,
+  "totalChunks": 1,
+  "totalRecordsInChunks": 1
+}

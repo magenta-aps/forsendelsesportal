@@ -7,8 +7,9 @@ from uuid import uuid4
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eskat import EskatClient
-from forsendelsesportal.data import EskatReportF4
+from forsendelsesportal.data import DafoPerson, EskatReportF1, EskatReportF4
 from forsendelsesportal.models import (
     DocumentBatch,
     DocumentStatus,
@@ -21,21 +22,28 @@ from forsendelsesportal.models import (
 class Command(BaseCommand):
     def handle(self, *args, **options):
         eskat_dummydata = defaultdict(dict)
+        dafo_dummydata = defaultdict(dict)
 
         for response in EskatClient.load_dummy_data():
             eskat_dummydata[response.__class__.__name__][response.cpr] = response
 
+        for response in DafoClient.load_dummy_data():
+            dafo_dummydata[response.__class__.__name__][response.id] = response
+
         template: Template = Template.objects.get(type=DocumentType.TAX_CARD)
         batch1: DocumentBatch = DocumentBatch.objects.create(template=template)
+
         batch1.create_documents(
             contexts={
                 "0000000001": {
+                    **eskat_dummydata[EskatReportF1.__name__]["0000000001"].to_dict(),
                     **eskat_dummydata[EskatReportF4.__name__]["0000000001"].to_dict(),
-                    "name": "Test Testersen",
+                    **dafo_dummydata[DafoPerson.__name__]["0000000001"].to_dict(),
                 },
                 "0000000002": {
-                    **eskat_dummydata[EskatReportF4.__name__]["0000000002"].to_dict(),
-                    "name": "Tast Tastersen",
+                    **eskat_dummydata[EskatReportF1.__name__]["0000000002"].to_dict(),
+                    **eskat_dummydata[EskatReportF4.__name__]["0000000001"].to_dict(),
+                    **dafo_dummydata[DafoPerson.__name__]["0000000002"].to_dict(),
                 },
             },
             tax_year=2026,
@@ -68,12 +76,14 @@ class Command(BaseCommand):
         batch2.create_documents(
             contexts={
                 "0000000001": {
+                    **eskat_dummydata[EskatReportF1.__name__]["0000000001"].to_dict(),
                     **eskat_dummydata[EskatReportF4.__name__]["0000000001"].to_dict(),
-                    "name": "Test Testersen",
+                    **dafo_dummydata[DafoPerson.__name__]["0000000001"].to_dict(),
                 },
                 "0000000002": {
-                    **eskat_dummydata[EskatReportF4.__name__]["0000000002"].to_dict(),
-                    "name": "Tast Tastersen",
+                    **eskat_dummydata[EskatReportF1.__name__]["0000000002"].to_dict(),
+                    **eskat_dummydata[EskatReportF4.__name__]["0000000001"].to_dict(),
+                    **dafo_dummydata[DafoPerson.__name__]["0000000001"].to_dict(),
                 },
             },
             tax_year=2027,

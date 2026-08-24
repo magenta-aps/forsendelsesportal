@@ -22,6 +22,9 @@ from openexpressions.ExpressionNodes import (
     Var,
 )
 from openexpressions.Parser import Parser
+from project.util import strtobool
+
+from forsendelsesportal.exceptions import TemplateRenderError
 
 
 class ODTUtil:
@@ -69,6 +72,23 @@ class ODTUtil:
         def eval(self, context=None):
             return self.val
 
+    class Variable(Var):
+        # Make sure other char token (reserved names)
+        # are not mistaken for a variable name
+        identifier = (
+            r"(?!EQ|NEQ|G|GEQ|L|LEQ|NOT|AND|OR|XOR|true|True|false|False)"
+            + Var.identifier
+        )
+
+    class Bool(Operand):
+        identifier = r"(true|false)"
+
+        def __init__(self, image: str):
+            super().__init__(strtobool(image))
+
+        def eval(self, context=None):
+            return self.val
+
     # Operators according to
     # https://help.libreoffice.org/latest/en-US/text/swriter/02/14020000.html
     class Equal(BinOp):
@@ -88,7 +108,7 @@ class ODTUtil:
             return left != right
 
     class Greater(BinOp):
-        identifier = r"G"
+        identifier = r"G|>"
 
         def eval(self, context=None):
             left = self.left.eval(context)
@@ -99,7 +119,7 @@ class ODTUtil:
                 return False
 
     class GreaterEqual(BinOp):
-        identifier = r"GEQ"
+        identifier = r"GEQ|>="
 
         def eval(self, context=None):
             left = self.left.eval(context)
@@ -110,7 +130,7 @@ class ODTUtil:
                 return False
 
     class Less(BinOp):
-        identifier = r"L"
+        identifier = r"L|<"
 
         def eval(self, context=None):
             left = self.left.eval(context)
@@ -121,7 +141,7 @@ class ODTUtil:
                 return False
 
     class LessEqual(BinOp):
-        identifier = r"LEQ"
+        identifier = r"LEQ|<="
 
         def eval(self, context=None):
             left = self.left.eval(context)
@@ -157,7 +177,7 @@ class ODTUtil:
 
     condition_parser = Parser(
         mode="empty",
-        custom_operands=(Var, String, Int, Dec),
+        custom_operands=(Variable, Bool, String, Int, Dec),
         custom_operators=(
             (Equal, 50, False),
             (NotEqual, 50, False),
@@ -221,27 +241,27 @@ class ODTUtil:
                     # Copy and modify ElementTree
                     root = deepcopy(root_base)
 
-                    # Get declared variables in document
-                    declared_variables = set()
-                    for field in root.xpath(
-                        "//text:user-field-decl", namespaces=ODTUtil.NS
-                    ):
-                        declared_variables.add(field.get(name_attr))
-
                     # Get placeholder fields, check that variable is
                     # declared and in context, and substitute with context value
                     for field in root.xpath(
                         "//text:user-field-get", namespaces=ODTUtil.NS
                     ):
                         variable_name = field.get(name_attr)
-                        if (
-                            variable_name in declared_variables
-                            and variable_name in context
-                        ):
+                        # if (
+                        #     variable_name in declared_variables
+                        # ):
+                        if variable_name in context:
                             variable_value: str = ODTUtil.variable_value_to_string(
                                 context[variable_name]
                             )
-                            ODTUtil.replace_with_text(field, variable_value)
+                        else:
+                            raise TemplateRenderError(
+                                f"Template defines variable '{variable_name}', "
+                                f"but this variable was not found in context. "
+                                f"Context defines variables: "
+                                f"{sorted(list(context.keys()))}"
+                            )
+                        ODTUtil.replace_with_text(field, variable_value)
 
                     # Find conditional texts, evaluate condition,
                     # and substitute with true-value or false-value
@@ -252,10 +272,23 @@ class ODTUtil:
                         condition = re.sub("^ooow:", "", condition)
                         true_val = field.get(true_attr)
                         false_val = field.get(false_attr)
+                        try:
+                            outcome = ODTUtil.condition_parser.parse(condition).eval(
+                                context
+                            )
+                        except Exception as e:
+                            if (
+                                e.args[0] == "Attempting to evaluate variable "
+                                "with no definition in context"
+                            ):
+                                raise TemplateRenderError(
+                                    f"Template defines condition '{condition}', "
+                                    f"but a variable herein was not found in context. "
+                                    f"Context defines variables: "
+                                    f"{sorted(list(context.keys()))}"
+                                )
+                            raise  # pragma: no cover
 
-                        outcome = ODTUtil.condition_parser.parse(condition).eval(
-                            context
-                        )
                         ODTUtil.replace_with_text(
                             field, true_val if outcome else false_val
                         )
@@ -266,7 +299,24 @@ class ODTUtil:
                     ):
                         condition = field.get(condition_attr)
                         condition = re.sub("^ooow:", "", condition)
-                        if ODTUtil.condition_parser.parse(condition).eval(context):
+                        try:
+                            outcome = ODTUtil.condition_parser.parse(condition).eval(
+                                context
+                            )
+                        except Exception as e:
+                            if (
+                                e.args[0] == "Attempting to evaluate variable "
+                                "with no definition in context"
+                            ):
+                                raise TemplateRenderError(
+                                    f"Template defines condition '{condition}', "
+                                    f"but a variable herein was not found in context. "
+                                    f"Context defines variables: "
+                                    f"{sorted(list(context.keys()))}"
+                                )
+                            raise  # pragma: no cover
+
+                        if outcome:
                             # Condition is true, hide section
                             field.getparent().remove(field)
                         else:

@@ -1,0 +1,46 @@
+{% load i18n %}
+{% load static %}
+{% load element_tags %}
+
+<header>
+  <nav class="nav navbar navbar-expand">
+      <h1 class="navbar-brand py-0 my-0">
+          <a href="{% url 'forsendelsesportal:root' %}">
+              Nassiussivik.gl
+          </a>
+      </h1>
+      {% if user.is_authenticated %}
+      <ul class="navbar-nav d-flex align-items-center">
+          <li class="nav-item ms-5">
+              <a href="{% url 'forsendelsesportal:template_list' %}">Skabeloner</a>
+          </li>
+      </ul>
+      {% endif %}
+      <ul class="navbar-nav d-flex align-items-center ms-auto">
+
+          <div class="d-flex nav-item align-items-center me-4">
+              {% language_picker %}
+          </div>
+
+          {% if user.is_authenticated %}
+          <li class="nav-item dropdown">
+              <a href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                  <span class="material-icons dark-icon fs-3 d-flex">account_circle</span>
+              </a>
+              <div id="user" class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
+                  <h4>{{ user.get_full_name }}</h4>
+
+                  <div class="d-flex">
+
+                      <a href="{% url 'login:logout' %}" class="btn btn-primary d-flex align-items-center" id="logout-link">
+                          <span class="material-icons me-1">logout</span>
+                          {% translate "Log out" %}
+                      </a>
+                  </div>
+              </div>
+          </li>
+          {% endif %}
+
+      </ul>
+  </nav>
+</header>

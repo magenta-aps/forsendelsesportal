@@ -110,7 +110,7 @@ h6 {
 
 body {
   @media screen {
-    background-color: $light-grey;
+    background-color: $grey;
   }
   @media print {
     background-color: $white;
@@ -140,11 +140,11 @@ header {
 }
 .card {
   min-width: 35vw;
-  padding: 1 * $spacer 2 * $spacer 1 * $spacer 2 * $spacer ;
+  padding: 3rem;
   border-color: transparent;
   border-radius: $spacer;
   box-shadow: none;
-  background-color: $lightest-grey;
+  background-color: $white;
 
   table,
   thead,
@@ -192,6 +192,22 @@ header nav.navbar {
       color: $dark-primary;
       &:hover {
         color: $primary;
+      }
+    }
+
+    li {
+      --item-border-radius: calc(0.5rem - 1px);
+      &:first-child {
+        .dropdown-item {
+          border-top-left-radius: var(--item-border-radius);
+          border-top-right-radius: var(--item-border-radius);
+        }
+      }
+      &:last-child {
+        .dropdown-item {
+          border-bottom-left-radius: var(--item-border-radius);
+          border-bottom-right-radius: var(--item-border-radius);
+        }
       }
     }
 

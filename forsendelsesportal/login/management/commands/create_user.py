@@ -18,7 +18,8 @@ class Command(BaseCommand):
         parser.add_argument("-s", "--is_staff", action="store_true")
         parser.add_argument("-S", "--is_superuser", action="store_true")
         parser.add_argument("-g", "--groups", type=str, nargs="+")
-        parser.add_argument("-a", "--api_key", type=str)
+        parser.add_argument("-a", "--api-key", type=str)
+        parser.add_argument("-e", "--email", type=str)
         # TODO: more arguments?
 
     def handle(self, *args, **options):
@@ -32,6 +33,7 @@ class Command(BaseCommand):
                 "is_superuser": options["is_superuser"],
                 "first_name": options["firstname"],
                 "last_name": options["lastname"],
+                "email": options["email"],
                 "api_key_hash": api_key_hash,
             },
         )

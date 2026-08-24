@@ -97,7 +97,7 @@ class DocumentListTest(ViewTestMixin, DocumentTestMixin, TestCase):
     def test_queryset(self):
         view: DocumentListView
         view, response = self.request_get(
-            None, reverse("forsendelsesportal:document_list")
+            self.admin_user, reverse("forsendelsesportal:document_list")
         )
         data = view.get_table_data()
         self.assertEqual(data.count(), 1)
@@ -113,7 +113,7 @@ class DocumentListTest(ViewTestMixin, DocumentTestMixin, TestCase):
             mock_send.assert_called()
             view: DocumentListView
             view, response = self.request_get(
-                None, reverse("forsendelsesportal:document_list")
+                self.admin_user, reverse("forsendelsesportal:document_list")
             )
             data = view.get_table_data()
             document = data.first()
@@ -132,7 +132,7 @@ class DocumentListTest(ViewTestMixin, DocumentTestMixin, TestCase):
             for value in values:
                 view: DocumentListView
                 view, response = self.request_get(
-                    None,
+                    self.admin_user,
                     reverse("forsendelsesportal:document_list")
                     + "?"
                     + urlencode({key: value}),
@@ -149,7 +149,7 @@ class DocumentListTest(ViewTestMixin, DocumentTestMixin, TestCase):
         for key, value in expect_result.items():
             view: DocumentListView
             view, response = self.request_get(
-                None,
+                self.admin_user,
                 reverse("forsendelsesportal:document_list")
                 + "?"
                 + urlencode({key: value}),
@@ -157,7 +157,7 @@ class DocumentListTest(ViewTestMixin, DocumentTestMixin, TestCase):
             data = view.get_table_data()
             self.assertEqual(data.count(), 1)
         view, response = self.request_get(
-            None,
+            self.admin_user,
             reverse("forsendelsesportal:document_list")
             + "?"
             + urlencode(expect_result),
@@ -174,7 +174,7 @@ class DocumentDownloadViewTest(
 
     def test_current_version(self):
         view, response = self.request_get(
-            None,
+            self.admin_user,
             reverse(
                 "forsendelsesportal:document_download", kwargs={"pk": self.document1.pk}
             ),
@@ -194,7 +194,7 @@ class DocumentDownloadViewTest(
             self.document1.set_document(file_path)
             self.document1.save()
             view, response = self.request_get(
-                None,
+                self.admin_user,
                 reverse(
                     "forsendelsesportal:document_download",
                     kwargs={"pk": self.document1.pk},
@@ -207,7 +207,7 @@ class DocumentDownloadViewTest(
             self.assertEqual(data, original_content)
 
             view, response = self.request_get(
-                None,
+                self.admin_user,
                 reverse(
                     "forsendelsesportal:document_download",
                     kwargs={"pk": self.document1.pk},
@@ -222,7 +222,7 @@ class DocumentDownloadViewTest(
     @parametrize("version", [(0,), (-1,), (2,), ("abc",)])
     def test_invalid_version(self, version):
         view, response = self.request_get(
-            None,
+            self.admin_user,
             reverse(
                 "forsendelsesportal:document_download", kwargs={"pk": self.document1.pk}
             ),
@@ -239,7 +239,7 @@ class DocumentSendViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
     def test_post(self):
         with patch.object(Document, "send") as mock_send:
             view, response = self.request_post(
-                None,
+                self.admin_user,
                 reverse(
                     "forsendelsesportal:document_send", kwargs={"pk": self.document1.pk}
                 ),
@@ -259,7 +259,7 @@ class EboksMessageListViewTest(ViewTestMixin, DocumentTestMixin, TestCase):
         EboksMessage.objects.create(document=self.document1)
         view: EboksMessageListView
         view, response = self.request_get(
-            None,
+            self.admin_user,
             reverse(
                 "forsendelsesportal:document_eboks_messages",
                 kwargs={"document_pk": self.document1.pk},

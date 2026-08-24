@@ -47,7 +47,7 @@ class TemplateListViewTest(TemplateTestMixin, ViewTestMixin, TestCase):
 
     def test_list(self):
         view, response = self.request_get(
-            None, reverse("forsendelsesportal:template_list")
+            self.admin_user, reverse("forsendelsesportal:template_list")
         )
         response.render()
         soup = BeautifulSoup(response.content, "html.parser")
@@ -72,7 +72,7 @@ class TemplateDetailViewTest(TemplateTestMixin, ViewTestMixin, TestCase):
     def test_view(self):
         params = {"pk": self.template1.pk}
         view, response = self.request_get(
-            None,
+            self.admin_user,
             reverse("forsendelsesportal:template_detail", kwargs=params),
             kwargs=params,
         )
@@ -118,7 +118,7 @@ class TemplateDetailViewTest(TemplateTestMixin, ViewTestMixin, TestCase):
             )
         }
         view, response = self.request_post(
-            None,
+            self.admin_user,
             reverse("forsendelsesportal:template_detail", kwargs=params),
             data,
             **params,
@@ -143,7 +143,7 @@ class TemplateDownloadViewTest(
     def test_download_current(self):
         params = {"pk": self.template1.pk}
         view, response = self.request_get(
-            None,
+            self.admin_user,
             reverse("forsendelsesportal:template_download", kwargs=params),
             kwargs=params,
         )
@@ -161,7 +161,7 @@ class TemplateDownloadViewTest(
     def test_download_version(self):
         params = {"pk": self.template1.pk}
         view, response = self.request_get(
-            None,
+            self.admin_user,
             reverse("forsendelsesportal:template_download", kwargs=params)
             + "?version=1",
             kwargs=params,
@@ -184,7 +184,7 @@ class TemplateDownloadViewTest(
         params = {"pk": self.template1.pk}
 
         view, response = self.request_get(
-            None,
+            self.admin_user,
             reverse("forsendelsesportal:template_download", kwargs=params),
             query={"version": version},
             kwargs=params,
@@ -211,7 +211,7 @@ class TemplateRenderFormViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
     def test_get(self):
         params = {"pk": self.template1.pk}
         view, response = self.request_get(
-            None,
+            self.admin_user,
             reverse("forsendelsesportal:template_render_form", kwargs=params),
             kwargs=params,
         )
@@ -227,7 +227,7 @@ class TemplateRenderFormViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
     def test_post(self):
         params = {"pk": self.template1.pk}
         view, response = self.request_post(
-            None,
+            self.admin_user,
             reverse("forsendelsesportal:template_render_form", kwargs=params),
             data={"name": "Lars"},
             **params,
@@ -255,7 +255,7 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
             temp_fullpath.write_bytes(b"Rendered output")
             mock_render.return_value = (temp_dir, {"default": temp_fullpath})
             view, response = self.request_get(
-                None,
+                self.admin_user,
                 reverse("forsendelsesportal:template_render", kwargs=params)
                 + "?name=Lars",
                 kwargs=params,
@@ -277,7 +277,7 @@ class TemplateRenderPresetViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
     def test_get(self):
         params = {"pk": self.template1.pk}
         view, response = self.request_post(
-            None,
+            self.admin_user,
             reverse("forsendelsesportal:template_preset", kwargs=params),
             {"eskat": "0000000001"},
             **params,
@@ -313,7 +313,7 @@ class TemplateRenderPresetViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
     def test_get_empty(self):
         params = {"pk": self.template1.pk}
         view, response = self.request_post(
-            None,
+            self.admin_user,
             reverse("forsendelsesportal:template_preset", kwargs=params),
             {"eskat": ""},
             **params,

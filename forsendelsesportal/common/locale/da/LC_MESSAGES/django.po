@@ -18,6 +18,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: common/templates/common/base.html
-msgid "forsendelsesportal"
+#: common/templates/common/navbar.html
+msgid "Log out"
 msgstr ""

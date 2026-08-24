@@ -51,7 +51,7 @@ class RootView(LoginRequiredMixin, TemplateView):
     template_name = "forsendelsesportal/root.html"
 
 
-class TemplateListView(SingleTableView):
+class TemplateListView(LoginRequiredMixin, SingleTableView):
     model = Template
     template_name = "forsendelsesportal/template/list.html"
     table_class = TemplateTable
@@ -60,7 +60,7 @@ class TemplateListView(SingleTableView):
         return Template.objects.all().annotate(versions=Count("history_items"))
 
 
-class TemplateDetailView(SingleTableMixin, UpdateView):
+class TemplateDetailView(LoginRequiredMixin, SingleTableMixin, UpdateView):
     model = Template
     template_name = "forsendelsesportal/template/detail.html"
     table_class = TemplateVersionTable
@@ -86,7 +86,7 @@ class TemplateDetailView(SingleTableMixin, UpdateView):
         )
 
 
-class TemplateDownloadView(BaseDetailView):
+class TemplateDownloadView(LoginRequiredMixin, BaseDetailView):
     model = Template
 
     def render_to_response(self, context):
@@ -115,7 +115,7 @@ class TemplateDownloadView(BaseDetailView):
         )
 
 
-class TemplateRenderFormView(DetailView, FormView):
+class TemplateRenderFormView(LoginRequiredMixin, DetailView, FormView):
     model = Template
     form_class = TemplateRenderForm
     template_name = "forsendelsesportal/template/render.html"
@@ -147,7 +147,7 @@ class TemplateRenderFormView(DetailView, FormView):
 
 
 @method_decorator(xframe_options_sameorigin, name="dispatch")
-class TemplateRenderOutputView(DetailView, GetFormView):
+class TemplateRenderOutputView(LoginRequiredMixin, DetailView, GetFormView):
     model = Template
     form_class = TemplateRenderForm
 
@@ -173,7 +173,7 @@ class TemplateRenderOutputView(DetailView, GetFormView):
             temp_dir.cleanup()
 
 
-class TemplateRenderPresetView(FormView):
+class TemplateRenderPresetView(LoginRequiredMixin, FormView):
     form_class = TemplatePresetForm
 
     def form_valid(self, form):
@@ -217,7 +217,7 @@ class TemplateGuideView(TemplateView):
         )
 
 
-class DocumentBatchListView(SingleTableMixin, FilterView):
+class DocumentBatchListView(LoginRequiredMixin, SingleTableMixin, FilterView):
     model = DocumentBatch
     template_name = "forsendelsesportal/documentbatch/list.html"
     table_class = DocumentBatchTable
@@ -234,7 +234,7 @@ class DocumentBatchListView(SingleTableMixin, FilterView):
         )
 
 
-class DocumentListView(SingleTableMixin, FilterView):
+class DocumentListView(LoginRequiredMixin, SingleTableMixin, FilterView):
     model = Document
     template_name = "forsendelsesportal/document/list.html"
     table_class = DocumentTable
@@ -248,7 +248,7 @@ class DocumentListView(SingleTableMixin, FilterView):
         )
 
 
-class DocumentDownloadView(BaseDetailView):
+class DocumentDownloadView(LoginRequiredMixin, BaseDetailView):
     model = Document
 
     def render_to_response(self, context):
@@ -278,7 +278,7 @@ class DocumentDownloadView(BaseDetailView):
         )
 
 
-class DocumentSendView(SingleObjectMixin, FormView):
+class DocumentSendView(LoginRequiredMixin, SingleObjectMixin, FormView):
     form_class = ActionForm
     model = Document
 
@@ -288,7 +288,7 @@ class DocumentSendView(SingleObjectMixin, FormView):
         return redirect(form.cleaned_data["success_url"])
 
 
-class EboksMessageListView(SingleTableView):
+class EboksMessageListView(LoginRequiredMixin, SingleTableView):
     model = EboksMessage
     template_name = "forsendelsesportal/eboksmessage/list.html"
     table_class = EboksMessageTable

@@ -1,4 +1,5 @@
 import re
+from datetime import date
 from typing import Annotated, Any, Dict, List, Tuple
 
 from django.contrib.auth.hashers import check_password
@@ -295,6 +296,7 @@ class DocumentAPI:
             dafo_person = dafo_client.get_person(cpr=payload.recipient_id)
         context.update(dafo_person.to_dict())
 
+        context.update({"generated_date": date.today()})
         batch: DocumentBatch = DocumentBatch.objects.create(template=template)
         batch.create_documents(
             contexts={payload.recipient_id: context},  # Just this one person

@@ -7,110 +7,133 @@ from pathlib import Path
 from unittest.mock import patch
 
 from lxml import etree
+from unittest_parametrize import ParametrizedTestCase, parametrize
 
+from forsendelsesportal.exceptions import TemplateRenderError
 from forsendelsesportal.odt import ODTUtil
 from forsendelsesportal.tests.base import TestCase
 
 
-class ODTUtilTest(TestCase):
+class ODTUtilTest(ParametrizedTestCase, TestCase):
 
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
         cls.resources_dir = Path(os.path.dirname(__file__)) / "resources"
 
-    def test_condition_parser_eq(self):
+    @parametrize("op", [("==",), ("EQ",)])
+    def test_condition_parser_eq(self, op):
         self.assertTrue(
-            ODTUtil.condition_parser.parse('foo == "bar"').eval({"foo": "bar"})
-        )
-        self.assertTrue(
-            ODTUtil.condition_parser.parse('foo EQ "bar"').eval({"foo": "bar"})
+            ODTUtil.condition_parser.parse(f'foo {op} "bar"').eval({"foo": "bar"})
         )
         self.assertFalse(
-            ODTUtil.condition_parser.parse('foo == "bar"').eval({"foo": "bat"})
+            ODTUtil.condition_parser.parse(f'foo {op} "bar"').eval({"foo": "bat"})
         )
         self.assertFalse(
-            ODTUtil.condition_parser.parse('foo == "bar"').eval({"foo": "Bar"})
+            ODTUtil.condition_parser.parse(f'foo {op} "bar"').eval({"foo": "Bar"})
         )
         self.assertTrue(
-            ODTUtil.condition_parser.parse("foo == bar").eval(
+            ODTUtil.condition_parser.parse(f"foo {op} bar").eval(
                 {"foo": "hej", "bar": "hej"}
             )
         )
-        self.assertTrue(ODTUtil.condition_parser.parse("foo == 3").eval({"foo": 3}))
+        self.assertTrue(ODTUtil.condition_parser.parse(f"foo {op} 3").eval({"foo": 3}))
         self.assertTrue(
-            ODTUtil.condition_parser.parse("foo == 3.14").eval({"foo": Decimal("3.14")})
+            ODTUtil.condition_parser.parse(f"foo {op} 3.14").eval(
+                {"foo": Decimal("3.14")}
+            )
+        )
+        self.assertTrue(
+            ODTUtil.condition_parser.parse(f"foo {op} true").eval({"foo": True})
         )
         self.assertFalse(
-            ODTUtil.condition_parser.parse('foo == "bar"').eval({"foo": 3})
+            ODTUtil.condition_parser.parse(f'foo {op} "bar"').eval({"foo": 3})
         )
         self.assertFalse(
-            ODTUtil.condition_parser.parse("foo == 3").eval({"foo": "bar"})
+            ODTUtil.condition_parser.parse(f"foo {op} 3").eval({"foo": "bar"})
+        )
+        self.assertTrue(
+            ODTUtil.condition_parser.parse(f"foo {op} false").eval({"foo": False})
         )
 
-    def test_condition_parser_neq(self):
+    @parametrize("op", [("!=",), ("NEQ",)])
+    def test_condition_parser_neq(self, op):
         self.assertFalse(
-            ODTUtil.condition_parser.parse('foo != "bar"').eval({"foo": "bar"})
-        )
-        self.assertFalse(
-            ODTUtil.condition_parser.parse('foo NEQ "bar"').eval({"foo": "bar"})
+            ODTUtil.condition_parser.parse(f'foo {op} "bar"').eval({"foo": "bar"})
         )
         self.assertTrue(
-            ODTUtil.condition_parser.parse('foo != "bar"').eval({"foo": "bat"})
+            ODTUtil.condition_parser.parse(f'foo {op} "bar"').eval({"foo": "bat"})
         )
         self.assertTrue(
-            ODTUtil.condition_parser.parse('foo != "bar"').eval({"foo": "Bar"})
+            ODTUtil.condition_parser.parse(f'foo {op} "bar"').eval({"foo": "Bar"})
         )
         self.assertFalse(
-            ODTUtil.condition_parser.parse("foo != bar").eval(
+            ODTUtil.condition_parser.parse(f"foo {op} bar").eval(
                 {"foo": "hej", "bar": "hej"}
             )
         )
-        self.assertFalse(ODTUtil.condition_parser.parse("foo != 3").eval({"foo": 3}))
+        self.assertFalse(ODTUtil.condition_parser.parse(f"foo {op} 3").eval({"foo": 3}))
         self.assertFalse(
-            ODTUtil.condition_parser.parse("foo != 3.14").eval({"foo": Decimal("3.14")})
+            ODTUtil.condition_parser.parse(f"foo {op} 3.14").eval(
+                {"foo": Decimal("3.14")}
+            )
         )
-        self.assertTrue(ODTUtil.condition_parser.parse('foo != "bar"').eval({"foo": 3}))
-        self.assertTrue(ODTUtil.condition_parser.parse("foo != 3").eval({"foo": "bar"}))
-
-    def test_condition_parser_gt(self):
-        self.assertTrue(ODTUtil.condition_parser.parse("foo G 4").eval({"foo": 5}))
-        self.assertFalse(ODTUtil.condition_parser.parse("foo G 4").eval({"foo": 4}))
-        self.assertFalse(ODTUtil.condition_parser.parse("foo G 4").eval({"foo": 3}))
-        self.assertFalse(ODTUtil.condition_parser.parse('foo G "bar"').eval({"foo": 3}))
-        self.assertTrue(
-            ODTUtil.condition_parser.parse("foo G 3").eval({"foo": Decimal("3.14")})
-        )
-
-    def test_condition_parser_gte(self):
-        self.assertTrue(ODTUtil.condition_parser.parse("foo GEQ 4").eval({"foo": 5}))
-        self.assertTrue(ODTUtil.condition_parser.parse("foo GEQ 4").eval({"foo": 4}))
-        self.assertFalse(ODTUtil.condition_parser.parse("foo GEQ 4").eval({"foo": 3}))
         self.assertFalse(
-            ODTUtil.condition_parser.parse('foo GEQ "bar"').eval({"foo": 3})
+            ODTUtil.condition_parser.parse(f"foo {op} true").eval({"foo": True})
         )
         self.assertTrue(
-            ODTUtil.condition_parser.parse("foo GEQ 3").eval({"foo": Decimal("3.14")})
+            ODTUtil.condition_parser.parse(f'foo {op} "bar"').eval({"foo": 3})
+        )
+        self.assertTrue(
+            ODTUtil.condition_parser.parse(f"foo {op} 3").eval({"foo": "bar"})
         )
 
-    def test_condition_parser_lt(self):
-        self.assertFalse(ODTUtil.condition_parser.parse("foo L 4").eval({"foo": 5}))
-        self.assertFalse(ODTUtil.condition_parser.parse("foo L 4").eval({"foo": 4}))
-        self.assertTrue(ODTUtil.condition_parser.parse("foo L 4").eval({"foo": 3}))
-        self.assertFalse(ODTUtil.condition_parser.parse('foo L "bar"').eval({"foo": 3}))
+    @parametrize("op", [(">"), ("G",)])
+    def test_condition_parser_gt(self, op):
+        self.assertTrue(ODTUtil.condition_parser.parse(f"foo {op} 4").eval({"foo": 5}))
+        self.assertFalse(ODTUtil.condition_parser.parse(f"foo {op} 4").eval({"foo": 4}))
+        self.assertFalse(ODTUtil.condition_parser.parse(f"foo {op} 4").eval({"foo": 3}))
         self.assertFalse(
-            ODTUtil.condition_parser.parse("foo L 3").eval({"foo": Decimal("3.14")})
+            ODTUtil.condition_parser.parse(f'foo {op} "bar"').eval({"foo": 3})
+        )
+        self.assertTrue(
+            ODTUtil.condition_parser.parse(f"foo {op} 3").eval({"foo": Decimal("3.14")})
         )
 
-    def test_condition_parser_lte(self):
-        self.assertFalse(ODTUtil.condition_parser.parse("foo LEQ 4").eval({"foo": 5}))
-        self.assertTrue(ODTUtil.condition_parser.parse("foo LEQ 4").eval({"foo": 4}))
-        self.assertTrue(ODTUtil.condition_parser.parse("foo LEQ 4").eval({"foo": 3}))
+    @parametrize("op", [(">="), ("GEQ",)])
+    def test_condition_parser_gte(self, op):
+        self.assertTrue(ODTUtil.condition_parser.parse(f"foo {op} 4").eval({"foo": 5}))
+        self.assertTrue(ODTUtil.condition_parser.parse(f"foo {op} 4").eval({"foo": 4}))
+        self.assertFalse(ODTUtil.condition_parser.parse(f"foo {op} 4").eval({"foo": 3}))
         self.assertFalse(
-            ODTUtil.condition_parser.parse('foo LEQ "bar"').eval({"foo": 3})
+            ODTUtil.condition_parser.parse(f'foo {op} "bar"').eval({"foo": 3})
+        )
+        self.assertTrue(
+            ODTUtil.condition_parser.parse(f"foo {op} 3").eval({"foo": Decimal("3.14")})
+        )
+
+    @parametrize("op", [("<"), ("L",)])
+    def test_condition_parser_lt(self, op):
+        self.assertFalse(ODTUtil.condition_parser.parse(f"foo {op} 4").eval({"foo": 5}))
+        self.assertFalse(ODTUtil.condition_parser.parse(f"foo {op} 4").eval({"foo": 4}))
+        self.assertTrue(ODTUtil.condition_parser.parse(f"foo {op} 4").eval({"foo": 3}))
+        self.assertFalse(
+            ODTUtil.condition_parser.parse(f'foo {op} "bar"').eval({"foo": 3})
         )
         self.assertFalse(
-            ODTUtil.condition_parser.parse("foo LEQ 3").eval({"foo": Decimal("3.14")})
+            ODTUtil.condition_parser.parse(f"foo {op} 3").eval({"foo": Decimal("3.14")})
+        )
+
+    @parametrize("op", [("<="), ("LEQ",)])
+    def test_condition_parser_lte(self, op):
+        self.assertFalse(ODTUtil.condition_parser.parse(f"foo {op} 4").eval({"foo": 5}))
+        self.assertTrue(ODTUtil.condition_parser.parse(f"foo {op} 4").eval({"foo": 4}))
+        self.assertTrue(ODTUtil.condition_parser.parse(f"foo {op} 4").eval({"foo": 3}))
+        self.assertFalse(
+            ODTUtil.condition_parser.parse(f'foo {op} "bar"').eval({"foo": 3})
+        )
+        self.assertFalse(
+            ODTUtil.condition_parser.parse(f"foo {op} 3").eval({"foo": Decimal("3.14")})
         )
 
     def test_condition_parser_and(self):
@@ -237,7 +260,10 @@ class ODTUtilTest(TestCase):
         with self.assertRaises(Exception) as ctx:
             ODTUtil.render_template(
                 self.resources_dir / "templates" / "template.failing.odt",
-                {"test1": {"name": "Lars"}, "test2": {"name": "Peter"}},
+                {
+                    "test1": {"name": "Lars", "smart": False},
+                    "test2": {"name": "Peter", "smart": True},
+                },
             )
         self.assertEqual(
             str(ctx.exception),
@@ -248,7 +274,10 @@ class ODTUtilTest(TestCase):
         self.create_storage_dir()
         output_dir, output_files = ODTUtil.render_template(
             self.resources_dir / "templates" / "template.odt",
-            {"test1": {"name": "Lars"}, "test2": {"name": "Peter"}},
+            {
+                "test1": {"name": "Lars", "smart": True, "country_code": "GL"},
+                "test2": {"name": "Peter", "smart": False, "country_code": "DK"},
+            },
         )
         try:
             self.assertEqual(len(os.listdir(output_dir.name)), 2)
@@ -349,7 +378,13 @@ class ODTUtilTest(TestCase):
     def test_render_template_date(self):
         output_dir, output_files = ODTUtil.render_template(
             self.resources_dir / "templates" / "template.odt",
-            {"test1": {"name": date(year=2026, month=10, day=1)}},
+            {
+                "test1": {
+                    "name": date(year=2026, month=10, day=1),
+                    "smart": False,
+                    "country_code": "GL",
+                }
+            },
         )
         xml1 = self.get_odt_xml(output_files["test1"])
         self.assertEqual(
@@ -364,22 +399,64 @@ class ODTUtilTest(TestCase):
     def test_render_template_none(self):
         output_dir, output_files = ODTUtil.render_template(
             self.resources_dir / "templates" / "template.odt",
-            {"test1": {"name": None}},
+            {"test1": {"name": None, "smart": True, "country_code": "GL"}},
         )
         xml1 = self.get_odt_xml(output_files["test1"])
         self.assertEqual(
             len(xml1.xpath("//text:span[not(text())]", namespaces=ODTUtil.NS)), 2
         )
 
-    def test_render_template_incomplete_context(self):
-        with self.assertRaises(Exception) as ctx:
+    def test_render_template_missing(self):
+        with self.assertRaises(TemplateRenderError) as ctx:
+            output_dir, output_files = ODTUtil.render_template(
+                self.resources_dir / "templates" / "template.odt",
+                {"test1": {"smart": True, "country_code": "GL"}},
+            )
+            self.get_odt_xml(output_files["test1"])
+        self.assertEqual(
+            str(ctx.exception),
+            "Template defines variable 'name', "
+            "but this variable was not found in context. "
+            "Context defines variables: ['country_code', 'smart']",
+        )
+
+    def test_render_template_incomplete_context_field(self):
+        with self.assertRaises(TemplateRenderError) as ctx:
             ODTUtil.render_template(
                 self.resources_dir / "templates" / "template.odt",
-                {"test1": {}},
+                {"test1": {"smart": False, "country_code": "GL"}},
             )
         self.assertEqual(
             str(ctx.exception),
-            "Attempting to evaluate variable with no definition in context",
+            "Template defines variable 'name', "
+            "but this variable was not found in context. "
+            "Context defines variables: ['country_code', 'smart']",
+        )
+
+    def test_render_template_incomplete_context_conditional(self):
+        with self.assertRaises(TemplateRenderError) as ctx:
+            ODTUtil.render_template(
+                self.resources_dir / "templates" / "template.odt",
+                {"test1": {"name": "Lars", "country_code": "GL"}},
+            )
+        self.assertEqual(
+            str(ctx.exception),
+            "Template defines condition 'smart == true', "
+            "but a variable herein was not found in context. "
+            "Context defines variables: ['country_code', 'name']",
+        )
+
+    def test_render_template_incomplete_context_section(self):
+        with self.assertRaises(TemplateRenderError) as ctx:
+            ODTUtil.render_template(
+                self.resources_dir / "templates" / "template.odt",
+                {"test1": {"name": "Lars", "smart": False}},
+            )
+        self.assertEqual(
+            str(ctx.exception),
+            "Template defines condition 'country_code != \"GL\"', "
+            "but a variable herein was not found in context. "
+            "Context defines variables: ['name', 'smart']",
         )
 
     def test_to_pdf(self):

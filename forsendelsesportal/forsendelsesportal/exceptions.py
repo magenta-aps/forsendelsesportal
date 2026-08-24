@@ -18,3 +18,7 @@ class NotFoundException(Exception):
 
     def __str__(self):
         return f"Recipient id {self.recipient_id} was not found at {self.remote}"
+
+
+class TemplateRenderError(MessageException):
+    pass

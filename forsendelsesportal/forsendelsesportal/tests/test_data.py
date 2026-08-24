@@ -18,6 +18,9 @@ class DafoPersonTest(TestCase):
             country_code="TEST",
         )
 
+    def test_id(self):
+        self.assertEqual(self.person.id, "1234567890")
+
     def test_fullname(self):
         self.assertEqual(self.person.full_name, "Test Testersen")
 
@@ -26,7 +29,7 @@ class DafoPersonTest(TestCase):
 
         person = DafoPerson(
             **{
-                **omit(self.person.to_dict(), "municipality_name"),
+                **omit(self.person.to_dict(base=True), "municipality_name"),
                 "municipality_name": "",
             }
         )
@@ -47,6 +50,9 @@ class DafoCompanyTest(TestCase):
             municipality_name="TESTOMRÅDE",
             country_code="TEST",
         )
+
+    def test_id(self):
+        self.assertEqual(self.company.id, "12345678")
 
     def test_municipality(self):
         self.assertEqual(self.company.municipality_name, "Testområde")

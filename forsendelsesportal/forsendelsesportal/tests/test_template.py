@@ -289,6 +289,8 @@ class TemplateRenderPresetViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
             {
                 "cpr": "0000000001",
                 "tax_year": 2026,
+                "tax_year_minus_1": 2025,
+                "tax_year_minus_2": 2024,
                 "personal_deduction": "48000.0",
                 "use_deduction": "10000",
                 "business_share_result": "0.0",
@@ -419,6 +421,8 @@ class TemplateGuideViewTest(ViewTestMixin, TestCase):
                     "tax_depreciation",
                     "tax_percent",
                     "tax_year",
+                    "tax_year_minus_1",
+                    "tax_year_minus_2",
                     "union_dues",
                     "use_deduction",
                     "valid_date",

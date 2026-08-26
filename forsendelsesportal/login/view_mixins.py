@@ -1,15 +1,22 @@
 # SPDX-FileCopyrightText: 2026 Magenta ApS <info@magenta.dk>
 #
 # SPDX-License-Identifier: MPL-2.0
+from urllib.parse import parse_qs, urlencode
+
 from django.conf import settings
+from django.contrib.auth import login as auth_login
+from django.contrib.auth.hashers import check_password
 from django.contrib.auth.mixins import LoginRequiredMixin as DjangoLoginRequiredMixin
 from django.contrib.auth.models import AnonymousUser
 from django.template.response import TemplateResponse
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from login.models import User
+from project.util import omit
 
 
 class LoginRequiredMixin(DjangoLoginRequiredMixin):
+
+    API_KEY = "api_key"
 
     @property
     def two_factor_setup_required(self):
@@ -30,11 +37,26 @@ class LoginRequiredMixin(DjangoLoginRequiredMixin):
         )
 
     def dispatch(self, request, *args, **kwargs):
+
+        api_key = request.GET.get(LoginRequiredMixin.API_KEY)
+        if api_key:
+            for user in User.objects.filter(api_key_hash__isnull=False):
+                if check_password(api_key, user.api_key_hash):
+                    auth_login(request, user)
+                    break
+
+            # Eat api_key, so it doesn't propagate to e.g. ?next=
+            query_string = request.META["QUERY_STRING"]
+            query_dict = omit(parse_qs(query_string), LoginRequiredMixin.API_KEY)
+            encoded = urlencode(query_dict, safe="/", doseq=True)
+            request.META["QUERY_STRING"] = encoded
+
         self.user: User = request.user
         if (
             not isinstance(self.user, AnonymousUser)
             and not settings.BYPASS_2FA
             and settings.REQUIRE_2FA
+            and getattr(self.user, "needs_totp", True)
             and not self.user.is_verified()
         ):
             return self.two_factor_setup_required

@@ -67,7 +67,8 @@ services:
       - ./log/forsendelsesportal.log:/log/forsendelsesportal.log:rw
       - ./dev-environment/cert:/ssl:ro
       - ./mypy.ini:/mypy.ini:ro
-      - ./dev-environment/eskat:/data/eskat:ro
+      - ./fixtures/:/data:ro
+#      - ./dev-environment/eskat:/data/eskat:ro
       - file-data:/storage:rw
       - test-data:/tmp/storage-test:rw
       - cache-dconf:/home/forsendelsesportal/.cache/dconf:rw

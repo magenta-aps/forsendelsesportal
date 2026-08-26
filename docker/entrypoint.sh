@@ -33,16 +33,17 @@ fi
 #
 #
 if [ "${CREATE_USER_GROUPS,,}" = true ]; then
-  echo 'creating api group'
+  echo 'creating groups'
   python manage.py create_groups
 fi
 if [ "${CREATE_DUMMY_ADMIN,,}" = true ]; then
   echo 'creating superuser'
-  python manage.py create_user admin admin adminsen admin --is_superuser --email admin@nassiussivik.gl
+  python manage.py create_user admin admin adminsen --password admin --is_superuser --email admin@nassiussivik.gl
 fi
 if [ "${CREATE_DUMMY_USERS,,}" = true ]; then
   echo 'creating test user'
-  python manage.py create_user test tester testersen test --api-key abcd1234 --email test@nassiussivik.gl
+  python manage.py create_user test tester testersen --password test --email test@nassiussivik.gl
+  python manage.py create_user eskat eskat eskat --api-key eskat --email eskat@nassiussivik.gl --groups eskat --no-totp
 fi
 if [ "${CREATE_DUMMY_DATA,,}" = true ]; then
   echo 'creating dummy data'

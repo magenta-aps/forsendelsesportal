@@ -14,12 +14,13 @@ class Command(BaseCommand):
         parser.add_argument("username", type=str)
         parser.add_argument("firstname", type=str)
         parser.add_argument("lastname", type=str)
-        parser.add_argument("password", type=str)
+        parser.add_argument("-p", "--password", type=str)
         parser.add_argument("-s", "--is_staff", action="store_true")
         parser.add_argument("-S", "--is_superuser", action="store_true")
         parser.add_argument("-g", "--groups", type=str, nargs="+")
         parser.add_argument("-a", "--api-key", type=str)
         parser.add_argument("-e", "--email", type=str)
+        parser.add_argument("--no-totp", action="store_true")
         # TODO: more arguments?
 
     def handle(self, *args, **options):
@@ -35,11 +36,15 @@ class Command(BaseCommand):
                 "last_name": options["lastname"],
                 "email": options["email"],
                 "api_key_hash": api_key_hash,
+                "needs_totp": not options["no_totp"],
             },
         )
         password = options["password"]
-        if password and not user.check_password(password):
-            user.set_password(password)
+        if password:
+            if not user.check_password(password):
+                user.set_password(password)
+            else:
+                user.set_unusable_password()
 
         user.save()
 

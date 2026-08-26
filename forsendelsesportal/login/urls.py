@@ -12,7 +12,7 @@ from django.contrib.auth.views import (
 )
 from django.urls import URLPattern, URLResolver, path, reverse_lazy
 from django.views.generic import TemplateView
-from login.views import LoginView, LogoutView, TwoFactorSetup
+from login.views import LoginRequiredView, LoginView, LogoutView, TwoFactorSetup
 
 app_name = "login"
 
@@ -65,4 +65,5 @@ urlpatterns: List[URLResolver | URLPattern] = [
         ),
         name="password_reset_complete",
     ),
+    path("login/test", LoginRequiredView.as_view(), name="login_test"),
 ]

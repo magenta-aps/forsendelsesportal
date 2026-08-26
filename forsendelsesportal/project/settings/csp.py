@@ -16,6 +16,7 @@ CONTENT_SECURITY_POLICY = {
             NONCE,
         ],
         "style-src-attr": [SELF],
+        "frame-ancestors": [SELF],
     },
     "EXCLUDE_URL_PREFIXES": ["/admin"],
 }

@@ -171,8 +171,24 @@ msgstr ""
 msgid "Send igen"
 msgstr ""
 
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/create_single.html
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/list.html
 msgid "Dokumentbundter"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
+#: forsendelsesportal/templates/forsendelsesportal/template/detail_operations.html
+msgid "Download"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Send til E-boks"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Send hele bundtet til E-boks"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/operations.html
@@ -197,11 +213,6 @@ msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/template/detail.html
 msgid "Aktuel version"
-msgstr ""
-
-#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
-#: forsendelsesportal/templates/forsendelsesportal/template/detail_operations.html
-msgid "Download"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/template/detail.html

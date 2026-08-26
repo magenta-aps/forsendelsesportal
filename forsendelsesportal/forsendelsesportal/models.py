@@ -150,6 +150,16 @@ class DocumentBatchQuerySet(QuerySet):
 
 
 class DocumentBatch(models.Model):
+
+    class Meta:
+        permissions = [
+            (
+                "create_from_link_documentbatch",
+                "Can access the page where a document batch "
+                "is created by url parameters",
+            )
+        ]
+
     objects = DocumentBatchQuerySet.as_manager()
     history = HistoricalRecords()
     sent_date = models.DateTimeField(
@@ -205,6 +215,10 @@ class DocumentQuerySet(QuerySet):
 
 
 class Document(models.Model):
+
+    class Meta:
+        permissions = [("send_document", "Can send documents to eboks")]
+
     objects = DocumentQuerySet.as_manager()
     history = HistoricalRecords()
     status = models.CharField(

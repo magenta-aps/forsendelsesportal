@@ -10,6 +10,7 @@ from requests import Response, Session
 from requests_ntlm import HttpNtlmAuth
 
 from forsendelsesportal.data import (
+    DataClient,
     EskatPerson,
     EskatReportF1,
     EskatReportF4,
@@ -19,19 +20,44 @@ from forsendelsesportal.data import (
 logger = logging.getLogger(__name__)
 
 
-class EskatClient:
+class EskatClient(DataClient):
     def __init__(
-        self, base_url: str, username: str, password: str, verify: bool | str = True
+        self,
+        base_url: str,
+        username: str,
+        password: str,
+        verify: bool | str = True,
+        load_dummy: bool = False,
     ):
         self.base_url = base_url
         self.username = username
         self.password = password
         self.verify = verify
+        self.load_dummy = load_dummy
         self.sessions: Dict[str, Session] = {}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
+
+    def close(self):
+        for session in self.sessions.values():
+            session.close()
+
+    def fetch(self, id: str, **kwargs) -> Iterable[EskatResponse]:
+        # TODO: fetch something other than taxcard
+        if self.load_dummy:
+            return self.load_dummy_data(id)
+        return self.get_taxcard(kwargs["year"], id)
 
     @staticmethod
     def from_settings() -> "EskatClient":
-        if not settings.ESKAT_BASE_URL:  # type: ignore[misc]
+        if (
+            not settings.ESKAT_BASE_URL  # type: ignore[misc]
+            and not settings.ESKAT_LOAD_DUMMY  # type: ignore[misc]
+        ):
             raise ImproperlyConfigured(
                 "ESKAT_BASE_URL is not set - cannot initialize eskat client"
             )
@@ -41,6 +67,7 @@ class EskatClient:
             settings.ESKAT_USERNAME,  # type: ignore[misc]
             settings.ESKAT_PASSWORD,  # type: ignore[misc]
             settings.ESKAT_VERIFY,  # type: ignore[misc]
+            settings.ESKAT_LOAD_DUMMY,  # type: ignore[misc]
         )
 
     data_class_map: Dict[str, Type[EskatResponse]] = {

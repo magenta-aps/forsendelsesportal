@@ -1,0 +1,18 @@
+{% extends "common/card.html" %}
+
+{% comment %}
+SPDX-FileCopyrightText: 2026 Magenta ApS <info@magenta.dk>
+
+SPDX-License-Identifier: MPL-2.0
+{% endcomment %}
+
+{% load i18n %}
+
+{% block card_title %}
+{% translate 'Fejl' as default_error_title %}
+{{ error_title|default:default_error_title }}
+{% endblock %}
+
+{% block card_content %}
+{{error_message|linebreaksbr}}
+{% endblock %}

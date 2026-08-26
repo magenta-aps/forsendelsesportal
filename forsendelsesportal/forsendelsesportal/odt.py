@@ -3,7 +3,7 @@ import re
 import subprocess
 import zipfile
 from copy import deepcopy
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -32,6 +32,8 @@ class ODTUtil:
     NS = {
         "office": "urn:oasis:names:tc:opendocument:xmlns:office:1.0",
         "text": "urn:oasis:names:tc:opendocument:xmlns:text:1.0",
+        "number": "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0",
+        "style": "urn:oasis:names:tc:opendocument:xmlns:style:1.0",
         "ooow": "http://openoffice.org/2004/writer",
     }
 
@@ -204,6 +206,10 @@ class ODTUtil:
         # you've copied the files to where you need them.
 
         name_attr = ODTUtil.ns_attr("text", "name")
+        style_name_attr = ODTUtil.ns_attr("style", "name")
+        style_data_style_name_attr = ODTUtil.ns_attr("style", "data-style-name")
+        number_decimal_places_attr = ODTUtil.ns_attr("number", "decimal-places")
+        number_grouping_attr = ODTUtil.ns_attr("number", "grouping")
         condition_attr = ODTUtil.ns_attr("text", "condition")
         display_attr = ODTUtil.ns_attr("text", "display")
         true_attr = ODTUtil.ns_attr("text", "string-value-if-true")
@@ -241,18 +247,36 @@ class ODTUtil:
                     # Copy and modify ElementTree
                     root = deepcopy(root_base)
 
+                    # Get number formatting specification
+                    number_styles = {}
+                    for el in root.xpath(
+                        "//number:number-style", namespaces=ODTUtil.NS
+                    ):
+                        style_key = el.get(style_name_attr)
+                        style_el = el.xpath("number:number", namespaces=ODTUtil.NS)
+                        if style_el is not None:  # pragma: no branch
+                            decimal_places = (
+                                style_el[0].get(number_decimal_places_attr) or 0
+                            )
+                            grouping = style_el[0].get(number_grouping_attr) or "false"
+                            number_styles[style_key] = {
+                                "decimal_places": int(decimal_places),
+                                "grouping": strtobool(grouping, False),
+                            }
+
                     # Get placeholder fields, check that variable is
                     # declared and in context, and substitute with context value
                     for field in root.xpath(
                         "//text:user-field-get", namespaces=ODTUtil.NS
                     ):
                         variable_name = field.get(name_attr)
-                        # if (
-                        #     variable_name in declared_variables
-                        # ):
                         if variable_name in context:
+                            style_name = field.get(style_data_style_name_attr)
+                            number_style = (
+                                number_styles.get(style_name) if style_name else None
+                            )
                             variable_value: str = ODTUtil.variable_value_to_string(
-                                context[variable_name]
+                                context[variable_name], number_style
                             )
                         else:
                             raise TemplateRenderError(
@@ -340,11 +364,18 @@ class ODTUtil:
     )
 
     @staticmethod
-    def variable_value_to_string(value: Any) -> str:
+    def variable_value_to_string(
+        value: Any, number_style: Dict[str, Any] | None
+    ) -> str:
         if value is None:
             return ""
-        if type(value) is date:
+        if type(value) in (date, datetime):
+            # Important: Here we explicitly convert datetimes to only show the date part
             return defaultfilters.date(value, "j. F Y")
+        if type(value) in (Decimal, float) and number_style is not None:
+            decimals = number_style["decimal_places"]
+            tsep = "_" if number_style["grouping"] else ""
+            return f"{value:{tsep}.{decimals}f}".replace(".", ",").replace("_", ".")
         return str(value)
 
     @staticmethod

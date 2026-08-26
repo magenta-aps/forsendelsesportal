@@ -49,7 +49,7 @@ class EskatTest(TestCase):
         self.assertEqual(client.username, "testuser")
         self.assertEqual(client.password, "testpass")
 
-    @override_settings(ESKAT_BASE_URL=None)
+    @override_settings(ESKAT_BASE_URL=None, ESKAT_LOAD_DUMMY=False)
     def test_from_settings_missing_eskat_url(self):
         with self.assertRaises(ImproperlyConfigured):
             EskatClient.from_settings()
@@ -148,6 +148,7 @@ class BaseTestCase(TestCase):
     ESKAT_USERNAME="testuser",
     ESKAT_PASSWORD="testpass",
     ESKAT_VERIFY=False,
+    FIXTURES_FOLDER=TestCase.resources_dir,
 )
 class TestTaxCard(EskatTestMixin, BaseTestCase):
 
@@ -224,3 +225,23 @@ class TestTaxCard(EskatTestMixin, BaseTestCase):
             self.assertEqual(len(data), 1)
             self.assertEqual(data[0].cpr, "0000000002")
             self.assertEqual(data[0].tax_year, 2026)
+
+    @override_settings(ESKAT_LOAD_DUMMY=False)
+    def test_fetch(self):
+        with (
+            patch.object(Session, "get", side_effect=self.taxcard_testdata),
+            EskatClient.from_settings() as eskat_client,
+        ):
+            data = list(eskat_client.fetch("0000000001", year=2026))
+            self.assertEqual(len(data), 1)
+            self.assertIsInstance(data[0], EskatReportF4)
+
+    @override_settings(ESKAT_LOAD_DUMMY=True)
+    def test_fetch_2(self):
+        with (
+            patch.object(Session, "get", side_effect=self.taxcard_testdata),
+            EskatClient.from_settings() as eskat_client,
+        ):
+            data = list(eskat_client.fetch("0000000001", year=2026))
+            self.assertEqual(len(data), 1)
+            self.assertIsInstance(data[0], EskatReportF4)

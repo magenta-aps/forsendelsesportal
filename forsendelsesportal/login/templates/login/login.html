@@ -15,6 +15,17 @@
 {% endblock %}
 
 {% block card_content %}
+
+{% if form.non_field_errors %}
+<div class="row">
+    {% for error in form.non_field_errors %}
+    <div class="alert alert-danger" role="alert">
+        {{ error }}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
 {% if wizard.steps.current == 'token' %}
 <p>{% translate "Indtast venligst koden, der er genereret af din token-generator." %}</p>
 {% endif %}

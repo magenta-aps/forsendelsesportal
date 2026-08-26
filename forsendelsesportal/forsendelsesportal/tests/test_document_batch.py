@@ -1,10 +1,24 @@
+import shutil
+from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from urllib.parse import urlencode
 
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.template.response import TemplateResponse
 from django.urls import reverse
+from unittest_parametrize import ParametrizedTestCase, parametrize
 
+from forsendelsesportal.clients.dafo import DafoClient
+from forsendelsesportal.clients.eskat import EskatClient
+from forsendelsesportal.forms import (
+    DocumentSingleBatchForm,
+    validate_cpr,
+    validate_cvr,
+    validate_recipient_id,
+)
 from forsendelsesportal.models import Document, DocumentBatch, DocumentType, Template
 from forsendelsesportal.tests.base import (
     DocumentBatchTestMixin,
@@ -12,7 +26,12 @@ from forsendelsesportal.tests.base import (
     TestCase,
     ViewTestMixin,
 )
-from forsendelsesportal.views import DocumentBatchListView
+from forsendelsesportal.views import (
+    DocumentBatchCreateSingleView,
+    DocumentBatchListView,
+    DocumentBatchSendView,
+    DocumentBatchView,
+)
 
 
 class DocumentBatchTest(DocumentBatchTestMixin, TestCase):
@@ -87,3 +106,144 @@ class DocumentBatchListTest(ViewTestMixin, DocumentTestMixin, TestCase):
                 )
                 data = view.get_table_data()
                 self.assertEqual(data.count(), 0)
+
+
+class DocumentBatchCreateSingleViewTest(
+    DocumentBatchTestMixin, ViewTestMixin, ParametrizedTestCase, TestCase
+):
+
+    view_class = DocumentBatchCreateSingleView
+
+    def test_create(self):
+        batch_count = DocumentBatch.objects.count()
+        self.create_storage_dir()
+        template_path: Path = self.resources_dir / "templates" / "template.odt"
+        mock_data = MagicMock()
+        mock_data.to_dict.return_value = {
+            "name": "Tester",
+            "smart": True,
+            "country_code": "GL",
+            "amount": Decimal("1234.56"),
+        }
+        with (
+            TemporaryDirectory(dir=settings.MEDIA_ROOT) as tmp_dir,
+            patch.object(DafoClient, "fetch", return_value=[mock_data]),
+            patch.object(EskatClient, "fetch", return_value=[mock_data]),
+        ):
+            new_file = Path(tmp_dir) / "template.odt"
+            shutil.copy(template_path, new_file)
+            self.template1.template_file.name = str(new_file)
+            self.template1.save()
+            view, response = self.request_get(
+                self.admin_user,
+                reverse("forsendelsesportal:batch_create_single")
+                + "?"
+                + urlencode(
+                    {
+                        "type": self.template1.type,
+                        "tax_year": 2026,
+                        "recipient_id": "0000000001",
+                    }
+                ),
+            )
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(DocumentBatch.objects.count() - batch_count, 1)
+            batch = DocumentBatch.objects.order_by("-pk").first()
+            self.assertEqual(
+                response.headers["Location"],
+                reverse("forsendelsesportal:batch_view", kwargs={"pk": batch.pk}),
+            )
+            self.assertEqual(batch.document_set.count(), 1)
+
+    def test_validate_cpr_ok(self):
+        validate_cpr("1234567890")
+
+    @parametrize("cpr", (("abcd",), ("123456789",), ("abcdefghij",)))
+    def test_validate_cpr_error(self, cpr):
+        with self.assertRaises(ValidationError):
+            validate_cpr(cpr)
+
+    def test_validate_cvr_ok(self):
+        validate_cvr("12345678")
+
+    @parametrize("cvr", (("abcd",), ("1234567",), ("abcdefgh",), ("01234567",)))
+    def test_validate_cvr_error(self, cvr):
+        with self.assertRaises(ValidationError):
+            validate_cvr(cvr)
+
+    @parametrize(
+        "id",
+        (
+            ("1234567890",),
+            ("12345678",),
+        ),
+    )
+    def test_validate_recipient_id_ok(self, id):
+        validate_recipient_id(id)
+
+    @parametrize(
+        "id",
+        (
+            ("abcd",),
+            ("123456789",),
+            ("abcdefghij",),
+            ("1234567",),
+            ("abcdefgh",),
+            ("01234567",),
+        ),
+    )
+    def test_validate_recipient_id_error(self, id):
+        with self.assertRaises(ValidationError):
+            validate_recipient_id(id)
+
+    def test_show_error(self):
+        with patch.object(
+            DocumentSingleBatchForm, "save", side_effect=Exception("Test error")
+        ):
+            view, response = self.request_get(
+                self.admin_user,
+                reverse("forsendelsesportal:batch_create_single")
+                + "?"
+                + urlencode(
+                    {
+                        "type": self.template1.type,
+                        "tax_year": 2026,
+                        "recipient_id": "0000000001",
+                    }
+                ),
+            )
+            self.assertIsInstance(response, TemplateResponse)
+            self.assertEqual(response.status_code, 500)
+            self.assertEqual(response.context_data["error_message"], "Test error")
+
+
+class DocumentBatchViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
+    view_class = DocumentBatchView
+
+    def test_get_context(self):
+        params = {"pk": self.documentbatch1.pk}
+        view, response = self.request_get(
+            self.admin_user,
+            reverse("forsendelsesportal:batch_view", kwargs=params),
+            kwargs=params,
+        )
+        context = view.get_context_data()
+        self.assertEqual(context["object"], self.documentbatch1)
+        self.assertEqual(context["first_document_pk"], self.document1.pk)
+
+
+class DocumentBatchSendViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
+    view_class = DocumentBatchSendView
+
+    def test_post(self):
+        params = {"pk": self.documentbatch1.pk}
+        with patch.object(Document, "send") as mock_send:
+            view, response = self.request_post(
+                self.admin_user,
+                reverse("forsendelsesportal:batch_send", kwargs=params),
+                {"success_url": "/foobar"},
+                **params,
+            )
+            mock_send.assert_called()
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.headers["Location"], "/foobar")

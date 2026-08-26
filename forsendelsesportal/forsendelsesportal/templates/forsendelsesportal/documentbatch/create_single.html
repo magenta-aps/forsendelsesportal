@@ -1,0 +1,17 @@
+{% extends "common/page.html" %}
+{% load i18n %}
+
+{% load django_bootstrap5 %}
+{% load static %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'forsendelsesportal:batch_list' %}">{% translate "Dokumentbundter" %}</a></li>
+<li class="breadcrumb-item">Opret</li>
+{% endblock %}
+
+{% block content %}
+<form action="" method="get" class="form form-inline mb-3">
+    {% bootstrap_form form %}
+    <button class="btn btn-primary" type="submit">Opret</button>
+</form>
+{% endblock %}

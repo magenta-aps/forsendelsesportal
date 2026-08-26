@@ -6,8 +6,10 @@ from django.conf import settings
 from django.contrib.auth import REDIRECT_FIELD_NAME, logout
 from django.http import HttpResponse
 from django.shortcuts import redirect
+from django.views import View
 from django.views.generic import RedirectView
 from login.forms import AuthenticationForm, AuthenticationTokenForm
+from login.view_mixins import LoginRequiredMixin
 from project.util import add_parameters_to_url
 from two_factor.views import LoginView as TwoFactorLoginView
 from two_factor.views import SetupView
@@ -107,3 +109,8 @@ class LogoutView(RedirectView):
         if self.request.user.is_authenticated:
             logout(self.request)
         return settings.LOGOUT_REDIRECT_URL
+
+
+class LoginRequiredView(LoginRequiredMixin, View):
+    def get(self, request, *args, **kwargs):
+        return HttpResponse(b"logged in")

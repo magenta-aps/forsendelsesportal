@@ -1,15 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Magenta ApS <info@magenta.dk>
 #
 # SPDX-License-Identifier: MPL-2.0
+from typing import List
 from unittest.mock import MagicMock, call
 
-from django.test import TestCase
 from django.test.utils import override_settings
 from requests import HTTPError
 
 from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.data import DafoCompany, DafoPerson
 from forsendelsesportal.exceptions import NotFoundException
+from forsendelsesportal.tests.base import TestCase
 
 pitu_test_settings = {
     "certificate": "test_cert",
@@ -20,7 +21,7 @@ pitu_test_settings = {
 }
 
 
-@override_settings(PITU=pitu_test_settings)
+@override_settings(PITU=pitu_test_settings, FIXTURES_FOLDER=TestCase.resources_dir)
 class DafoTest(TestCase):
 
     def setUp(self):
@@ -87,6 +88,61 @@ class DafoTest(TestCase):
                 post_code=1234,
                 city="Testby",
                 country_code="XX",
+            ),
+        )
+
+    @override_settings(PITU_LOAD_DUMMY=False)
+    def test_fetch_person(self):
+        self.response_mock.json.return_value = {
+            "cprNummer": "0101011234",
+            "fornavn": "Tester",
+            "efternavn": "Testersen",
+            "køn": "M",
+            "adresse": "Testvej 42",
+            "myndighedskode": 123,
+            "kommune": "TEST",
+            "postnummer": 1234,
+            "bynavn": "Testby",
+            "landekode": "XX",
+        }
+        with self.dafo_client as client:
+            persons: List[DafoPerson] = client.fetch("0101011234")
+        self.assertTrue(self.dafo_client.session.get.called)
+        self.assertEqual(len(persons), 1)
+        person = persons[0]
+        self.assertEqual(
+            person,
+            DafoPerson(
+                cpr="0101011234",
+                first_name="Tester",
+                last_name="Testersen",
+                address="Testvej 42",
+                municipality_code=123,
+                municipality_name="Test",
+                post_code=1234,
+                city="Testby",
+                country_code="XX",
+            ),
+        )
+
+    @override_settings(PITU_LOAD_DUMMY=True)
+    def test_fetch_dummy_person(self):
+        with self.dafo_client as client:
+            persons: List[DafoPerson] = client.fetch("0000000002")
+        self.assertEqual(len(persons), 1)
+        person = persons[0]
+        self.assertEqual(
+            person,
+            DafoPerson(
+                cpr="0000000002",
+                first_name="Test",
+                last_name="Testersen",
+                address="Testvej 1",
+                post_code=1234,
+                city="Testby",
+                municipality_code=123,
+                municipality_name="Testby",
+                country_code="TEST",
             ),
         )
 
@@ -167,3 +223,34 @@ class DafoTest(TestCase):
         )
         with self.assertRaises(HTTPError):
             self.dafo_client.get_company("12345678")
+
+    @override_settings(PITU_LOAD_DUMMY=False)
+    def test_fetch_company(self):
+        self.response_mock.json.return_value = {
+            "cvrNummer": "12345678",
+            "navn": "TestFirma",
+            "adresse": "Testvej 42",
+            "myndighedskode": 123,
+            "kommune": "TEST",
+            "postnummer": 1234,
+            "bynavn": "Testby",
+            "landekode": "XX",
+        }
+        with self.dafo_client as client:
+            companies: List[DafoCompany] = client.fetch("12345678")
+        self.assertTrue(self.dafo_client.session.get.called)
+        self.assertEqual(len(companies), 1)
+        company = companies[0]
+        self.assertEqual(
+            company,
+            DafoCompany(
+                cvr="12345678",
+                name="TestFirma",
+                address="Testvej 42",
+                municipality_code=123,
+                municipality_name="Test",
+                post_code=1234,
+                city="Testby",
+                country_code="XX",
+            ),
+        )

@@ -2,12 +2,13 @@ import dataclasses
 from datetime import datetime
 from decimal import Decimal
 from enum import Enum
-from typing import Any, Dict, List
+from typing import Any, Dict, Iterable, List
 
 from dataclass_wizard import Alias, DataclassWizard
 
 
 class DataClass(DataclassWizard):
+
     @classmethod
     def get_keys(cls):
         return [field.name for field in dataclasses.fields(cls)] + cls.get_extra_keys()
@@ -21,10 +22,20 @@ class DataClass(DataclassWizard):
         return {key: getattr(self, key) for key in self.get_extra_keys()}
 
     def to_dict(self, base: bool = False, *args, **kwargs):
-        data = super().to_dict(*args, **kwargs)
+        # superclass method converts datetimes to ISO strings
+        # data = super().to_dict(*args, **kwargs)
+        # use asdict instead, preserving types
+        data = dataclasses.asdict(self)
+
+        # Add extra_fields, which are properties, not dataclass fields
         if not base:
             data.update(self.extra_fields)
         return data
+
+
+class DataClient:
+    def fetch(self, id: str, **kwargs) -> Iterable[DataClass]:
+        raise NotImplementedError  # pragma: no cover
 
 
 class EskatReportType(Enum):

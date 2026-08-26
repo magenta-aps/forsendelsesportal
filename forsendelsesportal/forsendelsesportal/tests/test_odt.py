@@ -12,6 +12,7 @@ from unittest_parametrize import ParametrizedTestCase, parametrize
 from forsendelsesportal.exceptions import TemplateRenderError
 from forsendelsesportal.odt import ODTUtil
 from forsendelsesportal.tests.base import TestCase
+from forsendelsesportal.util import omit
 
 
 class ODTUtilTest(ParametrizedTestCase, TestCase):
@@ -20,6 +21,12 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
     def setUpTestData(cls):
         super().setUpTestData()
         cls.resources_dir = Path(os.path.dirname(__file__)) / "resources"
+        cls.base_context = {
+            "name": None,
+            "smart": True,
+            "country_code": "GL",
+            "amount": Decimal("1234.56"),
+        }
 
     @parametrize("op", [("==",), ("EQ",)])
     def test_condition_parser_eq(self, op):
@@ -275,8 +282,18 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
         output_dir, output_files = ODTUtil.render_template(
             self.resources_dir / "templates" / "template.odt",
             {
-                "test1": {"name": "Lars", "smart": True, "country_code": "GL"},
-                "test2": {"name": "Peter", "smart": False, "country_code": "DK"},
+                "test1": {
+                    "name": "Lars",
+                    "smart": True,
+                    "country_code": "GL",
+                    "amount": Decimal("1234.56"),
+                },
+                "test2": {
+                    "name": "Peter",
+                    "smart": False,
+                    "country_code": "DK",
+                    "amount": Decimal("1234.56"),
+                },
             },
         )
         try:
@@ -380,9 +397,8 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
             self.resources_dir / "templates" / "template.odt",
             {
                 "test1": {
+                    **self.base_context,
                     "name": date(year=2026, month=10, day=1),
-                    "smart": False,
-                    "country_code": "GL",
                 }
             },
         )
@@ -399,64 +415,56 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
     def test_render_template_none(self):
         output_dir, output_files = ODTUtil.render_template(
             self.resources_dir / "templates" / "template.odt",
-            {"test1": {"name": None, "smart": True, "country_code": "GL"}},
+            {"test1": {**self.base_context, "name": None}},
         )
         xml1 = self.get_odt_xml(output_files["test1"])
         self.assertEqual(
             len(xml1.xpath("//text:span[not(text())]", namespaces=ODTUtil.NS)), 2
         )
 
-    def test_render_template_missing(self):
-        with self.assertRaises(TemplateRenderError) as ctx:
-            output_dir, output_files = ODTUtil.render_template(
-                self.resources_dir / "templates" / "template.odt",
-                {"test1": {"smart": True, "country_code": "GL"}},
-            )
-            self.get_odt_xml(output_files["test1"])
-        self.assertEqual(
-            str(ctx.exception),
-            "Template defines variable 'name', "
-            "but this variable was not found in context. "
-            "Context defines variables: ['country_code', 'smart']",
-        )
-
     def test_render_template_incomplete_context_field(self):
+        context = omit(self.base_context, "name")
+        key_string = ", ".join(["'" + key + "'" for key in sorted(context.keys())])
         with self.assertRaises(TemplateRenderError) as ctx:
             ODTUtil.render_template(
                 self.resources_dir / "templates" / "template.odt",
-                {"test1": {"smart": False, "country_code": "GL"}},
+                {"test1": context},
             )
         self.assertEqual(
             str(ctx.exception),
             "Template defines variable 'name', "
             "but this variable was not found in context. "
-            "Context defines variables: ['country_code', 'smart']",
+            f"Context defines variables: [{key_string}]",
         )
 
     def test_render_template_incomplete_context_conditional(self):
+        context = omit(self.base_context, "smart")
+        key_string = ", ".join(["'" + key + "'" for key in sorted(context.keys())])
         with self.assertRaises(TemplateRenderError) as ctx:
             ODTUtil.render_template(
                 self.resources_dir / "templates" / "template.odt",
-                {"test1": {"name": "Lars", "country_code": "GL"}},
+                {"test1": context},
             )
         self.assertEqual(
             str(ctx.exception),
             "Template defines condition 'smart == true', "
             "but a variable herein was not found in context. "
-            "Context defines variables: ['country_code', 'name']",
+            f"Context defines variables: [{key_string}]",
         )
 
     def test_render_template_incomplete_context_section(self):
+        context = omit(self.base_context, "country_code")
+        key_string = ", ".join(["'" + key + "'" for key in sorted(context.keys())])
         with self.assertRaises(TemplateRenderError) as ctx:
             ODTUtil.render_template(
                 self.resources_dir / "templates" / "template.odt",
-                {"test1": {"name": "Lars", "smart": False}},
+                {"test1": context},
             )
         self.assertEqual(
             str(ctx.exception),
             "Template defines condition 'country_code != \"GL\"', "
             "but a variable herein was not found in context. "
-            "Context defines variables: ['name', 'smart']",
+            f"Context defines variables: [{key_string}]",
         )
 
     def test_to_pdf(self):

@@ -6,8 +6,10 @@ from typing import Any, Dict
 from django.conf import settings
 from requests import Session
 
+from forsendelsesportal.data import DataClient
 
-class PituClient:
+
+class PituClient(DataClient):
     combined_service_page_size = 400
 
     def __init__(

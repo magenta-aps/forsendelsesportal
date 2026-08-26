@@ -547,3 +547,28 @@ footer a:hover {
   top: 0;
   z-index: 100;
 }
+
+#document-view {
+  border-width: 1px;
+  border-style: solid;
+  border-color: $dark-grey;
+}
+
+.vertical-filler {
+  height: 100% !important;
+}
+
+body:has(.vertical-filler), html:has(.vertical-filler) {
+  height: 100%
+}
+
+.content:has(.vertical-filler) {
+  /* 8.5rem = 2*2 rem for the element's own margin + 4.5 rem for the header */
+  height: calc(100% - 8.5rem);
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.content :has(.vertical-filler) {
+  flex: 1 1 !important;
+}

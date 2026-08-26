@@ -3,15 +3,19 @@
 # SPDX-License-Identifier: MPL-2.0
 from binascii import unhexlify
 from http import HTTPStatus
+from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup
 from django.conf import settings
+from django.contrib.auth.hashers import make_password
+from django.http.response import HttpResponse
 from django.test import TestCase
 from django.test.utils import override_settings
 from django.urls import reverse
 from django_otp.oath import totp
 from django_otp.util import random_hex
 from login.models import User
+from login.view_mixins import LoginRequiredMixin
 from two_factor.utils import totp_digits
 
 
@@ -226,3 +230,90 @@ class Django2FaLoginTest(LoginTest):
 
         self.assertTemplateUsed(response, "two_factor/core/otp_required.html")
         self.assertEqual(response.status_code, HTTPStatus.FORBIDDEN)
+
+
+class TestView(LoginRequiredMixin):
+    def get(self, request, *args, **kwargs):
+        return HttpResponse(b"response")
+
+
+class LoginApiKeyTest(LoginTest):
+
+    def test_login_apikey_fail_no_such_user(self):
+        # User with api_key will be redirected if no such user exists in db
+        response = self.client.get(
+            reverse("login:login_test") + "?" + urlencode({"api_key": "test1234"})
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.headers["Location"], reverse("login:login") + "?next=/login/test"
+        )
+
+    def test_login_apikey_fail_wrong_key(self):
+        self.staff_user.api_key_hash = make_password("test1234")
+        self.staff_user.needs_totp = False
+        self.staff_user.save()
+
+        # User with api_key will be redirected if no such user exists in db
+        response = self.client.get(
+            reverse("login:login_test") + "?" + urlencode({"api_key": "test1235"})
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.headers["Location"],
+            reverse("login:login")
+            + "?"
+            + urlencode(
+                {"next": "/login/test"},
+                safe="/",
+            ),
+        )
+
+    def test_login_apikey_fail_wrong_key_omits_apikey(self):
+        self.staff_user.api_key_hash = make_password("test1234")
+        self.staff_user.needs_totp = False
+        self.staff_user.save()
+
+        # User with api_key will be redirected if no such user exists in db
+        params = {"foo": "bar", "bar": ["bat", "baz"]}
+        response = self.client.get(
+            reverse("login:login_test")
+            + "?"
+            + urlencode({"api_key": "test1235", **params}, doseq=True)
+        )
+        self.assertEqual(response.status_code, 302)
+        # Check that api_key doesn't make it to the `next` parameter,
+        # but other parameters do
+        self.assertEqual(
+            response.headers["Location"],
+            reverse("login:login")
+            + "?"
+            + urlencode(
+                {"next": "/login/test?" + urlencode(params, safe="/", doseq=True)},
+                safe="/",
+            ),
+        )
+
+    def test_login_apikey_success(self):
+        self.staff_user.api_key_hash = make_password("test1234")
+        self.staff_user.needs_totp = False
+        self.staff_user.save()
+
+        # User without session or api_key will be redirected
+        response = self.client.get(reverse("login:login_test"))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.headers["Location"], reverse("login:login") + "?next=/login/test"
+        )
+
+        # User with api_key will be accepted
+        response = self.client.get(
+            reverse("login:login_test") + "?" + urlencode({"api_key": "test1234"})
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"logged in")
+
+        # User authentication is stored in session
+        response = self.client.get(reverse("login:login_test"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"logged in")

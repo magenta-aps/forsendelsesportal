@@ -5,6 +5,7 @@ import os
 
 from project.util import strtobool
 
+ESKAT_LOAD_DUMMY = os.environ.get("ESKAT_LOAD_DUMMY")
 ESKAT_BASE_URL = os.environ.get("ESKAT_BASE_URL")
 ESKAT_USERNAME = os.environ.get("ESKAT_USERNAME")
 ESKAT_PASSWORD = os.environ.get("ESKAT_PASSWORD")

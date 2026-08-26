@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MPL-2.0
 import json
 from pathlib import Path
-from typing import List, Type
+from typing import Iterable, List, Type
 
 from django.conf import settings
 from requests.exceptions import HTTPError
@@ -11,6 +11,7 @@ from requests.exceptions import HTTPError
 from forsendelsesportal.clients.pitu import PituClient
 from forsendelsesportal.data import DafoCompany, DafoPerson, DafoResponse
 from forsendelsesportal.exceptions import NotFoundException
+from forsendelsesportal.forms import validate_recipient_id
 
 
 class DafoClient(PituClient):
@@ -71,3 +72,15 @@ class DafoClient(PituClient):
                     if response is not None:
                         responses.append(response)
         return responses
+
+    def fetch(self, id: str, **kwargs) -> Iterable[DafoResponse]:
+        validate_recipient_id(id)
+        if settings.PITU_LOAD_DUMMY:  # type: ignore[misc]
+            return self.load_dummy_data(id)
+        length = len(id)
+        if length == 8:
+            return [self.get_company(id)]
+        elif length == 10:
+            return [self.get_person(id)]
+        else:
+            return []  # pragma: no cover

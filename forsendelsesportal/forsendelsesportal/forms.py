@@ -2,15 +2,44 @@ import dataclasses
 from datetime import datetime
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db.models import BLANK_CHOICE_DASH
 from django.forms import CharField, FileField, Form, ModelForm
 from django.forms.fields import ChoiceField, DateTimeField, DecimalField, IntegerField
 from django.forms.widgets import FileInput, HiddenInput
+from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
 from dynamic_forms import DynamicField, DynamicFormMixin
 
 from forsendelsesportal.data import EskatReportF4
-from forsendelsesportal.models import Template
+from forsendelsesportal.models import DocumentBatch, Template
+
+
+def validate_cpr(value: str):
+    if len(value) != 10:
+        raise ValidationError("CPR should be 10 letters")
+    if not value.isdigit():
+        raise ValidationError("CPR should contain only digits")
+
+
+def validate_cvr(value: str):
+    if len(value) != 8:
+        raise ValidationError("CVR should be 8 letters")
+    if not value.isdigit():
+        raise ValidationError("CVR should contain only digits")
+    if value[0] == "0":
+        raise ValidationError("CVR should not start with 0")
+
+
+def validate_recipient_id(value: str):
+    length = len(value)
+    if length == 8:
+        validate_cvr(value)
+    elif length == 10:
+        validate_cpr(value)
+    else:
+        raise ValidationError("Recipient ID should be a CPR or CVR number")
 
 
 class TemplateForm(ModelForm):
@@ -64,3 +93,17 @@ class TemplatePresetForm(Form):
 
 class ActionForm(Form):
     success_url = CharField(widget=HiddenInput)
+
+
+class DocumentSingleBatchForm(Form):
+
+    def save(self):
+        return DocumentBatch.objects.create(
+            template=get_object_or_404(Template, type=self.cleaned_data["type"])
+        )
+
+    type = CharField()
+    tax_year = IntegerField(
+        validators=(MinValueValidator(2025), MaxValueValidator(3000))
+    )
+    recipient_id = CharField(validators=(validate_recipient_id,), required=True)

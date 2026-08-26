@@ -1,7 +1,11 @@
+from concurrent.futures import as_completed
+from concurrent.futures.thread import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
+from common.views import show_error
 from django.conf import settings
+from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.core.files.base import File
 from django.db.models import Count, F, Func, OuterRef, Subquery, Window
 from django.db.models.functions import DenseRank
@@ -15,12 +19,13 @@ from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.http import urlencode
 from django.views.decorators.clickjacking import xframe_options_sameorigin
-from django.views.generic import FormView, TemplateView, UpdateView
+from django.views.generic import CreateView, FormView, TemplateView, UpdateView
 from django.views.generic.detail import BaseDetailView, DetailView, SingleObjectMixin
 from django_filters.views import FilterView
 from django_tables2 import SingleTableMixin, SingleTableView
 from login.view_mixins import LoginRequiredMixin
 
+from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eskat import EskatClient
 from forsendelsesportal.data import (
     DafoCompany,
@@ -31,6 +36,7 @@ from forsendelsesportal.data import (
 from forsendelsesportal.filters import DocumentBatchFilter, DocumentFilter
 from forsendelsesportal.forms import (
     ActionForm,
+    DocumentSingleBatchForm,
     TemplateForm,
     TemplatePresetForm,
     TemplateRenderForm,
@@ -248,8 +254,9 @@ class DocumentListView(LoginRequiredMixin, SingleTableMixin, FilterView):
         )
 
 
-class DocumentDownloadView(LoginRequiredMixin, BaseDetailView):
+class DocumentDownloadView(LoginRequiredMixin, PermissionRequiredMixin, BaseDetailView):
     model = Document
+    permission_required = ["forsendelsesportal.view_document"]
 
     def render_to_response(self, context):
         version = self.request.GET.get("version")
@@ -271,16 +278,19 @@ class DocumentDownloadView(LoginRequiredMixin, BaseDetailView):
             except IndexError:
                 return HttpResponseBadRequest("Invalid version number")
             file = File(open(filepath, "rb"))
+        as_attachment: bool = self.request.GET.get("download", "true") in ("true", "1")
         filename = f"{self.object.pk}_{version}.pdf"
-
         return FileResponse(
-            streaming_content=file, filename=filename, as_attachment=True
+            streaming_content=file, filename=filename, as_attachment=as_attachment
         )
 
 
-class DocumentSendView(LoginRequiredMixin, SingleObjectMixin, FormView):
+class DocumentSendView(
+    LoginRequiredMixin, PermissionRequiredMixin, SingleObjectMixin, FormView
+):
     form_class = ActionForm
     model = Document
+    permission_required = ["forsendelsesportal.send_document"]
 
     def form_valid(self, form):
         document: Document = self.get_object()
@@ -303,3 +313,78 @@ class EboksMessageListView(LoginRequiredMixin, SingleTableView):
 
     def get_queryset(self):
         return EboksMessage.objects.filter(document_id=self.kwargs["document_pk"])
+
+
+class DocumentBatchView(LoginRequiredMixin, PermissionRequiredMixin, DetailView):
+    model = DocumentBatch
+    template_name = "forsendelsesportal/documentbatch/detail.html"
+    permission_required = ["forsendelsesportal.view_documentbatch"]
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(
+            **{
+                **kwargs,
+                "first_document_pk": self.object.document_set.order_by("id")
+                .values_list("pk", flat=True)
+                .first(),
+                "document_count": self.object.document_set.count(),
+            }
+        )
+
+
+class DocumentBatchSendView(
+    LoginRequiredMixin, PermissionRequiredMixin, SingleObjectMixin, FormView
+):
+    form_class = ActionForm
+    model = DocumentBatch
+    permission_required = ["forsendelsesportal.send_document"]
+
+    def form_valid(self, form):
+        batch: DocumentBatch = self.get_object()
+        for document in batch.document_set.all():  # TODO: baggrundsproces
+            document.send()
+        return redirect(form.cleaned_data["success_url"])
+
+
+class DocumentBatchCreateSingleView(
+    LoginRequiredMixin, PermissionRequiredMixin, GetFormView, CreateView
+):
+    model = DocumentBatch
+    form_class = DocumentSingleBatchForm
+    template_name = "forsendelsesportal/documentbatch/create_single.html"
+    permission_required = ["forsendelsesportal.create_from_link_documentbatch"]
+
+    def get(self, request, *args, **kwargs):
+        self.object = None
+        return super().get(request, *args, **kwargs)
+
+    def form_valid(self, form: DocumentSingleBatchForm, *args, **kwargs):
+        try:
+            self.object: DocumentBatch = form.save()
+            context = {}
+            recipient_id = form.cleaned_data["recipient_id"]
+            tax_year = form.cleaned_data["tax_year"]
+            futures = []
+            with (
+                DafoClient.from_settings() as dafo_client,
+                EskatClient.from_settings() as eskat_client,
+                ThreadPoolExecutor(max_workers=2) as executor,
+            ):
+                futures.append(executor.submit(dafo_client.fetch, id=recipient_id))
+                futures.append(
+                    executor.submit(eskat_client.fetch, id=recipient_id, year=tax_year)
+                )
+                for future in as_completed(futures):
+                    responses = future.result()
+                    for response in responses:
+                        context.update(response.to_dict())
+
+            self.object.create_documents(
+                contexts={recipient_id: context}, tax_year=tax_year
+            )
+            return redirect(self.get_success_url())
+        except Exception as e:
+            return show_error(self.request, str(e))
+
+    def get_success_url(self):
+        return reverse("forsendelsesportal:batch_view", kwargs={"pk": self.object.pk})

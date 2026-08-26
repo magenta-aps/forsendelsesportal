@@ -5,9 +5,11 @@ from threading import current_thread
 from typing import Any, Dict, Iterable, List, Type
 
 from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
 from requests import Response, Session
+from requests.adapters import HTTPAdapter
+from requests.exceptions import RequestException
 from requests_ntlm import HttpNtlmAuth
+from urllib3.util import Retry
 
 from forsendelsesportal.data import (
     EskatPerson,
@@ -15,6 +17,7 @@ from forsendelsesportal.data import (
     EskatReportF4,
     EskatResponse,
 )
+from forsendelsesportal.exceptions import RequestError
 
 logger = logging.getLogger(__name__)
 
@@ -31,10 +34,10 @@ class EskatClient:
 
     @staticmethod
     def from_settings() -> "EskatClient":
-        if not settings.ESKAT_BASE_URL:  # type: ignore[misc]
-            raise ImproperlyConfigured(
-                "ESKAT_BASE_URL is not set - cannot initialize eskat client"
-            )
+        # if not settings.ESKAT_BASE_URL:  # type: ignore[misc]
+        #     raise ImproperlyConfigured(
+        #         "ESKAT_BASE_URL is not set - cannot initialize eskat client"
+        #     )
 
         return EskatClient(
             settings.ESKAT_BASE_URL,  # type: ignore[misc]
@@ -82,13 +85,29 @@ class EskatClient:
             session = Session()
             session.auth = HttpNtlmAuth(self.username, self.password)
             session.verify = self.verify
+            session.mount(
+                "https://",
+                HTTPAdapter(
+                    max_retries=Retry(
+                        total=5,
+                        backoff_factor=0.1,
+                        status_forcelist=[502, 503, 504],
+                        allowed_methods={"POST", "GET"},
+                    )
+                ),
+            )
             self.sessions[thread_name] = session
         return self.sessions[thread_name]
 
     def get(self, path: str) -> Dict[str, Any]:
-        response: Response = self.get_session().get(self.base_url + path)
-        response.raise_for_status()
-        return response.json()
+        try:
+            response: Response = self.get_session().get(self.base_url + path)
+            response.raise_for_status()
+            return response.json()
+        except RequestException as e:
+            # Will automatically include stacktrace
+            logger.exception("Failed connecting to eskat")
+            raise RequestError("Failed connecting to eSkat", e)
 
     def get_many(self, paths: Iterable[str]) -> Iterable[Dict[str, Any]]:
         # Sekventiel implementation. Henter langsommere, så modtageren kan følge med

@@ -57,7 +57,7 @@ class TemplateRenderForm(DynamicFormMixin, Form):
 
 
 class TemplatePresetForm(Form):
-    eskat = CharField(
+    eskat_recipient_id = CharField(
         required=False,
     )
 

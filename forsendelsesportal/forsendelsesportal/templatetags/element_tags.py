@@ -9,3 +9,10 @@ from django.template.defaultfilters import register
 )
 def language_picker(context):
     return {"request": context["request"]}  # pragma: no cover
+
+
+@register.inclusion_tag(
+    "forsendelsesportal/templatetags/error_modal.html", takes_context=True
+)
+def error_modal(context):
+    return {"request": context["request"]}  # pragma: no cover

@@ -22,3 +22,13 @@ class NotFoundException(Exception):
 
 class TemplateRenderError(MessageException):
     pass
+
+
+class RequestError(MessageException):
+
+    def __init__(self, message: str, exception: Exception):
+        super().__init__(message)
+        self.exception = exception
+
+    def as_dict(self):
+        return {"error": self.message, "cause": str(self.exception)}

@@ -547,3 +547,9 @@ footer a:hover {
   top: 0;
   z-index: 100;
 }
+
+
+#error-modal-details {
+  max-height: 12rem;
+  overflow-y: auto;
+}

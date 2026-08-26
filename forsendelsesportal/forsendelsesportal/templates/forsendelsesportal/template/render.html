@@ -1,6 +1,6 @@
 {% extends "common/page.html" %}
 {% load i18n %}
-
+{% load element_tags %}
 {% load django_bootstrap5 %}
 {% load render_table from django_tables2 %}
 {% load static %}
@@ -30,13 +30,14 @@
         overflow-y: scroll;
     }
 </style>
+<script src="{% static 'js/preview.js' %}" nonce="{{request.csp_nonce}}"></script>
 {% endblock %}
 
 {% block content %}
 
 <div class="row">
     <div id="form-col" class="col-3">
-        <form method="post" action="" data-preset-url="{% url 'forsendelsesportal:template_preset' pk=object.pk %}">
+        <form id="preview-fields" method="post" action="" data-preset-url="{% url 'forsendelsesportal:template_preset' pk=object.pk %}">
             <div id="form-fields">
             {% csrf_token %}
             {% bootstrap_form form %}
@@ -53,37 +54,5 @@
     </div>
 </div>
 
-<script nonce="{{request.csp_nonce}}">
-    const form = document.getElementsByTagName("form")[0];
-    const preset_url = form.getAttribute("data-preset-url");
-    const csrf_token = form.querySelector("[name=csrfmiddlewaretoken]");
-    const eskat = form.querySelector("[name=eskat]");
-    eskat.addEventListener("change", async () => {
-        if (eskat.value) {
-            const formdata = new FormData();
-            formdata.append("csrfmiddlewaretoken", csrf_token.value);
-            formdata.append("eskat", eskat.value);
-            const response = await fetch(
-                preset_url,
-                {
-                    method: "POST",
-                    body: formdata,
-                }
-            );
-            if (response.ok) {
-                const response_data = await response.json();
-                for (let key in response_data) {
-                    let field = form.querySelector("[name=" + key + "]");
-                    if (field) {
-                        field.value = response_data[key];
-                    }
-                }
-            }
-        } else {
-            for (let field of form.querySelectorAll("input:not([name=eskat],[name=csrfmiddlewaretoken])")) {
-                field.value = "";
-            }
-        }
-    });
-</script>
+{% error_modal %}
 {% endblock %}

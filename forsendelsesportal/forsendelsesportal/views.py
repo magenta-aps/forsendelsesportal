@@ -28,6 +28,7 @@ from forsendelsesportal.data import (
     EskatReportF1,
     EskatReportF4,
 )
+from forsendelsesportal.exceptions import RequestError
 from forsendelsesportal.filters import DocumentBatchFilter, DocumentFilter
 from forsendelsesportal.forms import (
     ActionForm,
@@ -177,12 +178,18 @@ class TemplateRenderPresetView(LoginRequiredMixin, FormView):
     form_class = TemplatePresetForm
 
     def form_valid(self, form):
-        eskat = form.cleaned_data["eskat"]
-        if eskat:
+        eskat_recipient_id = form.cleaned_data["eskat_recipient_id"]
+        if eskat_recipient_id:
             output = {}
-            for response in EskatClient.load_dummy_data(eskat):
-                output.update(response.to_dict())
-            return JsonResponse(output)
+            try:
+                # for response in EskatClient.load_dummy_data(eskat):
+                for response in EskatClient.from_settings().get_taxcard(
+                    2026, eskat_recipient_id
+                ):
+                    output.update(response.to_dict())
+                return JsonResponse(output)
+            except RequestError as e:
+                return JsonResponse(e.as_dict(), status=500)
         return JsonResponse({})
 
 

@@ -5,6 +5,8 @@ from typing import Any, Dict
 
 from django.conf import settings
 from requests import Session
+from requests.adapters import HTTPAdapter
+from urllib3 import Retry
 
 
 class PituClient:
@@ -28,6 +30,17 @@ class PituClient:
         self.session.cert = self.cert
         self.session.verify = self.root_ca
         self.session.headers.update({"Uxp-Client": client_header})
+        self.session.mount(
+            "https://",
+            HTTPAdapter(
+                max_retries=Retry(
+                    total=5,
+                    backoff_factor=0.1,
+                    status_forcelist=[502, 503, 504],
+                    allowed_methods={"POST", "GET"},
+                )
+            ),
+        )
 
     def __enter__(self):
         return self

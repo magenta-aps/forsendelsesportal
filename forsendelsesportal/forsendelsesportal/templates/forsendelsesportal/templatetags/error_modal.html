@@ -1,0 +1,20 @@
+{% load i18n %}
+{% load static %}
+<div id="error-modal" class="modal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">{% translate "Fejl" %}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Luk"></button>
+            </div>
+            <div class="modal-body">
+                <p id="error-modal-message"></p>
+                <p id="error-modal-details"></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">{% translate "Luk" %}</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="{% static 'js/error.js' %}" nonce="{{request.csp_nonce}}"></script>

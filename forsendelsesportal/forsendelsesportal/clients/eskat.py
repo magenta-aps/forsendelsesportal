@@ -5,6 +5,7 @@ from threading import current_thread
 from typing import Any, Dict, Iterable, List, Type
 
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from requests import Response, Session
 from requests.adapters import HTTPAdapter
 from requests.exceptions import RequestException
@@ -34,10 +35,10 @@ class EskatClient:
 
     @staticmethod
     def from_settings() -> "EskatClient":
-        # if not settings.ESKAT_BASE_URL:  # type: ignore[misc]
-        #     raise ImproperlyConfigured(
-        #         "ESKAT_BASE_URL is not set - cannot initialize eskat client"
-        #     )
+        if not settings.ESKAT_BASE_URL:  # type: ignore[misc]
+            raise ImproperlyConfigured(
+                "ESKAT_BASE_URL is not set - cannot initialize eskat client"
+            )
 
         return EskatClient(
             settings.ESKAT_BASE_URL,  # type: ignore[misc]

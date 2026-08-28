@@ -6,7 +6,7 @@ beautifulsoup4==4.15.0
 coverage==7.15.4
 dataclass-wizard==1.0.0
 Django==6.0.8
-django-bootstrap5==26.2
+django-bootstrap5==26.3
 django_compressor==4.6.0
 django_csp==4.0
 django-csp-helpers==1.0.4

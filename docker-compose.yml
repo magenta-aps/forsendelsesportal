@@ -7,7 +7,6 @@ services:
     image: traefik:v3.7
     container_name: forsendelsesportal-traefik
     ports:
-      - "443:443"
       - "8080:8080" # Traefik Dashboard
     volumes:
       - ./dev-environment/cert:/ssl:ro
@@ -76,13 +75,13 @@ services:
       - config-libreoffice:/home/forsendelsesportal/.config/libreoffice:rw
       - tmp:/tmp:rw
     environment:
-      - ECHO_INTERFACE=http://localhost:8150
+      - ECHO_INTERFACE=http://localhost:8160
     networks:
       - default
       - database
       - mail
     ports:
-      - "0.0.0.0:8150:8000"
+      - "0.0.0.0:8160:8000"
     command: gunicorn -b 0.0.0.0:8000 project.wsgi:application --timeout 120 --reload -w 1 --access-logfile - --error-logfile - --capture-output # reload on code changes
     
   forsendelsesportal-db:

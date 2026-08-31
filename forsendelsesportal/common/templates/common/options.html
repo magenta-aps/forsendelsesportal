@@ -1,0 +1,26 @@
+{% extends "common/card.html" %}
+
+{% comment %}
+SPDX-FileCopyrightText: 2026 Magenta ApS <info@magenta.dk>
+
+SPDX-License-Identifier: MPL-2.0
+{% endcomment %}
+
+{% load i18n %}
+
+{% block card_title %}
+{{ title }}
+{% endblock %}
+
+{% block card_content %}
+{% for message in messages %}
+<p>
+    {{message}}
+</p>
+{% endfor %}
+<p>
+    {% for option_label, option_link in options %}
+    <a href="{{option_link}}" class="btn btn-primary">{{option_label}}</a>
+    {% endfor %}
+</p>
+{% endblock %}

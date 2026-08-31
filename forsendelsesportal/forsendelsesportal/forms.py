@@ -6,7 +6,12 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db.models import BLANK_CHOICE_DASH
 from django.forms import CharField, FileField, Form, ModelForm
-from django.forms.fields import ChoiceField, DateTimeField, DecimalField, IntegerField
+from django.forms.fields import (
+    ChoiceField,
+    DateTimeField,
+    DecimalField,
+    IntegerField,
+)
 from django.forms.widgets import FileInput, HiddenInput
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _

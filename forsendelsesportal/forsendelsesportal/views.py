@@ -1,7 +1,7 @@
-from concurrent.futures import as_completed
+from concurrent.futures import Future, as_completed
 from concurrent.futures.thread import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 from common.views import show_error
 from django.conf import settings
@@ -14,7 +14,7 @@ from django.http.response import (
     HttpResponseBadRequest,
     JsonResponse,
 )
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.http import urlencode
@@ -32,6 +32,7 @@ from forsendelsesportal.data import (
     DafoPerson,
     EskatReportF1,
     EskatReportF4,
+    EskatResponse,
 )
 from forsendelsesportal.filters import DocumentBatchFilter, DocumentFilter
 from forsendelsesportal.forms import (
@@ -41,7 +42,13 @@ from forsendelsesportal.forms import (
     TemplatePresetForm,
     TemplateRenderForm,
 )
-from forsendelsesportal.models import Document, DocumentBatch, EboksMessage, Template
+from forsendelsesportal.models import (
+    Document,
+    DocumentBatch,
+    DocumentStatus,
+    EboksMessage,
+    Template,
+)
 from forsendelsesportal.tables import (
     DocumentBatchTable,
     DocumentTable,
@@ -321,13 +328,28 @@ class DocumentBatchView(LoginRequiredMixin, PermissionRequiredMixin, DetailView)
     permission_required = ["forsendelsesportal.view_documentbatch"]
 
     def get_context_data(self, **kwargs):
+        document_pk = opt_int(self.request.GET.get("document"))
+        if document_pk:
+            document = get_object_or_404(Document, batch=self.object, pk=document_pk)
+            document_count = 1
+            # Send this document in particular
+            send_url = reverse(
+                "forsendelsesportal:document_send", kwargs={"pk": document.pk}
+            )
+        else:
+            document = self.object.document_set.order_by("id").first()
+
+            document_count = self.object.document_set.count()
+            # Send whole batch (which may contain several documents, or only one)
+            send_url = reverse(
+                "forsendelsesportal:batch_send", kwargs={"pk": self.object.pk}
+            )
         return super().get_context_data(
             **{
                 **kwargs,
-                "first_document_pk": self.object.document_set.order_by("id")
-                .values_list("pk", flat=True)
-                .first(),
-                "document_count": self.object.document_set.count(),
+                "first_document": document,
+                "document_count": document_count,
+                "send_url": send_url,
             }
         )
 
@@ -341,7 +363,9 @@ class DocumentBatchSendView(
 
     def form_valid(self, form):
         batch: DocumentBatch = self.get_object()
-        for document in batch.document_set.all():  # TODO: baggrundsproces
+        for document in batch.document_set.filter(
+            status=DocumentStatus.GENERATED
+        ):  # TODO: baggrundsproces
             document.send()
         return redirect(form.cleaned_data["success_url"])
 
@@ -360,10 +384,47 @@ class DocumentBatchCreateSingleView(
 
     def form_valid(self, form: DocumentSingleBatchForm, *args, **kwargs):
         try:
-            self.object: DocumentBatch = form.save()
-            context = {}
+            template_type = form.cleaned_data["type"]
             recipient_id = form.cleaned_data["recipient_id"]
             tax_year = form.cleaned_data["tax_year"]
+            eskat_data: Iterable[EskatResponse] | None = None
+
+            existing_document: Document | None = (
+                Document.objects.filter(
+                    recipient_id=recipient_id,
+                    tax_year=tax_year,
+                    batch__template__type=template_type,
+                )
+                .order_by("-eskat_registration_date")
+                .first()
+            )
+            if existing_document is not None:
+                eskat_data = list(
+                    EskatClient.from_settings().fetch(recipient_id, year=tax_year)
+                )
+                latest_eskat_registration_date = (
+                    EskatResponse.get_latest_registration_date(eskat_data)
+                )
+                if (
+                    latest_eskat_registration_date is not None
+                    and existing_document.eskat_registration_date is not None
+                    and (
+                        latest_eskat_registration_date
+                        <= existing_document.eskat_registration_date
+                    )
+                ):
+                    # Eskat does not have newer data than existing document
+                    return redirect(
+                        reverse(
+                            "forsendelsesportal:batch_view",
+                            kwargs={"pk": existing_document.batch_id},
+                        )
+                        + "?"
+                        + urlencode({"document": existing_document.pk})
+                    )
+
+            self.object: DocumentBatch = form.save()
+            context = {}
             futures = []
             with (
                 DafoClient.from_settings() as dafo_client,
@@ -371,9 +432,21 @@ class DocumentBatchCreateSingleView(
                 ThreadPoolExecutor(max_workers=2) as executor,
             ):
                 futures.append(executor.submit(dafo_client.fetch, id=recipient_id))
-                futures.append(
-                    executor.submit(eskat_client.fetch, id=recipient_id, year=tax_year)
-                )
+
+                if eskat_data is not None:
+                    # If we already fetched eskat_data as part of determining
+                    # if an existing document has recent data, do not call
+                    # a second time, but reuse the fetched data
+                    future: Future = Future()
+                    future.set_result(eskat_data)
+                    futures.append(future)
+                else:
+                    futures.append(
+                        executor.submit(
+                            eskat_client.fetch, id=recipient_id, year=tax_year
+                        )
+                    )
+
                 for future in as_completed(futures):
                     responses = future.result()
                     for response in responses:

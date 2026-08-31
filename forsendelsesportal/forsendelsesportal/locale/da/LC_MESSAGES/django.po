@@ -178,9 +178,32 @@ msgid "Dokumentbundter"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+#, python-format
+msgid "Status: %(status)s"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+#, python-format
+msgid "Genereret: %(date)s"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+#, python-format
+msgid "Sendt: %(date)s"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
 #: forsendelsesportal/templates/forsendelsesportal/template/detail.html
 #: forsendelsesportal/templates/forsendelsesportal/template/detail_operations.html
 msgid "Download"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Dokument allerede sendt"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Dokumentet er allerede blevet sendt til e-boks. Vil du sende igen?"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html

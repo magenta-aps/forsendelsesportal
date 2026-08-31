@@ -172,7 +172,7 @@ Lint Javascript:
     EBOKS_CONTENT_TYPE_ID: 123456
     ESKAT_LOAD_DUMMY: true
     PITU_LOAD_DUMMY: true
-
+    POSTGRES_INITDB_ARGS: '--locale-provider=icu --icu-locale=da-DK'
 
   image: ${IMAGE_SHA}
   before_script:

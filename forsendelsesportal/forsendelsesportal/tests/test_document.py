@@ -140,11 +140,17 @@ class DocumentModelTest(DocumentTestMixin, TestCase):
             self.assertTrue(self.document1.this_version_sent)
 
     def test_prior_version_sent(self):
-        self.assertFalse(self.document1.prior_version_sent)
-        self.document1.save_status(DocumentStatus.SENDING)
-        self.document1.save_status(DocumentStatus.GENERATED)
-        self.assertFalse(self.document1.this_version_sent)
-        self.assertTrue(self.document1.prior_version_sent)
+        document2 = Document.objects.create(
+            batch=DocumentBatch.objects.create(template=self.template1),
+            tax_year=self.document1.tax_year,
+            recipient_id=self.document1.recipient_id,
+            status=DocumentStatus.GENERATED,
+            version=self.document1.version + 1,
+        )
+        self.assertFalse(document2.prior_version_sent)
+        self.document1.save_status(DocumentStatus.SENT)
+        self.assertTrue(self.document1.this_version_sent)
+        self.assertTrue(document2.prior_version_sent)
 
 
 class DocumentListTest(ViewTestMixin, DocumentTestMixin, TestCase):

@@ -45,7 +45,10 @@ class TemplateTestMixin:
 
     @classmethod
     def create_template_with_versions(
-        cls, content_base: str, versions: int
+        cls,
+        content_base: str,
+        versions: int,
+        name: str,
     ) -> Template:
         if versions < 1:
             raise ValueError()
@@ -54,6 +57,7 @@ class TemplateTestMixin:
             for i in range(1, versions + 1)
         ]
         template = Template.objects.create(
+            name=name,
             type=DocumentType.TAX_CARD,
             template_file=files[0],
         )
@@ -65,27 +69,31 @@ class TemplateTestMixin:
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
-        cls.template1 = cls.create_template_with_versions("Skattekort", 3)
+        cls.template1 = cls.create_template_with_versions("Skattekort", 3, "Skattekort")
 
         cls.template2 = Template.objects.create(
+            name="Årsopgørelse",
             type=DocumentType.FINAL_SETTLEMENT,
             template_file=File(
                 BytesIO("Årsopgørelse".encode("utf-8")), name="template.odt"
             ),
         )
         cls.template3 = Template.objects.create(
+            name="Informationsbrev",
             type=DocumentType.INFORMATION_LETTER,
             template_file=File(
                 BytesIO("Informationsbrev".encode("utf-8")), name="template.odt"
             ),
         )
         cls.template4 = Template.objects.create(
+            name="Forskudsopgørelse",
             type=DocumentType.ADVANCE_TAX_REGISTRATON,
             template_file=File(
                 BytesIO("Forskudsopgørelse".encode("utf-8")), name="template.odt"
             ),
         )
         cls.template5 = Template.objects.create(
+            name="Selvangivelse",
             type=DocumentType.TAX_RETURN,
             template_file=File(
                 BytesIO("Selvangivelse".encode("utf-8")), name="template.odt"

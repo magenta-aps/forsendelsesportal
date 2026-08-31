@@ -159,11 +159,15 @@ class DocumentAPI:
     @staticmethod
     def get_document(payload: DocumentQuerySchema) -> Document | None:
 
-        return Document.objects.filter(
-            tax_year=payload.tax_year,
-            batch__template__type=payload.document_type,
-            recipient_id=payload.recipient_id,
-        ).first()
+        return (
+            Document.objects.filter(
+                tax_year=payload.tax_year,
+                batch__template__type=payload.document_type,
+                recipient_id=payload.recipient_id,
+            )
+            .order_by("-version")
+            .first()
+        )
 
     #
     # @staticmethod
@@ -241,7 +245,7 @@ class DocumentAPI:
         document = self.get_document(query)
         if document is None:
             raise Http404
-        document.update_from_data()
+        document = document.update_from_data()
         return FileResponse(
             document.document.open("rb"),
             as_attachment=True,
@@ -307,7 +311,8 @@ class DocumentAPI:
                     "recipient and taxyear, needs one unambiguous.",
                 ),
             )
-        context.update(eskat_data[0].to_dict())
+        for data in eskat_data:
+            context.update(data.to_dict())
 
         # Look up their data in Datafordeler
         with DafoClient.from_settings() as dafo_client:

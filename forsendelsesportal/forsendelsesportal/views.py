@@ -72,7 +72,11 @@ class TemplateListView(LoginRequiredMixin, SingleTableView):
     table_class = TemplateTable
 
     def get_queryset(self):
-        return Template.objects.all().annotate(versions=Count("history_items"))
+        return (
+            Template.objects.all()
+            .annotate(versions=Count("history_items"))
+            .order_by("name")
+        )
 
 
 class TemplateDetailView(LoginRequiredMixin, SingleTableMixin, UpdateView):
@@ -374,11 +378,11 @@ class DocumentBatchCreateSingleView(
                 .first()
             )
             if existing_document is not None:
-                existing_document.update_from_data()
+                document = existing_document.update_from_data()
                 return redirect(
                     reverse(
                         "forsendelsesportal:document_view",
-                        kwargs={"pk": existing_document.pk},
+                        kwargs={"pk": document.pk},
                     )
                 )
 

@@ -305,6 +305,7 @@ class Document(models.Model):
         # generate a new PDF and save a new version of the Document
         context = {}
         should_rerender = False
+        new_eskat_registration_date = None
 
         # Query Eskat
         eskat_client = EskatClient.from_settings()
@@ -316,13 +317,13 @@ class Document(models.Model):
             # and we need the eskat data for that
             context.update(eskat_report.to_dict())
 
-        if hasattr(eskat_report, "registration_date") and (
-            self.eskat_registration_date is None
-            or eskat_report.registration_date > self.eskat_registration_date
-        ):
-            # Fetched data is newer
-            should_rerender = True
-            self.eskat_registration_date = eskat_report.registration_date
+            if hasattr(eskat_report, "registration_date") and (
+                self.eskat_registration_date is None
+                or eskat_report.registration_date > self.eskat_registration_date
+            ):
+                # Fetched data is newer
+                should_rerender = True
+                new_eskat_registration_date = eskat_report.registration_date
 
         if should_rerender:
             # Query Datafordeler
@@ -332,16 +333,28 @@ class Document(models.Model):
             context.update(dafo_item.to_dict())
 
         if should_rerender:
-            pdf_out_dir, pdf_mapping = self.batch.template.render(
+            batch = DocumentBatch.objects.create(
+                template=self.batch.template,
+            )
+            pdf_out_dir, pdf_mapping = batch.template.render(
                 {self.recipient_id: context}
             )
+
             with pdf_out_dir:
-                pdf_path = pdf_mapping[self.recipient_id]
-                self.set_document(pdf_path)
-                self.status = DocumentStatus.GENERATED
-                self.sent_time = None
-                self.version += 1
-                self.save()
+                pdf_path: Path = pdf_mapping[self.recipient_id]
+                new_document = Document(
+                    status=DocumentStatus.GENERATED,
+                    sent_time=None,
+                    version=self.version + 1,
+                    tax_year=self.tax_year,
+                    recipient_id=self.recipient_id,
+                    batch=batch,
+                    eskat_registration_date=new_eskat_registration_date,
+                )
+                new_document.set_document(pdf_path)
+                new_document.save()
+                return new_document
+        return self
 
     def send(self):
         # Send document to eboks, update status
@@ -370,6 +383,7 @@ class Document(models.Model):
     @property
     def this_version_sent(self) -> bool:
         return self.status in (
+            DocumentStatus.SENDING,
             DocumentStatus.SENT,
             DocumentStatus.PRINT_QUEUED,
             DocumentStatus.SENDING,
@@ -378,10 +392,10 @@ class Document(models.Model):
 
     @property
     def prior_version_sent(self) -> bool:
-        latest_date: datetime = self.history.latest().history_date
-        return self.history.filter(
-            history_date__lt=latest_date,
+        return self.versions.filter(
+            version__lt=self.version,
             status__in=(
+                DocumentStatus.SENDING,
                 DocumentStatus.SENT,
                 DocumentStatus.PRINT_QUEUED,
                 DocumentStatus.SENDING,
@@ -419,29 +433,13 @@ class Document(models.Model):
                 raise IndexError(version)
             return Path(settings.MEDIA_ROOT) / PurePath(history_document.document)
 
-    def document_updated_versions(self):
-        # Get versions where self.document updated.
-        # Return a list of tuples, where each tuple is
-        # (first version with value, last version with value)
-
-        def get_firsts_in_groups(records, field: str):
-            seen = None
-            results = []
-            for record in records:
-                value = getattr(record, field)
-                if value != seen:
-                    results.append(record)
-                    seen = value
-            return results
-
-        history_items = self.history.order_by("history_date")  # oldest to newest
-        firsts = get_firsts_in_groups(
-            history_items, "version"
-        )  # versions where document has been updated
-        lasts = get_firsts_in_groups(
-            reversed(history_items), "version"
-        )  # versions where document has been updated
-        return [(first, last) for first, last in zip(firsts, reversed(lasts))]
+    @property
+    def versions(self):
+        return Document.objects.filter(
+            recipient_id=self.recipient_id,
+            tax_year=self.tax_year,
+            batch__template=self.template,
+        ).order_by("version")
 
 
 class EboksMessage(EboksMessageType, models.Model):

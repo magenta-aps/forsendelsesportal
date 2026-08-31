@@ -58,11 +58,11 @@ class TemplateListViewTest(TemplateTestMixin, ViewTestMixin, TestCase):
             table_data,
             [
                 [["Dokumenttype"], ["Versioner"], ["Handlinger"]],
+                [["Forskudsopgørelse"], ["1"], ["Åbn"]],
+                [["Informationsbrev"], ["1"], ["Åbn"]],
+                [["Selvangivelse"], ["1"], ["Åbn"]],
                 [["Skattekort"], ["3"], ["Åbn"]],
                 [["Årsopgørelse"], ["1"], ["Åbn"]],
-                [["Informationsbrev"], ["1"], ["Åbn"]],
-                [["Forskudsopgørelse"], ["1"], ["Åbn"]],
-                [["Selvangivelse"], ["1"], ["Åbn"]],
             ],
         )
 

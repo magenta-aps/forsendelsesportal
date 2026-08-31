@@ -34,6 +34,13 @@ from forsendelsesportal.tests.base import (
 )
 
 
+@override_settings(
+    ESKAT_BASE_URL="https://eskattest/eTaxCommonDataApi",
+    ESKAT_USERNAME="testuser",
+    ESKAT_PASSWORD="testpass",
+    ESKAT_VERIFY=False,
+    FIXTURES_FOLDER=TestCase.resources_dir,
+)
 class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
 
     def test_api_key_auth(self):
@@ -52,12 +59,6 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
         self.assertIsNotNone(authenticated_user)
         self.assertEqual(authenticated_user, user)
 
-    @override_settings(
-        ESKAT_BASE_URL="https://eskattest/eTaxCommonDataApi",
-        ESKAT_USERNAME="testuser",
-        ESKAT_PASSWORD="testpass",
-        ESKAT_VERIFY=False,
-    )
     def test_get_with_api_key(self):
         User.objects.create(username="tester", api_key_hash=make_password("test1234"))
         url = "/api/document?" + urlencode(
@@ -101,12 +102,6 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
                 self.assertIsInstance(response, FileResponse)
                 self.assertEqual(response.getvalue(), b"New dummydata")
 
-    @override_settings(
-        ESKAT_BASE_URL="https://eskattest/eTaxCommonDataApi",
-        ESKAT_USERNAME="testuser",
-        ESKAT_PASSWORD="testpass",
-        ESKAT_VERIFY=False,
-    )
     def test_get_with_jwt_token(self):
         user = User.objects.create(username="tester")
         user.set_password("test1234")
@@ -168,6 +163,26 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
                 self.assertIsInstance(response, FileResponse)
                 self.assertEqual(response.getvalue(), b"New dummydata")
 
+        dummy_rendered_folder = TemporaryDirectory()
+        with dummy_rendered_folder:
+            dummy_rendered_pdf_path = Path(dummy_rendered_folder.name) / "dummy.pdf"
+            dummy_rendered_pdf_path.write_bytes(b"New dummydata")
+
+            with (
+                patch.object(
+                    EskatClient,
+                    "get_taxcard",
+                    return_value=[tax_report],
+                ),
+                patch.object(
+                    Template,
+                    "render",
+                    return_value=(
+                        dummy_rendered_folder,
+                        {"0000000001": dummy_rendered_pdf_path},
+                    ),
+                ),
+            ):
                 token_response = self.client.post(
                     "/api/token/refresh",
                     {"refresh": refresh_token},
@@ -200,6 +215,7 @@ class DocumentQuerySchemaTest(ParametrizedTestCase, TestCase):
     ESKAT_USERNAME="testuser",
     ESKAT_PASSWORD="testpass",
     ESKAT_VERIFY=False,
+    FIXTURES_FOLDER=TestCase.resources_dir,
 )
 class DocumentGetTest(EskatTestMixin, DocumentTestMixin, TestCase):
 
@@ -232,6 +248,7 @@ class DocumentGetTest(EskatTestMixin, DocumentTestMixin, TestCase):
 
     def test_get_with_no_update(self):
         with patch.object(Document, "update_from_data") as mock_update:
+            mock_update.return_value = self.document1
             api = DocumentAPI()
             response = api.get(
                 DocumentQuerySchema(
@@ -288,8 +305,9 @@ class DocumentGetTest(EskatTestMixin, DocumentTestMixin, TestCase):
                 self.assertTrue(response.as_attachment)
                 self.assertEqual(response.filename, "Skattekort_0000000001_2026.pdf")
                 self.assertEqual(response.getvalue(), b"New dummydata")
+                document = self.document1.versions.order_by("-version").first()
                 self.assertEqual(
-                    self.document1.eskat_registration_date, tax_report.registration_date
+                    document.eskat_registration_date, tax_report.registration_date
                 )
 
     def test_get_with_update_not_newer(self):

@@ -18,37 +18,35 @@
 
         <div>
 
-
             <div class="accordion" id="version-list">
-                {% for f_version, l_version in object.document_updated_versions reversed %}
+                {% for version in object.versions reversed %}
                 {% with group_id='version_group_'|concat:forloop.counter %}
                 <div class="accordion-item">
                     <h2 class="accordion-header">
                         <button class="accordion-button {% if not forloop.first %}collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#{{group_id}}" aria-expanded="{% if forloop.first %}true{% else %}false{% endif %}" aria-controls="{{group_id}}">
-                            Version {{l_version.version}}
+                            Version {{version.version}}
                         </button>
                     </h2>
                     <div id="{{group_id}}" class="accordion-collapse collapseshow collapse {% if forloop.first %}show{% endif %}">
                         <div class="accordion-body">
                             <div>
-                                {{l_version.status_object}}
-                                {% blocktranslate trimmed with status=DocumentStatus|enum_label:l_version.status %}
+                                {% blocktranslate trimmed with status=DocumentStatus|enum_label:version.status %}
                                 Status: {{status}}
                                 {% endblocktranslate %}
                             </div>
                             <div>
-                                {% blocktranslate trimmed with date=f_version.history_date|date:"d.m.Y H:i:s" %}
+                                {% blocktranslate trimmed with date=version.latest_generated|date:"d.m.Y H:i:s" %}
                                 Genereret: {{date}}
                                 {% endblocktranslate %}
                             </div>
-                            {% if l_version.sent_time %}
+                            {% if version.sent_time %}
                             <div>
-                                {% blocktranslate trimmed with date=l_version.sent_time|date:"d.m.Y H:i:s" %}
+                                {% blocktranslate trimmed with date=version.sent_time|date:"d.m.Y H:i:s" %}
                                 Sendt: {{date}}
                                 {% endblocktranslate %}
                             </div>
                             {% endif %}
-                            <a class="btn btn-outline-primary btn-sm" href="{% url 'forsendelsesportal:document_download' object.pk %}?download=0&version={{l_version.version}}" target="document-view">Vis version</a>
+                            <a class="btn btn-outline-primary btn-sm" href="{% url 'forsendelsesportal:document_download' version.pk %}?download=0" target="document-view">Vis version</a>
                         </div>
                     </div>
                 </div>

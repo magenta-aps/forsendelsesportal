@@ -287,7 +287,7 @@ class DocumentBatchCreateSingleViewTest(
         tax_report = self.get_taxreport("0000000001", 2026)
 
         # Create a preexisting document with an older timestamp
-        document1 = Document.objects.create(
+        Document.objects.create(
             status=DocumentStatus.GENERATED,
             document=File(BytesIO(b"This is a test"), name="test.pdf"),
             batch=self.documentbatch1,
@@ -338,11 +338,20 @@ class DocumentBatchCreateSingleViewTest(
                 ),
             )
             self.assertEqual(response.status_code, 302)
-            self.assertEqual(DocumentBatch.objects.count(), batch_count)
+            self.assertEqual(DocumentBatch.objects.count() - batch_count, 1)
+            document2 = (
+                Document.objects.filter(
+                    tax_year=2026,
+                    recipient_id="0000000001",
+                    batch__template__type=self.documentbatch1.template.type,
+                )
+                .order_by("-version")
+                .first()
+            )
             self.assertEqual(
                 response.headers["Location"],
                 reverse(
-                    "forsendelsesportal:document_view", kwargs={"pk": document1.pk}
+                    "forsendelsesportal:document_view", kwargs={"pk": document2.pk}
                 ),
             )
             new_documents_count = Document.objects.filter(
@@ -350,7 +359,7 @@ class DocumentBatchCreateSingleViewTest(
                 recipient_id="0000000001",
                 batch__template__type=self.documentbatch1.template.type,
             ).count()
-            self.assertEqual(new_documents_count, documents_count)
+            self.assertEqual(new_documents_count - documents_count, 1)
 
 
 class DocumentBatchSendViewTest(DocumentTestMixin, ViewTestMixin, TestCase):

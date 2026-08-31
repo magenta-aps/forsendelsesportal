@@ -25,3 +25,11 @@ msgstr ""
 #: common/templates/common/navbar.html
 msgid "Log out"
 msgstr ""
+
+#: common/templates/common/templatetags/confirm.html
+msgid "Annullér"
+msgstr ""
+
+#: common/templates/common/templatetags/confirm.html
+msgid "OK"
+msgstr ""

@@ -166,6 +166,10 @@ header {
   background-color: transparent;
   border: none;
 }
+.card-bordered {
+  border-color: var(--bs-border-color-translucent);
+  min-width: auto;
+}
 
 // Nav
 header nav.navbar {

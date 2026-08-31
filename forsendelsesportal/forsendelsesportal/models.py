@@ -1,5 +1,6 @@
 import os
 import shutil
+from datetime import datetime
 from hashlib import sha256
 from pathlib import Path, PurePath
 from tempfile import TemporaryDirectory
@@ -173,6 +174,10 @@ class DocumentBatch(models.Model):
         null=False,
         blank=False,
     )
+    # TODO: Dette felt bør fjernes.
+    #  Enkeltdokumenter har deres egen status, og vi risikerer mismatch
+    #  (f.eks. hvis documenter i dette batch har forskellig status,
+    #  hvad skal batchens status være?)
     status = models.CharField(
         choices=DocumentBatchStatus,
         default=DocumentBatchStatus.GENERATING,
@@ -330,11 +335,35 @@ class Document(models.Model):
         try:
             message.send()
         finally:
-            self.save_status(message.status)
+            try:
+                self.status = message.status
+                if message.status in (
+                    DocumentStatus.PRINTED,
+                    DocumentStatus.PRINT_QUEUED,
+                    DocumentStatus.SENT,
+                ):
+                    self.sent_time = message.sent_time
+                    if self.batch.document_set.count() == 1:
+                        self.batch.save_status(DocumentBatchStatus.SENT)
+            finally:
+                self.save(
+                    update_fields=(
+                        "status",
+                        "sent_time",
+                    )
+                )
 
     def save_status(self, status: DocumentStatus):
         self.status = status
         self.save(update_fields=("status",))
+
+    @property
+    def status_object(self) -> DocumentStatus:
+        return DocumentStatus(self.status)
+
+    @property
+    def latest_generated(self) -> datetime:
+        return self.history.last().history_date
 
     def set_document(self, pdf_path):
         document_file_path = document_path(self, "unused")
@@ -399,6 +428,8 @@ class EboksMessage(EboksMessageType, models.Model):
     def send(self):
         if settings.EBOKS["email_instead"]:  # pragma: no cover
             EboksClient.email(self)
+            self.status = DocumentStatus.SENT
+            self.save(update_fields=("status",))
             return
 
         with EboksClient.from_settings() as client:

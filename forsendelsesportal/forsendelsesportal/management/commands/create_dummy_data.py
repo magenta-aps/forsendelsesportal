@@ -61,7 +61,14 @@ class Command(BaseCommand):
             message_id=str(uuid4()),
             sent_time=timezone.now(),
         )
-        document1_1.save_status(DocumentStatus.SENT)
+        document1_1.sent_time = timezone.now()
+        document1_1.status = DocumentStatus.SENT
+        document1_1.save(
+            update_fields=(
+                "status",
+                "sent_time",
+            )
+        )
 
         document1_2 = batch1.document_set.all()[1]
         EboksMessage.objects.create(
@@ -70,7 +77,14 @@ class Command(BaseCommand):
             message_id=str(uuid4()),
             sent_time=timezone.now(),
         )
-        document1_2.save_status(DocumentStatus.SENT)
+        document1_2.sent_time = timezone.now()
+        document1_2.status = DocumentStatus.SENT
+        document1_2.save(
+            update_fields=(
+                "status",
+                "sent_time",
+            )
+        )
 
         batch2: DocumentBatch = DocumentBatch.objects.create(template=template)
         batch2.create_documents(

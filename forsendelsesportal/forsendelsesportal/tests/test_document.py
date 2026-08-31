@@ -11,6 +11,8 @@ from unittest_parametrize import ParametrizedTestCase, parametrize
 from forsendelsesportal.models import (
     Document,
     DocumentBatch,
+    DocumentBatchStatus,
+    DocumentStatus,
     DocumentType,
     EboksMessage,
     Template,
@@ -89,6 +91,40 @@ class DocumentTest(DocumentTestMixin, TestCase):
                 root_path / self.document1.document.path,
             )
             self.assertEqual(self.document1.path(1), root_path / original_path)
+
+    def test_status_object(self):
+        self.assertEqual(
+            self.document1.status_object.label, DocumentStatus.GENERATED.label
+        )
+
+    def test_latest_generated(self):
+        self.assertEqual(
+            self.document1.latest_generated,
+            self.document1.history.order_by("-history_date").first().history_date,
+        )
+
+    def test_send_document_onlychild(self):
+        def mock_send(self):
+            self.status = DocumentStatus.SENT
+
+        with patch.object(EboksMessage, "send", new=mock_send):
+            self.document1.send()
+            self.assertEqual(self.document1.status, DocumentStatus.SENT)
+            self.assertEqual(self.documentbatch1.status, DocumentBatchStatus.SENT)
+
+    def test_send_document_with_siblings(self):
+        def mock_send(self):
+            self.status = DocumentStatus.SENT
+
+        with patch.object(EboksMessage, "send", new=mock_send):
+            document2 = Document.objects.create(
+                batch=self.documentbatch1,
+                tax_year=self.document1.tax_year,
+                recipient_id=self.document1.recipient_id,
+            )
+            document2.send()
+            self.assertEqual(document2.status, DocumentStatus.SENT)
+            self.assertEqual(self.documentbatch1.status, DocumentBatchStatus.GENERATING)
 
 
 class DocumentListTest(ViewTestMixin, DocumentTestMixin, TestCase):

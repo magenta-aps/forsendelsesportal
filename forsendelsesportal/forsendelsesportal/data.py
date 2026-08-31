@@ -65,6 +65,17 @@ class EskatResponse(DataClass):
     def tax_year_minus_2(self) -> int:
         return self.tax_year - 2
 
+    @staticmethod
+    def get_latest_registration_date(
+        reports: "Iterable[EskatResponse]",
+    ) -> datetime | None:
+        return max(
+            filter(
+                None,
+                [getattr(report, "registration_date", None) for report in reports],
+            )
+        )
+
 
 class EskatPerson(EskatResponse):
     postcode: str = Alias(load="postcode")

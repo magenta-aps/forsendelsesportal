@@ -24,6 +24,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "common.context_processors.nav_context",
+                "forsendelsesportal.context_processors.enum_context",
             ],
             "loaders": default_loaders if DEBUG else cached_loaders,
             "libraries": {

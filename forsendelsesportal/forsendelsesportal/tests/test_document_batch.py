@@ -1,5 +1,7 @@
 import shutil
+from datetime import timedelta
 from decimal import Decimal
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
@@ -7,6 +9,7 @@ from urllib.parse import urlencode
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.files.base import File
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from unittest_parametrize import ParametrizedTestCase, parametrize
@@ -19,10 +22,17 @@ from forsendelsesportal.forms import (
     validate_cvr,
     validate_recipient_id,
 )
-from forsendelsesportal.models import Document, DocumentBatch, DocumentType, Template
+from forsendelsesportal.models import (
+    Document,
+    DocumentBatch,
+    DocumentStatus,
+    DocumentType,
+    Template,
+)
 from forsendelsesportal.tests.base import (
     DocumentBatchTestMixin,
     DocumentTestMixin,
+    EskatTestMixin,
     TestCase,
     ViewTestMixin,
 )
@@ -109,7 +119,11 @@ class DocumentBatchListTest(ViewTestMixin, DocumentTestMixin, TestCase):
 
 
 class DocumentBatchCreateSingleViewTest(
-    DocumentBatchTestMixin, ViewTestMixin, ParametrizedTestCase, TestCase
+    DocumentBatchTestMixin,
+    ViewTestMixin,
+    EskatTestMixin,
+    ParametrizedTestCase,
+    TestCase,
 ):
 
     view_class = DocumentBatchCreateSingleView
@@ -216,6 +230,111 @@ class DocumentBatchCreateSingleViewTest(
             self.assertEqual(response.status_code, 500)
             self.assertEqual(response.context_data["error_message"], "Test error")
 
+    def test_document_already_exists_redirect(self):
+
+        tax_report = self.get_taxreport("0000000001", 2026)
+
+        # Create a preexisting document with the same timestamp as mock eskat data
+        document1: Document = Document.objects.create(
+            status=DocumentStatus.GENERATED,
+            document=File(BytesIO(b"This is a test"), name="test.pdf"),
+            batch=self.documentbatch1,
+            tax_year=2026,
+            recipient_id="0000000001",
+            eskat_registration_date=tax_report.registration_date,
+        )
+        # Run request. It should detect the existing document and redirect to it
+        with (patch.object(EskatClient, "fetch", return_value=[tax_report]),):
+            view, response = self.request_get(
+                self.admin_user,
+                reverse("forsendelsesportal:batch_create_single")
+                + "?"
+                + urlencode(
+                    {
+                        "type": self.template1.type,
+                        "tax_year": 2026,
+                        "recipient_id": "0000000001",
+                    }
+                ),
+            )
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(
+                response.headers["Location"],
+                reverse(
+                    "forsendelsesportal:batch_view",
+                    kwargs={"pk": self.documentbatch1.pk},
+                )
+                + "?"
+                + urlencode({"document": document1.pk}),
+            )
+
+    def test_document_already_exists_not_up_to_date(self):
+        tax_report = self.get_taxreport("0000000001", 2026)
+
+        # Create a preexisting document with an older timestamp
+        Document.objects.create(
+            status=DocumentStatus.GENERATED,
+            document=File(BytesIO(b"This is a test"), name="test.pdf"),
+            batch=self.documentbatch1,
+            tax_year=2026,
+            recipient_id="0000000001",
+            eskat_registration_date=tax_report.registration_date - timedelta(days=1),
+        )
+
+        # Prepare template rendering
+        documents_count = Document.objects.filter(
+            tax_year=2026,
+            recipient_id="0000000001",
+            batch__template__type=self.documentbatch1.template.type,
+        ).count()
+        batch_count = DocumentBatch.objects.count()
+        self.create_storage_dir()
+        template_path: Path = self.resources_dir / "templates" / "template.odt"
+        mock_data = MagicMock()
+        mock_data.to_dict.return_value = {
+            "name": "Tester",
+            "smart": True,
+            "country_code": "GL",
+            "amount": Decimal("1234.56"),
+        }
+        with (
+            TemporaryDirectory(dir=settings.MEDIA_ROOT) as tmp_dir,
+            patch.object(DafoClient, "fetch", return_value=[mock_data]),
+            patch.object(EskatClient, "fetch", return_value=[tax_report]),
+        ):
+            new_file = Path(tmp_dir) / "template.odt"
+            shutil.copy(template_path, new_file)
+            self.template1.template_file.name = str(new_file)
+            self.template1.save()
+
+            # Run request. It should detect but ignore the existing document
+            view, response = self.request_get(
+                self.admin_user,
+                reverse("forsendelsesportal:batch_create_single")
+                + "?"
+                + urlencode(
+                    {
+                        "type": self.template1.type,
+                        "tax_year": 2026,
+                        "recipient_id": "0000000001",
+                    }
+                ),
+            )
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(DocumentBatch.objects.count() - batch_count, 1)
+            batch = DocumentBatch.objects.order_by("-pk").first()
+            self.assertEqual(
+                response.headers["Location"],
+                reverse("forsendelsesportal:batch_view", kwargs={"pk": batch.pk}),
+            )
+            self.assertEqual(batch.document_set.count(), 1)
+            new_documents_count = Document.objects.filter(
+                tax_year=2026,
+                recipient_id="0000000001",
+                batch__template__type=self.documentbatch1.template.type,
+            ).count()
+            self.assertEqual(new_documents_count - documents_count, 1)
+
 
 class DocumentBatchViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
     view_class = DocumentBatchView
@@ -229,7 +348,34 @@ class DocumentBatchViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
         )
         context = view.get_context_data()
         self.assertEqual(context["object"], self.documentbatch1)
-        self.assertEqual(context["first_document_pk"], self.document1.pk)
+        self.assertEqual(context["first_document"], self.document1)
+        self.assertEqual(context["document_count"], 1)
+        self.assertEqual(
+            context["send_url"],
+            reverse(
+                "forsendelsesportal:batch_send", kwargs={"pk": self.documentbatch1.pk}
+            ),
+        )
+
+    def test_get_context_specific_document(self):
+        params = {"pk": self.documentbatch1.pk}
+        view, response = self.request_get(
+            self.admin_user,
+            reverse("forsendelsesportal:batch_view", kwargs=params)
+            + "?"
+            + urlencode({"document": self.document1.pk}),
+            kwargs=params,
+        )
+        context = view.get_context_data()
+        self.assertEqual(context["object"], self.documentbatch1)
+        self.assertEqual(context["first_document"], self.document1)
+        self.assertEqual(context["document_count"], 1)
+        self.assertEqual(
+            context["send_url"],
+            reverse(
+                "forsendelsesportal:document_send", kwargs={"pk": self.document1.pk}
+            ),
+        )
 
 
 class DocumentBatchSendViewTest(DocumentTestMixin, ViewTestMixin, TestCase):

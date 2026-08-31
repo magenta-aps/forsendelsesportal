@@ -37,8 +37,9 @@ class TemplateModelTest(TemplateTestMixin, TestCase):
     def test_full_path(self):
         self.assertTrue(
             str(self.template1.full_path()).startswith(
-                "/tmp/storage-test/message_templates/FS/template",
-            )
+                "/tmp/storage-test/message_templates/TC/template",
+            ),
+            str(self.template1.full_path()),
         )
 
 
@@ -57,8 +58,8 @@ class TemplateListViewTest(TemplateTestMixin, ViewTestMixin, TestCase):
             table_data,
             [
                 [["Dokumenttype"], ["Versioner"], ["Handlinger"]],
-                [["Årsopgørelse"], ["3"], ["Åbn"]],
-                [["Skattekort"], ["1"], ["Åbn"]],
+                [["Skattekort"], ["3"], ["Åbn"]],
+                [["Årsopgørelse"], ["1"], ["Åbn"]],
                 [["Informationsbrev"], ["1"], ["Åbn"]],
                 [["Forskudsopgørelse"], ["1"], ["Åbn"]],
                 [["Selvangivelse"], ["1"], ["Åbn"]],

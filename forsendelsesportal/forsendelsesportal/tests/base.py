@@ -54,7 +54,7 @@ class TemplateTestMixin:
             for i in range(1, versions + 1)
         ]
         template = Template.objects.create(
-            type=DocumentType.FINAL_SETTLEMENT,
+            type=DocumentType.TAX_CARD,
             template_file=files[0],
         )
         for file in files[1:]:
@@ -65,12 +65,12 @@ class TemplateTestMixin:
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
-        cls.template1 = cls.create_template_with_versions("Årsopgørelse", 3)
+        cls.template1 = cls.create_template_with_versions("Skattekort", 3)
 
         cls.template2 = Template.objects.create(
-            type=DocumentType.TAX_CARD,
+            type=DocumentType.FINAL_SETTLEMENT,
             template_file=File(
-                BytesIO("Skattekort".encode("utf-8")), name="template.odt"
+                BytesIO("Årsopgørelse".encode("utf-8")), name="template.odt"
             ),
         )
         cls.template3 = Template.objects.create(

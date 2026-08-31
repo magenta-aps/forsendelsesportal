@@ -48,8 +48,6 @@ class EskatClient(DataClient):
 
     def fetch(self, id: str, **kwargs) -> Iterable[EskatResponse]:
         # TODO: fetch something other than taxcard
-        if self.load_dummy:
-            return self.load_dummy_data(id)
         return self.get_taxcard(kwargs["year"], id)
 
     @staticmethod
@@ -154,12 +152,15 @@ class EskatClient(DataClient):
         year: int,
         cpr: str | None = None,
         chunk_size: int = 20,
-    ) -> Iterable[EskatReportF4]:
-        if cpr is None:
-            responses = self.get_chunked(
-                f"/api/taxcard/get/chunks/all/{year}", chunk_size
-            )
+    ) -> Iterable[EskatResponse]:
+        if self.load_dummy:
+            yield from self.load_dummy_data(cpr)
         else:
-            responses = [self.get(f"/api/taxcard/get/{cpr}/{year}")]
-        for item in self.unpack(responses):
-            yield EskatReportF4.from_dict(item)
+            if cpr is None:
+                responses = self.get_chunked(
+                    f"/api/taxcard/get/chunks/all/{year}", chunk_size
+                )
+            else:
+                responses = [self.get(f"/api/taxcard/get/{cpr}/{year}")]
+            for item in self.unpack(responses):
+                yield EskatReportF4.from_dict(item)

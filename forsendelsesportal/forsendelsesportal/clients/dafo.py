@@ -11,7 +11,7 @@ from requests.exceptions import HTTPError
 from forsendelsesportal.clients.pitu import PituClient
 from forsendelsesportal.data import DafoCompany, DafoPerson, DafoResponse
 from forsendelsesportal.exceptions import NotFoundException
-from forsendelsesportal.forms import validate_recipient_id
+from forsendelsesportal.validation import validate_recipient_id
 
 
 class DafoClient(PituClient):

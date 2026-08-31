@@ -15,13 +15,14 @@ from django.db.models.enums import TextChoices
 from django.utils.translation import gettext_lazy as _
 from simple_history.models import HistoricalRecords
 
+from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eboks import (
     EboksClient,
     EboksMessageType,
     MessageFailureException,
 )
 from forsendelsesportal.clients.eskat import EskatClient
-from forsendelsesportal.data import EskatReportF4
+from forsendelsesportal.data import DafoResponse
 from forsendelsesportal.odt import ODTUtil
 
 
@@ -247,7 +248,7 @@ class Document(models.Model):
         null=False,
         blank=False,
     )
-    batch = models.ForeignKey(
+    batch = models.ForeignKey(  # TODO: annoteret m2m, med version
         DocumentBatch,
         null=False,
         blank=False,
@@ -263,6 +264,14 @@ class Document(models.Model):
     eskat_registration_date = models.DateTimeField(
         null=True,
         blank=True,
+    )
+    version = models.IntegerField(
+        # A 'version' refers to a group of historical document items.
+        # You can save a Document with a new status, and it creates a new
+        # historical object, but the version is unchanged.
+        # We only update the version if we create a new pdf file for this document,
+        # so that each version refers to a group of history with a common file
+        default=1
     )
 
     @property
@@ -299,18 +308,15 @@ class Document(models.Model):
 
         # Query Eskat
         eskat_client = EskatClient.from_settings()
-        eskat_reports = list(
-            eskat_client.get_taxcard(year=self.tax_year, cpr=self.recipient_id)
-        )
-        assert len(eskat_reports) == 1
-        eskat_report: EskatReportF4 = eskat_reports[0]
+        eskat_reports = eskat_client.fetch(id=self.recipient_id, year=self.tax_year)
+        for eskat_report in eskat_reports:
 
-        # Always update context, even if eskat data is not newer,
-        # because another data source may trigger a rendering,
-        # and we need the eskat data for that
-        context.update(eskat_report.to_dict())
+            # Always update context, even if eskat data is not newer,
+            # because another data source may trigger a rendering,
+            # and we need the eskat data for that
+            context.update(eskat_report.to_dict())
 
-        if (
+        if hasattr(eskat_report, "registration_date") and (
             self.eskat_registration_date is None
             or eskat_report.registration_date > self.eskat_registration_date
         ):
@@ -318,7 +324,12 @@ class Document(models.Model):
             should_rerender = True
             self.eskat_registration_date = eskat_report.registration_date
 
-        # TODO: other data sources
+        if should_rerender:
+            # Query Datafordeler
+            datafordeler_client: DafoClient = DafoClient.from_settings()
+            dafo_items = list(datafordeler_client.fetch(id=self.recipient_id))
+            dafo_item: DafoResponse = dafo_items[0]
+            context.update(dafo_item.to_dict())
 
         if should_rerender:
             pdf_out_dir, pdf_mapping = self.batch.template.render(
@@ -327,6 +338,9 @@ class Document(models.Model):
             with pdf_out_dir:
                 pdf_path = pdf_mapping[self.recipient_id]
                 self.set_document(pdf_path)
+                self.status = DocumentStatus.GENERATED
+                self.sent_time = None
+                self.version += 1
                 self.save()
 
     def send(self):
@@ -353,6 +367,28 @@ class Document(models.Model):
                     )
                 )
 
+    @property
+    def this_version_sent(self) -> bool:
+        return self.status in (
+            DocumentStatus.SENT,
+            DocumentStatus.PRINT_QUEUED,
+            DocumentStatus.SENDING,
+            DocumentStatus.PRINTED,
+        )
+
+    @property
+    def prior_version_sent(self) -> bool:
+        latest_date: datetime = self.history.latest().history_date
+        return self.history.filter(
+            history_date__lt=latest_date,
+            status__in=(
+                DocumentStatus.SENT,
+                DocumentStatus.PRINT_QUEUED,
+                DocumentStatus.SENDING,
+                DocumentStatus.PRINTED,
+            ),
+        ).exists()
+
     def save_status(self, status: DocumentStatus):
         self.status = status
         self.save(update_fields=("status",))
@@ -376,15 +412,43 @@ class Document(models.Model):
         if version is None:
             return PurePath(self.document.path)
         else:
-            return Path(settings.MEDIA_ROOT) / PurePath(
-                self.history.order_by("history_date")[version - 1].document
+            history_document = (
+                self.history.filter(version=version).order_by("-history_date").first()
             )
+            if history_document is None:
+                raise IndexError(version)
+            return Path(settings.MEDIA_ROOT) / PurePath(history_document.document)
+
+    def document_updated_versions(self):
+        # Get versions where self.document updated.
+        # Return a list of tuples, where each tuple is
+        # (first version with value, last version with value)
+
+        def get_firsts_in_groups(records, field: str):
+            seen = None
+            results = []
+            for record in records:
+                value = getattr(record, field)
+                if value != seen:
+                    results.append(record)
+                    seen = value
+            return results
+
+        history_items = self.history.order_by("history_date")  # oldest to newest
+        firsts = get_firsts_in_groups(
+            history_items, "version"
+        )  # versions where document has been updated
+        lasts = get_firsts_in_groups(
+            reversed(history_items), "version"
+        )  # versions where document has been updated
+        return [(first, last) for first, last in zip(firsts, reversed(lasts))]
 
 
 class EboksMessage(EboksMessageType, models.Model):
     document = models.ForeignKey(
         Document, null=False, blank=False, on_delete=models.CASCADE
     )
+    document_version = models.IntegerField(default=1)  # TODO Sæt data i dette felt
     sent_time = models.DateTimeField(
         auto_now_add=True,
         null=False,

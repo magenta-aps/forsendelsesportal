@@ -36,6 +36,7 @@ def cast_int(i):
 
 
 @override_settings(
+    ESKAT_LOAD_DUMMY=False,
     ESKAT_BASE_URL="https://eskattest/eTaxCommonDataApi",
     ESKAT_USERNAME="testuser",
     ESKAT_PASSWORD="testpass",
@@ -144,6 +145,7 @@ class BaseTestCase(TestCase):
 
 
 @override_settings(
+    ESKAT_LOAD_DUMMY=False,
     ESKAT_BASE_URL="https://eskattest/eTaxCommonDataApi",
     ESKAT_USERNAME="testuser",
     ESKAT_PASSWORD="testpass",

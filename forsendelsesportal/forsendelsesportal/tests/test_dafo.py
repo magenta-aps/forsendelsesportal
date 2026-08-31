@@ -135,8 +135,8 @@ class DafoTest(TestCase):
             person,
             DafoPerson(
                 cpr="0000000002",
-                first_name="Test",
-                last_name="Testersen",
+                first_name="Tast",
+                last_name="Tastersen",
                 address="Testvej 1",
                 post_code=1234,
                 city="Testby",

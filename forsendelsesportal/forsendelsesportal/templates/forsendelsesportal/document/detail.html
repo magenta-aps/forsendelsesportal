@@ -16,7 +16,27 @@
 <div class="row">
     <div class="col-3 d-flex flex-column">
 
-        <div>
+        <div class="card card-box">
+            <div class="card-body">
+                <div>
+                    {% blocktranslate trimmed with recipient=object.recipient_id %}
+                    Modtager: {{recipient}}
+                    {% endblocktranslate %}
+                </div>
+                <div>
+                    {% blocktranslate trimmed with template_name=object.template.document_type.label %}
+                    Skabelontype: {{template_name}}
+                    {% endblocktranslate %}
+                </div>
+                <div>
+                    {% blocktranslate trimmed with tax_year=object.tax_year %}
+                    Skatteår: {{tax_year}}
+                    {% endblocktranslate %}
+                </div>
+            </div>
+        </div>
+
+        <div class="my-1">
 
             <div class="accordion" id="version-list">
                 {% for version in object.versions reversed %}

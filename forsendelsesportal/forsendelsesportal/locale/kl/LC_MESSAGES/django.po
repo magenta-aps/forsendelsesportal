@@ -161,6 +161,21 @@ msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/document/detail.html
 #, python-format
+msgid "Modtager: %(recipient)s"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/detail.html
+#, python-format
+msgid "Skabelontype: %(template_name)s"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/detail.html
+#, python-format
+msgid "Skatteår: %(tax_year)s"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/detail.html
+#, python-format
 msgid "Status: %(status)s"
 msgstr ""
 

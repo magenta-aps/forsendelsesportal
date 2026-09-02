@@ -28,6 +28,9 @@ from forsendelsesportal.models import (
     DocumentType,
     Template,
 )
+from forsendelsesportal.validation import (
+    validate_recipient_id as util_validate_recipient_id,
+)
 
 recipient_id_pattern = re.compile(r"^\d{8}(?:\d{2})?$")
 
@@ -50,8 +53,7 @@ def get_auth_methods():
 
 
 def validate_recipient_id(value: str) -> str:
-    if not recipient_id_pattern.match(value):
-        raise ValueError("Muse be 8 or 10 digits")
+    util_validate_recipient_id(value)
     return value
 
 
@@ -156,11 +158,16 @@ class DocumentAPI:
 
     @staticmethod
     def get_document(payload: DocumentQuerySchema) -> Document | None:
-        return Document.objects.filter(
-            tax_year=payload.tax_year,
-            batch__template__type=payload.document_type,
-            recipient_id=payload.recipient_id,
-        ).first()
+
+        return (
+            Document.objects.filter(
+                tax_year=payload.tax_year,
+                batch__template__type=payload.document_type,
+                recipient_id=payload.recipient_id,
+            )
+            .order_by("-version")
+            .first()
+        )
 
     #
     # @staticmethod
@@ -238,7 +245,7 @@ class DocumentAPI:
         document = self.get_document(query)
         if document is None:
             raise Http404
-        document.update_from_data()
+        document = document.update_from_data()
         return FileResponse(
             document.document.open("rb"),
             as_attachment=True,
@@ -263,7 +270,7 @@ class DocumentAPI:
         self, payload: DocumentQuerySchema
     ) -> Status[DocumentStatusSchema]:
         template: Template = self.get_template(payload)
-        existing_document = self.get_document(payload)
+        existing_document: Document | None = self.get_document(payload)
         if existing_document:
             code, status = self.send_document(existing_document, True)
             return Status(code, status)
@@ -279,7 +286,22 @@ class DocumentAPI:
                     year=payload.tax_year, cpr=payload.recipient_id
                 )
             )
+        elif template.type == DocumentType.FINAL_SETTLEMENT:  # pragma: no branch
+            eskat_data = list(
+                eskat_client.get_taxcard(  # TODO: get the correct data type from eskat
+                    year=payload.tax_year, cpr=payload.recipient_id
+                )
+            )
 
+        if len(eskat_data) == 0:
+            return Status(
+                500,
+                DocumentStatusSchema(
+                    status=DocumentStatus.FAILED,
+                    message=f"Did not get eskat data for "
+                    f"recipient id {payload.recipient_id}",
+                ),
+            )
         if len(eskat_data) > 1:
             return Status(
                 500,
@@ -289,7 +311,8 @@ class DocumentAPI:
                     "recipient and taxyear, needs one unambiguous.",
                 ),
             )
-        context.update(eskat_data[0].to_dict())
+        for data in eskat_data:
+            context.update(data.to_dict())
 
         # Look up their data in Datafordeler
         with DafoClient.from_settings() as dafo_client:

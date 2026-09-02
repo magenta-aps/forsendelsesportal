@@ -155,8 +155,63 @@ msgstr ""
 msgid "Fjernprintsstatus"
 msgstr ""
 
+#: forsendelsesportal/templates/forsendelsesportal/document/detail.html
 #: forsendelsesportal/templates/forsendelsesportal/document/list.html
 msgid "Dokumenter"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/detail.html
+#, python-format
+msgid "Modtager: %(recipient)s"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/detail.html
+#, python-format
+msgid "Skabelontype: %(template_name)s"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/detail.html
+#, python-format
+msgid "Skatteår: %(tax_year)s"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/detail.html
+#, python-format
+msgid "Status: %(status)s"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/detail.html
+#, python-format
+msgid "Genereret: %(date)s"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/detail.html
+#, python-format
+msgid "Sendt: %(date)s"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/detail.html
+#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
+#: forsendelsesportal/templates/forsendelsesportal/template/detail_operations.html
+msgid "Download"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/detail.html
+msgid "Dokument allerede sendt"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/detail.html
+msgid "Dokumentet er allerede blevet sendt til e-boks. Vil du sende igen?"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/detail.html
+msgid ""
+"En tidligere version af dokumentet er allerede blevet sendt til e-boks. Vil "
+"du sende igen?"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/detail.html
+msgid "Send til E-boks"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/document/operations.html
@@ -172,46 +227,8 @@ msgid "Send igen"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/create_single.html
-#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/list.html
 msgid "Dokumentbundter"
-msgstr ""
-
-#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
-#, python-format
-msgid "Status: %(status)s"
-msgstr ""
-
-#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
-#, python-format
-msgid "Genereret: %(date)s"
-msgstr ""
-
-#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
-#, python-format
-msgid "Sendt: %(date)s"
-msgstr ""
-
-#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
-#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
-#: forsendelsesportal/templates/forsendelsesportal/template/detail_operations.html
-msgid "Download"
-msgstr ""
-
-#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
-msgid "Dokument allerede sendt"
-msgstr ""
-
-#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
-msgid "Dokumentet er allerede blevet sendt til e-boks. Vil du sende igen?"
-msgstr ""
-
-#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
-msgid "Send til E-boks"
-msgstr ""
-
-#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
-msgid "Send hele bundtet til E-boks"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/operations.html

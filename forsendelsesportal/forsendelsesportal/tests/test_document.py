@@ -22,11 +22,12 @@ from forsendelsesportal.views import (
     DocumentDownloadView,
     DocumentListView,
     DocumentSendView,
+    DocumentView,
     EboksMessageListView,
 )
 
 
-class DocumentTest(DocumentTestMixin, TestCase):
+class DocumentModelTest(DocumentTestMixin, TestCase):
 
     def test_title(self):
         year = 2026
@@ -81,6 +82,7 @@ class DocumentTest(DocumentTestMixin, TestCase):
             file_path = Path(tmp_dir) / "tmp_file"
             file_path.write_bytes(new_content)
             self.document1.set_document(file_path)
+            self.document1.version += 1
             self.document1.save()
             root_path = Path(settings.MEDIA_ROOT)
             self.assertEqual(
@@ -125,6 +127,30 @@ class DocumentTest(DocumentTestMixin, TestCase):
             document2.send()
             self.assertEqual(document2.status, DocumentStatus.SENT)
             self.assertEqual(self.documentbatch1.status, DocumentBatchStatus.GENERATING)
+
+    def test_this_version_sent(self):
+        self.assertFalse(self.document1.this_version_sent)
+        for status in (
+            DocumentStatus.SENDING,
+            DocumentStatus.SENT,
+            DocumentStatus.PRINT_QUEUED,
+            DocumentStatus.PRINTED,
+        ):
+            self.document1.save_status(status)
+            self.assertTrue(self.document1.this_version_sent)
+
+    def test_prior_version_sent(self):
+        document2 = Document.objects.create(
+            batch=DocumentBatch.objects.create(template=self.template1),
+            tax_year=self.document1.tax_year,
+            recipient_id=self.document1.recipient_id,
+            status=DocumentStatus.GENERATED,
+            version=self.document1.version + 1,
+        )
+        self.assertFalse(document2.prior_version_sent)
+        self.document1.save_status(DocumentStatus.SENT)
+        self.assertTrue(self.document1.this_version_sent)
+        self.assertTrue(document2.prior_version_sent)
 
 
 class DocumentListTest(ViewTestMixin, DocumentTestMixin, TestCase):
@@ -202,6 +228,20 @@ class DocumentListTest(ViewTestMixin, DocumentTestMixin, TestCase):
         self.assertEqual(data.count(), 1)
 
 
+class DocumentViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
+    view_class = DocumentView
+
+    def test_view_document(self):
+        params = {"pk": self.document1.pk}
+        view, response = self.request_get(
+            self.admin_user,
+            reverse("forsendelsesportal:document_view", kwargs=params),
+            kwargs=params,
+        )
+        context = view.get_context_data()
+        self.assertEqual(context["object"], self.document1)
+
+
 class DocumentDownloadViewTest(
     ViewTestMixin, DocumentTestMixin, ParametrizedTestCase, TestCase
 ):
@@ -228,6 +268,7 @@ class DocumentDownloadViewTest(
             file_path = Path(tmp_dir) / "tmp_file"
             file_path.write_bytes(new_content)
             self.document1.set_document(file_path)
+            self.document1.version += 1
             self.document1.save()
             view, response = self.request_get(
                 self.admin_user,

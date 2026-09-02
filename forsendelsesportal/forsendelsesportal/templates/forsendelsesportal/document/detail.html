@@ -1,0 +1,109 @@
+{% extends "common/page.html" %}
+{% load i18n %}
+
+{% load django_bootstrap5 %}
+{% load render_table from django_tables2 %}
+{% load static %}
+{% load element_tags %}
+{% load util_tags %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'forsendelsesportal:batch_list' %}">{% translate "Dokumenter" %}</a></li>
+<li class="breadcrumb-item">{{object.pk}}</li>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-3 d-flex flex-column">
+
+        <div class="card card-box">
+            <div class="card-body">
+                <div>
+                    {% blocktranslate trimmed with recipient=object.recipient_id %}
+                    Modtager: {{recipient}}
+                    {% endblocktranslate %}
+                </div>
+                <div>
+                    {% blocktranslate trimmed with template_name=object.template.document_type.label %}
+                    Skabelontype: {{template_name}}
+                    {% endblocktranslate %}
+                </div>
+                <div>
+                    {% blocktranslate trimmed with tax_year=object.tax_year %}
+                    Skatteår: {{tax_year}}
+                    {% endblocktranslate %}
+                </div>
+            </div>
+        </div>
+
+        <div class="my-1">
+
+            <div class="accordion" id="version-list">
+                {% for version in object.versions reversed %}
+                {% with group_id='version_group_'|concat:forloop.counter %}
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button {% if not forloop.first %}collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#{{group_id}}" aria-expanded="{% if forloop.first %}true{% else %}false{% endif %}" aria-controls="{{group_id}}">
+                            Version {{version.version}}
+                        </button>
+                    </h2>
+                    <div id="{{group_id}}" class="accordion-collapse collapseshow collapse {% if forloop.first %}show{% endif %}">
+                        <div class="accordion-body">
+                            <div>
+                                {% blocktranslate trimmed with status=DocumentStatus|enum_label:version.status %}
+                                Status: {{status}}
+                                {% endblocktranslate %}
+                            </div>
+                            <div>
+                                {% blocktranslate trimmed with date=version.latest_generated|date:"d.m.Y H:i:s" %}
+                                Genereret: {{date}}
+                                {% endblocktranslate %}
+                            </div>
+                            {% if version.sent_time %}
+                            <div>
+                                {% blocktranslate trimmed with date=version.sent_time|date:"d.m.Y H:i:s" %}
+                                Sendt: {{date}}
+                                {% endblocktranslate %}
+                            </div>
+                            {% endif %}
+                            <a class="btn btn-outline-primary btn-sm" href="{% url 'forsendelsesportal:document_download' version.pk %}?download=0" target="document-view">Vis version</a>
+                        </div>
+                    </div>
+                </div>
+                {% endwith %}
+                {% endfor %}
+            </div>
+
+        </div>
+
+        <div class="mt-auto">{# This div and all below get pulled to bottom #}
+            <a href="{% url 'forsendelsesportal:document_download' pk=object.pk %}" class="mt-auto btn btn-primary mx-1">{% translate "Download" %}</a>
+
+            <form method="post" action="{% url 'forsendelsesportal:document_send' pk=object.pk %}" class="mx-1 d-inline"
+                  {% if object.this_version_sent %}
+                      data-confirm-event="submit"
+                      data-confirm-title="{% translate 'Dokument allerede sendt' %}"
+                      data-confirm-body="{% translate 'Dokumentet er allerede blevet sendt til e-boks. Vil du sende igen?' %}"
+                  {% elif object.prior_version_sent %}
+                      data-confirm-event="submit"
+                      data-confirm-title="{% translate 'Dokument allerede sendt' %}"
+                      data-confirm-body="{% translate 'En tidligere version af dokumentet er allerede blevet sendt til e-boks. Vil du sende igen?' %}"
+                  {% endif %}
+            >
+                {% csrf_token %}
+                <input type="hidden" name="success_url" value="{% url 'forsendelsesportal:document_view' pk=object.pk %}">
+                <button id="sendButton" class="btn btn-primary" type="submit">
+                    {% translate "Send til E-boks" %}
+                </button>
+            </form>
+        </div>
+    </div>
+    <div class="col-9">
+        <iframe id="document-view" name="document-view" class="w-100 vertical-filler" src="{% url 'forsendelsesportal:document_download' object.pk %}?download=0"></iframe>
+    </div>
+</div>
+{% confirm_modal %}
+
+
+
+{% endblock %}

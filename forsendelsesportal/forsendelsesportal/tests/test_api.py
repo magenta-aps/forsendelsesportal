@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 from urllib.parse import urlencode
 
 from django.contrib.auth.hashers import make_password
+from django.core.exceptions import ValidationError
 from django.http.response import FileResponse, Http404
 from django.test import override_settings
 from django.utils import timezone
@@ -33,6 +34,13 @@ from forsendelsesportal.tests.base import (
 )
 
 
+@override_settings(
+    ESKAT_BASE_URL="https://eskattest/eTaxCommonDataApi",
+    ESKAT_USERNAME="testuser",
+    ESKAT_PASSWORD="testpass",
+    ESKAT_VERIFY=False,
+    FIXTURES_FOLDER=TestCase.resources_dir,
+)
 class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
 
     def test_api_key_auth(self):
@@ -51,12 +59,6 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
         self.assertIsNotNone(authenticated_user)
         self.assertEqual(authenticated_user, user)
 
-    @override_settings(
-        ESKAT_BASE_URL="https://eskattest/eTaxCommonDataApi",
-        ESKAT_USERNAME="testuser",
-        ESKAT_PASSWORD="testpass",
-        ESKAT_VERIFY=False,
-    )
     def test_get_with_api_key(self):
         User.objects.create(username="tester", api_key_hash=make_password("test1234"))
         url = "/api/document?" + urlencode(
@@ -100,12 +102,6 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
                 self.assertIsInstance(response, FileResponse)
                 self.assertEqual(response.getvalue(), b"New dummydata")
 
-    @override_settings(
-        ESKAT_BASE_URL="https://eskattest/eTaxCommonDataApi",
-        ESKAT_USERNAME="testuser",
-        ESKAT_PASSWORD="testpass",
-        ESKAT_VERIFY=False,
-    )
     def test_get_with_jwt_token(self):
         user = User.objects.create(username="tester")
         user.set_password("test1234")
@@ -167,6 +163,26 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
                 self.assertIsInstance(response, FileResponse)
                 self.assertEqual(response.getvalue(), b"New dummydata")
 
+        dummy_rendered_folder = TemporaryDirectory()
+        with dummy_rendered_folder:
+            dummy_rendered_pdf_path = Path(dummy_rendered_folder.name) / "dummy.pdf"
+            dummy_rendered_pdf_path.write_bytes(b"New dummydata")
+
+            with (
+                patch.object(
+                    EskatClient,
+                    "get_taxcard",
+                    return_value=[tax_report],
+                ),
+                patch.object(
+                    Template,
+                    "render",
+                    return_value=(
+                        dummy_rendered_folder,
+                        {"0000000001": dummy_rendered_pdf_path},
+                    ),
+                ),
+            ):
                 token_response = self.client.post(
                     "/api/token/refresh",
                     {"refresh": refresh_token},
@@ -188,7 +204,7 @@ class DocumentQuerySchemaTest(ParametrizedTestCase, TestCase):
 
     @parametrize("recipient_id", [("0",), ("-1",), ("1000",), ("foo",), ("123456789")])
     def test_validation(self, recipient_id):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(ValidationError):
             DocumentQuerySchema(
                 recipient_id=recipient_id, tax_year=2026, document_type="FS"
             )
@@ -199,6 +215,7 @@ class DocumentQuerySchemaTest(ParametrizedTestCase, TestCase):
     ESKAT_USERNAME="testuser",
     ESKAT_PASSWORD="testpass",
     ESKAT_VERIFY=False,
+    FIXTURES_FOLDER=TestCase.resources_dir,
 )
 class DocumentGetTest(EskatTestMixin, DocumentTestMixin, TestCase):
 
@@ -231,6 +248,7 @@ class DocumentGetTest(EskatTestMixin, DocumentTestMixin, TestCase):
 
     def test_get_with_no_update(self):
         with patch.object(Document, "update_from_data") as mock_update:
+            mock_update.return_value = self.document1
             api = DocumentAPI()
             response = api.get(
                 DocumentQuerySchema(
@@ -242,7 +260,7 @@ class DocumentGetTest(EskatTestMixin, DocumentTestMixin, TestCase):
             self.assertIsInstance(response, FileResponse)
             mock_update.assert_called()
             self.assertTrue(response.as_attachment)
-            self.assertEqual(response.filename, "Årsopgørelse_0000000001_2026.pdf")
+            self.assertEqual(response.filename, "Skattekort_0000000001_2026.pdf")
 
     def test_get_with_update_newer(self):
         now = timezone.now()
@@ -285,10 +303,11 @@ class DocumentGetTest(EskatTestMixin, DocumentTestMixin, TestCase):
                 self.document1.refresh_from_db()
                 self.assertIsInstance(response, FileResponse)
                 self.assertTrue(response.as_attachment)
-                self.assertEqual(response.filename, "Årsopgørelse_0000000001_2026.pdf")
+                self.assertEqual(response.filename, "Skattekort_0000000001_2026.pdf")
                 self.assertEqual(response.getvalue(), b"New dummydata")
+                document = self.document1.versions.order_by("-version").first()
                 self.assertEqual(
-                    self.document1.eskat_registration_date, tax_report.registration_date
+                    document.eskat_registration_date, tax_report.registration_date
                 )
 
     def test_get_with_update_not_newer(self):
@@ -324,7 +343,7 @@ class DocumentGetTest(EskatTestMixin, DocumentTestMixin, TestCase):
             self.document1.refresh_from_db()
             self.assertIsInstance(response, FileResponse)
             self.assertTrue(response.as_attachment)
-            self.assertEqual(response.filename, "Årsopgørelse_0000000001_2026.pdf")
+            self.assertEqual(response.filename, "Skattekort_0000000001_2026.pdf")
             self.assertEqual(response.getvalue(), b"This is a test")
             self.assertEqual(
                 self.document1.eskat_registration_date, tax_report.registration_date
@@ -354,6 +373,9 @@ class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestC
                 "get_taxcard",
                 return_value=[self.get_taxreport("0000000001", 2026)],
             ) as mock_get_taxcard,
+            patch.object(
+                DafoClient, "get_person", return_value=self.get_person("0000000001")
+            ),
             patch.object(Document, "send", autospec=True) as mock_send,
             freeze_time(now),
         ):
@@ -418,11 +440,11 @@ class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestC
                 DocumentQuerySchema(
                     recipient_id="0000000002",
                     tax_year=2026,
-                    document_type=self.template2.type,
+                    document_type=self.template1.type,
                 )
             )
             self.assertIsInstance(response, Status)
-            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.status_code, 200, response.value)
             self.assertIsInstance(response.value, DocumentStatusSchema)
             mock_get_taxcard.assert_called()
             mock_get_person.assert_called()
@@ -614,6 +636,40 @@ class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestC
             mock_get_taxcard.assert_not_called()
             mock_render.assert_not_called()
             mock_send.assert_called()
+            document_count_after = Document.objects.count()
+            self.assertEqual(document_count_after, document_count_before)
+
+    def test_create_new_eskat_no_data(self):
+        with (
+            patch.object(
+                EskatClient, "get_taxcard", return_value=[]
+            ) as mock_get_taxcard,
+            patch.object(
+                Document,
+                "send",
+            ) as mock_send,
+            patch.object(Template, "render") as mock_render,
+        ):
+            document_count_before = Document.objects.count()
+
+            api = DocumentAPI()
+            response = api.create_single(
+                DocumentQuerySchema(
+                    recipient_id="0000000002",
+                    tax_year=2026,
+                    document_type=self.template2.type,
+                )
+            )
+            self.assertIsInstance(response, Status)
+            self.assertEqual(response.status_code, 500)
+            self.assertIsInstance(response.value, DocumentStatusSchema)
+            self.assertEqual(
+                response.value.message,
+                "Did not get eskat data for recipient id 0000000002",
+            )
+            mock_get_taxcard.assert_called()
+            mock_render.assert_not_called()
+            mock_send.assert_not_called()
             document_count_after = Document.objects.count()
             self.assertEqual(document_count_after, document_count_before)
 

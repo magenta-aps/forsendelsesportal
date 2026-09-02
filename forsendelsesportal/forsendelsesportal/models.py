@@ -15,13 +15,14 @@ from django.db.models.enums import TextChoices
 from django.utils.translation import gettext_lazy as _
 from simple_history.models import HistoricalRecords
 
+from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eboks import (
     EboksClient,
     EboksMessageType,
     MessageFailureException,
 )
 from forsendelsesportal.clients.eskat import EskatClient
-from forsendelsesportal.data import EskatReportF4
+from forsendelsesportal.data import DafoResponse
 from forsendelsesportal.odt import ODTUtil
 
 
@@ -247,7 +248,7 @@ class Document(models.Model):
         null=False,
         blank=False,
     )
-    batch = models.ForeignKey(
+    batch = models.ForeignKey(  # TODO: annoteret m2m, med version
         DocumentBatch,
         null=False,
         blank=False,
@@ -263,6 +264,14 @@ class Document(models.Model):
     eskat_registration_date = models.DateTimeField(
         null=True,
         blank=True,
+    )
+    version = models.IntegerField(
+        # A 'version' refers to a group of historical document items.
+        # You can save a Document with a new status, and it creates a new
+        # historical object, but the version is unchanged.
+        # We only update the version if we create a new pdf file for this document,
+        # so that each version refers to a group of history with a common file
+        default=1
     )
 
     @property
@@ -296,38 +305,56 @@ class Document(models.Model):
         # generate a new PDF and save a new version of the Document
         context = {}
         should_rerender = False
+        new_eskat_registration_date = None
 
         # Query Eskat
         eskat_client = EskatClient.from_settings()
-        eskat_reports = list(
-            eskat_client.get_taxcard(year=self.tax_year, cpr=self.recipient_id)
-        )
-        assert len(eskat_reports) == 1
-        eskat_report: EskatReportF4 = eskat_reports[0]
+        eskat_reports = eskat_client.fetch(id=self.recipient_id, year=self.tax_year)
+        for eskat_report in eskat_reports:
 
-        # Always update context, even if eskat data is not newer,
-        # because another data source may trigger a rendering,
-        # and we need the eskat data for that
-        context.update(eskat_report.to_dict())
+            # Always update context, even if eskat data is not newer,
+            # because another data source may trigger a rendering,
+            # and we need the eskat data for that
+            context.update(eskat_report.to_dict())
 
-        if (
-            self.eskat_registration_date is None
-            or eskat_report.registration_date > self.eskat_registration_date
-        ):
-            # Fetched data is newer
-            should_rerender = True
-            self.eskat_registration_date = eskat_report.registration_date
-
-        # TODO: other data sources
+            if hasattr(eskat_report, "registration_date") and (
+                self.eskat_registration_date is None
+                or eskat_report.registration_date > self.eskat_registration_date
+            ):
+                # Fetched data is newer
+                should_rerender = True
+                new_eskat_registration_date = eskat_report.registration_date
 
         if should_rerender:
-            pdf_out_dir, pdf_mapping = self.batch.template.render(
+            # Query Datafordeler
+            datafordeler_client: DafoClient = DafoClient.from_settings()
+            dafo_items = list(datafordeler_client.fetch(id=self.recipient_id))
+            dafo_item: DafoResponse = dafo_items[0]
+            context.update(dafo_item.to_dict())
+
+        if should_rerender:
+            batch = DocumentBatch.objects.create(
+                template=self.batch.template,
+            )
+            pdf_out_dir, pdf_mapping = batch.template.render(
                 {self.recipient_id: context}
             )
+
             with pdf_out_dir:
-                pdf_path = pdf_mapping[self.recipient_id]
-                self.set_document(pdf_path)
-                self.save()
+                pdf_path: Path = pdf_mapping[self.recipient_id]
+                new_document = Document(
+                    status=DocumentStatus.GENERATED,
+                    sent_time=None,
+                    version=self.version + 1,
+                    tax_year=self.tax_year,
+                    recipient_id=self.recipient_id,
+                    batch=batch,
+                    eskat_registration_date=new_eskat_registration_date,
+                )
+                new_document.set_document(pdf_path)
+                new_document.save()
+                return new_document
+        return self
 
     def send(self):
         # Send document to eboks, update status
@@ -353,6 +380,29 @@ class Document(models.Model):
                     )
                 )
 
+    @property
+    def this_version_sent(self) -> bool:
+        return self.status in (
+            DocumentStatus.SENDING,
+            DocumentStatus.SENT,
+            DocumentStatus.PRINT_QUEUED,
+            DocumentStatus.SENDING,
+            DocumentStatus.PRINTED,
+        )
+
+    @property
+    def prior_version_sent(self) -> bool:
+        return self.versions.filter(
+            version__lt=self.version,
+            status__in=(
+                DocumentStatus.SENDING,
+                DocumentStatus.SENT,
+                DocumentStatus.PRINT_QUEUED,
+                DocumentStatus.SENDING,
+                DocumentStatus.PRINTED,
+            ),
+        ).exists()
+
     def save_status(self, status: DocumentStatus):
         self.status = status
         self.save(update_fields=("status",))
@@ -376,15 +426,27 @@ class Document(models.Model):
         if version is None:
             return PurePath(self.document.path)
         else:
-            return Path(settings.MEDIA_ROOT) / PurePath(
-                self.history.order_by("history_date")[version - 1].document
+            history_document = (
+                self.history.filter(version=version).order_by("-history_date").first()
             )
+            if history_document is None:
+                raise IndexError(version)
+            return Path(settings.MEDIA_ROOT) / PurePath(history_document.document)
+
+    @property
+    def versions(self):
+        return Document.objects.filter(
+            recipient_id=self.recipient_id,
+            tax_year=self.tax_year,
+            batch__template=self.template,
+        ).order_by("version")
 
 
 class EboksMessage(EboksMessageType, models.Model):
     document = models.ForeignKey(
         Document, null=False, blank=False, on_delete=models.CASCADE
     )
+    document_version = models.IntegerField(default=1)  # TODO Sæt data i dette felt
     sent_time = models.DateTimeField(
         auto_now_add=True,
         null=False,

@@ -576,3 +576,11 @@ body:has(.vertical-filler), html:has(.vertical-filler) {
 .content :has(.vertical-filler) {
   flex: 1 1 !important;
 }
+
+.card.card-box {
+  padding: 1rem 1.25rem;
+  min-width: 100%;
+  border-color: var(--bs-border-color);
+  border-width: var(--bs-border-width);
+  border-radius: var(--bs-border-radius);
+}

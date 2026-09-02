@@ -84,6 +84,12 @@
                       data-confirm-event="submit"
                       data-confirm-title="{% translate 'Dokument allerede sendt' %}"
                       data-confirm-body="{% translate 'Dokumentet er allerede blevet sendt til e-boks. Vil du sende igen?' %}"
+                  {% elif object.status == DocumentStatus.QUEUED %}
+                      data-confirm-event="submit"
+                      data-confirm-title="{% translate 'Dokument allerede i afsendelseskø' %}"
+                      data-confirm-body="{% translate 'Dokumentet er allerede lagt i kø til afsendelse med e-boks.' %}"
+                      data-confirm-block="1"
+                      data-confirm-hide-cancel="1"
                   {% elif object.prior_version_sent %}
                       data-confirm-event="submit"
                       data-confirm-title="{% translate 'Dokument allerede sendt' %}"

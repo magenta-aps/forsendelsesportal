@@ -4,6 +4,7 @@
 import json
 import re
 import time
+from io import StringIO
 from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
 
@@ -499,3 +500,20 @@ class ClientTest(EboksTestMixin, TestCase):
             client = EboksClient.from_settings()
             self.assertEqual(client.verify, "/server.crt")
             self.assertEqual(client.session.verify, "/server.crt")
+
+
+@override_settings(EBOKS=EboksTestMixin.test_settings())
+class EboksSendMgmtCmdTest(EboksTestMixin, DocumentTestMixin, TestCase):
+
+    def test_management_command(self):
+        with patch.object(Document, "send") as mock_send:
+            self.document1.save_status(DocumentStatus.QUEUED)
+            call_command("eboks_send")
+            mock_send.assert_called()
+
+    def test_management_command_error(self):
+        with patch.object(Document, "send", side_effect=Exception("Test error")):
+            self.document1.save_status(DocumentStatus.QUEUED)
+            out = StringIO()
+            call_command("eboks_send", stdout=out)
+            self.assertEqual(out.getvalue(), "Failed sending to eBoks: Test error\n")

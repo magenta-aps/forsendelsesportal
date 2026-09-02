@@ -50,6 +50,7 @@ class DocumentBatchStatus(TextChoices):
 
 class DocumentStatus(TextChoices):
     GENERATED = "G", _("Oprettet")
+    QUEUED = "q", _("I afsendelseskø")
     SENDING = "s", _("Sender")
     SENT = "S", _("Sendt")
     PRINT_QUEUED = "p", _("I kø til fjernprint")
@@ -356,12 +357,17 @@ class Document(models.Model):
                 return new_document
         return self
 
-    def send(self):
+    def send(self, client: EboksClient | None = None):
         # Send document to eboks, update status
         message = EboksMessage.objects.create(document=self)
+        self.save_status(DocumentStatus.SENDING)
         try:
-            message.send()
+            message.send(client)
         finally:
+            self.update_from_eboksmessage(message)
+
+    def update_from_eboksmessage(self, message: "EboksMessage"):
+        if self.status == DocumentStatus.SENDING:
             try:
                 self.status = message.status
                 if message.status in (
@@ -487,14 +493,19 @@ class EboksMessage(EboksMessageType, models.Model):
     def recipient_id(self):
         return self.document.recipient_id
 
-    def send(self):
-        if settings.EBOKS["email_instead"]:  # pragma: no cover
+    def send(self, client: EboksClient | None = None):
+        email_instead = settings.EBOKS["email_instead"]  # type: ignore[misc]
+        if email_instead:  # pragma: no cover
             EboksClient.email(self)
             self.status = DocumentStatus.SENT
             self.save(update_fields=("status",))
             return
 
-        with EboksClient.from_settings() as client:
+        if client is None:
+            with EboksClient.from_settings() as client:
+                self.send(client)
+        else:
+            self.status = DocumentStatus.SENDING
             try:
                 message_id, response = client.send_message(self, retries=5)
                 self.message_id = message_id
@@ -542,6 +553,7 @@ class EboksMessage(EboksMessageType, models.Model):
                             "post_processing_status",
                         ]
                     )
+                    message.document.update_from_eboksmessage(message)
 
 
 def file_checksum(file: File) -> bytes:

@@ -197,7 +197,7 @@ class DocumentAPI:
             )
         try_send = False
 
-        if document.status == DocumentStatus.SENDING:
+        if document.status in (DocumentStatus.QUEUED, DocumentStatus.SENDING):
             messages.append("It is currently in queue to being sent.")
             code = 409
 

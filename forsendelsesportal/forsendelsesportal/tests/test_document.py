@@ -106,8 +106,9 @@ class DocumentModelTest(DocumentTestMixin, TestCase):
         )
 
     def test_send_document_onlychild(self):
-        def mock_send(self):
+        def mock_send(self, client):
             self.status = DocumentStatus.SENT
+            self.document.update_from_eboksmessage(self)
 
         with patch.object(EboksMessage, "send", new=mock_send):
             self.document1.send()
@@ -115,7 +116,7 @@ class DocumentModelTest(DocumentTestMixin, TestCase):
             self.assertEqual(self.documentbatch1.status, DocumentBatchStatus.SENT)
 
     def test_send_document_with_siblings(self):
-        def mock_send(self):
+        def mock_send(self, client):
             self.status = DocumentStatus.SENT
 
         with patch.object(EboksMessage, "send", new=mock_send):
@@ -314,18 +315,18 @@ class DocumentSendViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
     view_class = DocumentSendView
 
     def test_post(self):
-        with patch.object(Document, "send") as mock_send:
-            view, response = self.request_post(
-                self.admin_user,
-                reverse(
-                    "forsendelsesportal:document_send", kwargs={"pk": self.document1.pk}
-                ),
-                {"success_url": "/foo"},
-                pk=self.document1.pk,
-            )
-            self.assertEqual(response.status_code, 302)
-            self.assertEqual(response.headers["Location"], "/foo")
-            mock_send.assert_called()
+        view, response = self.request_post(
+            self.admin_user,
+            reverse(
+                "forsendelsesportal:document_send", kwargs={"pk": self.document1.pk}
+            ),
+            {"success_url": "/foo"},
+            pk=self.document1.pk,
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/foo")
+        self.document1.refresh_from_db()
+        self.assertEqual(self.document1.status, DocumentStatus.QUEUED)
 
 
 class EboksMessageListViewTest(ViewTestMixin, DocumentTestMixin, TestCase):

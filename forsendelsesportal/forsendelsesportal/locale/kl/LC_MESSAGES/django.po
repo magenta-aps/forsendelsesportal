@@ -67,6 +67,10 @@ msgid "Sendt"
 msgstr ""
 
 #: forsendelsesportal/models.py
+msgid "I afsendelseskø"
+msgstr ""
+
+#: forsendelsesportal/models.py
 msgid "I kø til fjernprint"
 msgstr ""
 
@@ -201,6 +205,14 @@ msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/document/detail.html
 msgid "Dokumentet er allerede blevet sendt til e-boks. Vil du sende igen?"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/detail.html
+msgid "Dokument allerede i afsendelseskø"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/detail.html
+msgid "Dokumentet er allerede lagt i kø til afsendelse med e-boks."
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/document/detail.html

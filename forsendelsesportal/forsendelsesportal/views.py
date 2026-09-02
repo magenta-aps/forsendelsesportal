@@ -307,7 +307,7 @@ class DocumentSendView(
 
     def form_valid(self, form):
         document: Document = self.get_object()
-        document.send()
+        document.save_status(DocumentStatus.QUEUED)
         return redirect(form.cleaned_data["success_url"])
 
 

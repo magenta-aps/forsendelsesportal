@@ -20,7 +20,7 @@ from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.http import urlencode
 from django.views.decorators.clickjacking import xframe_options_sameorigin
-from django.views.generic import CreateView, FormView, TemplateView, UpdateView
+from django.views.generic import FormView, TemplateView, UpdateView
 from django.views.generic.detail import BaseDetailView, DetailView, SingleObjectMixin
 from django_filters.views import FilterView
 from django_tables2 import SingleTableMixin, SingleTableView
@@ -37,7 +37,7 @@ from forsendelsesportal.data import (
 from forsendelsesportal.filters import DocumentBatchFilter, DocumentFilter
 from forsendelsesportal.forms import (
     ActionForm,
-    DocumentSingleBatchForm,
+    DocumentCreateSingleForm,
     TemplateForm,
     TemplatePresetForm,
     TemplateRenderForm,
@@ -64,6 +64,10 @@ logger = logging.getLogger(__name__)
 
 class RootView(LoginRequiredMixin, TemplateView):
     template_name = "forsendelsesportal/root.html"
+
+
+################################################################################
+# TEMPLATE VIEWS
 
 
 class TemplateListView(LoginRequiredMixin, PermissionRequiredMixin, SingleTableView):
@@ -247,6 +251,10 @@ class TemplateGuideView(TemplateView):
         )
 
 
+################################################################################
+# BATCH VIEWS
+
+
 class DocumentBatchListView(
     LoginRequiredMixin, PermissionRequiredMixin, SingleTableMixin, FilterView
 ):
@@ -268,6 +276,10 @@ class DocumentBatchListView(
                 .values("count")
             )
         )
+
+
+################################################################################
+# DOCUMENT VIEWS
 
 
 class DocumentListView(
@@ -331,45 +343,20 @@ class DocumentSendView(
         return redirect(form.cleaned_data["success_url"])
 
 
-class EboksMessageListView(
-    LoginRequiredMixin, PermissionRequiredMixin, SingleTableView
-):
-    model = EboksMessage
-    template_name = "forsendelsesportal/eboksmessage/list.html"
-    table_class = EboksMessageTable
-    permission_required = ["forsendelsesportal.list_eboksmessage"]
-
-    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        return super().get_context_data(
-            **{
-                "document_pk": self.kwargs["document_pk"],
-                **kwargs,
-            }
-        )
-
-    def get_queryset(self):
-        return EboksMessage.objects.filter(document_id=self.kwargs["document_pk"])
-
-
 class DocumentView(LoginRequiredMixin, PermissionRequiredMixin, DetailView):
     model = Document
     template_name = "forsendelsesportal/document/detail.html"
     permission_required = ["forsendelsesportal.view_document"]
 
 
-class DocumentBatchCreateSingleView(
-    LoginRequiredMixin, PermissionRequiredMixin, GetFormView, CreateView
+class DocumentCreateSingleView(
+    LoginRequiredMixin, PermissionRequiredMixin, GetFormView, FormView
 ):
-    model = DocumentBatch
-    form_class = DocumentSingleBatchForm
-    template_name = "forsendelsesportal/documentbatch/create_single.html"
+    form_class = DocumentCreateSingleForm
+    template_name = "forsendelsesportal/document/create_single.html"
     permission_required = ["forsendelsesportal.create_from_link_documentbatch"]
 
-    def get(self, request, *args, **kwargs):
-        self.object = None
-        return super().get(request, *args, **kwargs)
-
-    def form_valid(self, form: DocumentSingleBatchForm, *args, **kwargs):
+    def form_valid(self, form: DocumentCreateSingleForm, *args, **kwargs):
         try:
             template_type = form.cleaned_data["type"]
             recipient_id = form.cleaned_data["recipient_id"]
@@ -393,7 +380,7 @@ class DocumentBatchCreateSingleView(
                     )
                 )
 
-            self.object: DocumentBatch = form.save()
+            batch: DocumentBatch = form.save()
             context = {}
             futures = []
             with (
@@ -411,14 +398,31 @@ class DocumentBatchCreateSingleView(
                     for response in responses:
                         context.update(response.to_dict())
 
-            self.object.create_documents(
-                contexts={recipient_id: context}, tax_year=tax_year
+            batch.create_documents(contexts={recipient_id: context}, tax_year=tax_year)
+            document_id = batch.document_set.values_list("pk", flat=True)[0]
+            return redirect(
+                reverse("forsendelsesportal:document_view", kwargs={"pk": document_id})
             )
-            return redirect(self.get_success_url())
         except Exception as e:
             logger.exception(e)
             return show_error(self.request, str(e))
 
-    def get_success_url(self):
-        document_id = self.object.document_set.values("pk").first()["pk"]
-        return reverse("forsendelsesportal:document_view", kwargs={"pk": document_id})
+
+class EboksMessageListView(
+    LoginRequiredMixin, PermissionRequiredMixin, SingleTableView
+):
+    model = EboksMessage
+    template_name = "forsendelsesportal/eboksmessage/list.html"
+    table_class = EboksMessageTable
+    permission_required = ["forsendelsesportal.list_eboksmessage"]
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        return super().get_context_data(
+            **{
+                "document_pk": self.kwargs["document_pk"],
+                **kwargs,
+            }
+        )
+
+    def get_queryset(self):
+        return EboksMessage.objects.filter(document_id=self.kwargs["document_pk"])

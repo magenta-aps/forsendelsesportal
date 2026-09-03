@@ -17,7 +17,7 @@ from unittest_parametrize import ParametrizedTestCase, parametrize
 from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eskat import EskatClient
 from forsendelsesportal.forms import (
-    DocumentSingleBatchForm,
+    DocumentCreateSingleForm,
 )
 from forsendelsesportal.models import (
     Document,
@@ -39,8 +39,8 @@ from forsendelsesportal.validation import (
     validate_recipient_id,
 )
 from forsendelsesportal.views import (
-    DocumentBatchCreateSingleView,
     DocumentBatchListView,
+    DocumentCreateSingleView,
 )
 
 
@@ -135,7 +135,7 @@ class DocumentBatchListTest(ViewTestMixin, DocumentTestMixin, TestCase):
         self.assertEqual(response.status_code, 200)
 
 
-class DocumentBatchCreateSingleViewTest(
+class DocumentCreateSingleViewTest(
     DocumentBatchTestMixin,
     ViewTestMixin,
     EskatTestMixin,
@@ -143,7 +143,7 @@ class DocumentBatchCreateSingleViewTest(
     TestCase,
 ):
 
-    view_class = DocumentBatchCreateSingleView
+    view_class = DocumentCreateSingleView
 
     def test_create(self):
         batch_count = DocumentBatch.objects.count()
@@ -251,7 +251,7 @@ class DocumentBatchCreateSingleViewTest(
 
     def test_show_error(self):
         with patch.object(
-            DocumentSingleBatchForm, "save", side_effect=Exception("Test error")
+            DocumentCreateSingleForm, "save", side_effect=Exception("Test error")
         ):
             view, response = self.request_get(
                 self.admin_user,

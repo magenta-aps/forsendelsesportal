@@ -74,7 +74,7 @@ class ActionForm(Form):
     success_url = CharField(widget=HiddenInput)
 
 
-class DocumentSingleBatchForm(Form):
+class DocumentCreateSingleForm(Form):
 
     def save(self):
         return DocumentBatch.objects.create(

@@ -158,6 +158,11 @@ msgstr ""
 msgid "Fjernprintsstatus"
 msgstr ""
 
+#: forsendelsesportal/templates/forsendelsesportal/document/create_single.html
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/list.html
+msgid "Dokumentbundter"
+msgstr ""
+
 #: forsendelsesportal/templates/forsendelsesportal/document/detail.html
 #: forsendelsesportal/templates/forsendelsesportal/document/list.html
 msgid "Dokumenter"
@@ -239,11 +244,6 @@ msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/document/operations.html
 msgid "Send igen"
-msgstr ""
-
-#: forsendelsesportal/templates/forsendelsesportal/documentbatch/create_single.html
-#: forsendelsesportal/templates/forsendelsesportal/documentbatch/list.html
-msgid "Dokumentbundter"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/operations.html

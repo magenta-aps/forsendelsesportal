@@ -1,6 +1,7 @@
 {% load i18n %}
 {% load static %}
 {% load element_tags %}
+{% load permission_tags %}
 
 <header>
   <nav class="nav navbar navbar-expand">
@@ -11,9 +12,25 @@
       </h1>
       {% if user.is_authenticated %}
       <ul class="navbar-nav d-flex align-items-center">
+
+          {% if user|has_permissions:"forsendelsesportal.list_template" %}
           <li class="nav-item ms-5">
               <a href="{% url 'forsendelsesportal:template_list' %}">Skabeloner</a>
           </li>
+          {% endif %}
+
+          {% if user|has_permissions:"forsendelsesportal.list_documentbatch" %}
+          <li class="nav-item ms-5">
+              <a href="{% url 'forsendelsesportal:batch_list' %}">Batches</a>
+          </li>
+          {% endif %}
+
+          {% if user|has_permissions:"forsendelsesportal.list_document" %}
+          <li class="nav-item ms-5">
+              <a href="{% url 'forsendelsesportal:document_list' %}">Dokumenter</a>
+          </li>
+          {% endif %}
+
       </ul>
       {% endif %}
       <ul class="navbar-nav d-flex align-items-center ms-auto">

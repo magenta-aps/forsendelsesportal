@@ -1,4 +1,8 @@
 {% load i18n %}
+{% load permission_tags %}
+
+{% if user|has_permissions:"forsendelsesportal.view_template" %}
 <a class="btn btn-primary" href="{% url 'forsendelsesportal:template_detail' pk=record.pk %}">
     {% translate "Åbn" %}
 </a>
+{% endif %}

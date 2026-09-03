@@ -6,8 +6,9 @@ from typing import Iterable, Tuple, Type
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.management.base import BaseCommand
+from login.models import User
 
-from forsendelsesportal.models import Document, DocumentBatch
+from forsendelsesportal.models import Document, DocumentBatch, EboksMessage, Template
 
 
 class Command(BaseCommand):
@@ -30,18 +31,32 @@ class Command(BaseCommand):
                         f"Did not find permission with codename {codename} "
                         f"and content_type={content_type}"
                     )
+                    print(f"Permissions for model {content_type} are:")
+                    for permission in Permission.objects.filter(
+                        content_type=content_type,
+                    ):
+                        print(f"    {permission.codename}")
 
     def set_group_permissions(self, group: Group, *permissions: Permission):
         for permission in permissions:
             group.permissions.add(permission)
 
     def handle(self, *args, **options):
-        self.setup_eskat()
+        self.setup_reader()
+        self.setup_caseworker()
+        self.setup_editor()
+        self.setup_administrator()
 
-    def setup_eskat(self):
-        eskat_group, _ = Group.objects.get_or_create(name="eskat")
+    def setup_reader(self):
+        readonly_group, _ = Group.objects.get_or_create(name="reader")
         self.set_group_permissions(
-            eskat_group,
+            readonly_group, *self.get_permissions((Document, ("view",)))
+        )
+
+    def setup_caseworker(self):
+        caseworker_group, _ = Group.objects.get_or_create(name="caseworker")
+        self.set_group_permissions(
+            caseworker_group,
             *self.get_permissions(
                 (
                     DocumentBatch,
@@ -50,6 +65,64 @@ class Command(BaseCommand):
                         "create_from_link",
                     ),
                 ),
-                (Document, ("view", "send")),
+                (
+                    Document,
+                    (
+                        "view",
+                        "add",
+                        "send",
+                    ),
+                ),
+            ),
+        )
+
+    def setup_editor(self):
+        readonly_group, _ = Group.objects.get_or_create(name="editor")
+        self.set_group_permissions(
+            readonly_group,
+            *self.get_permissions(
+                (Template, ("list", "view", "add", "change", "delete")),
+                (Document, ("list", "view")),
+            ),
+        )
+
+    def setup_administrator(self):
+        readonly_group, _ = Group.objects.get_or_create(name="administrator")
+        self.set_group_permissions(
+            readonly_group,
+            *self.get_permissions(
+                (
+                    DocumentBatch,
+                    (
+                        "view",
+                        "list",
+                        "create_from_link",
+                    ),
+                ),
+                (
+                    Document,
+                    (
+                        "view",
+                        "list",
+                        "add",
+                        "send",
+                    ),
+                ),
+                (
+                    User,
+                    (
+                        "view",
+                        "add",
+                        "change",
+                        "delete",
+                    ),
+                ),
+                (
+                    EboksMessage,
+                    (
+                        "view",
+                        "list",
+                    ),
+                ),
             ),
         )

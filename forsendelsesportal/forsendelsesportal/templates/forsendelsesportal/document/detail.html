@@ -79,6 +79,7 @@
         <div class="mt-auto">{# This div and all below get pulled to bottom #}
             <a href="{% url 'forsendelsesportal:document_download' pk=object.pk %}" class="mt-auto btn btn-primary mx-1">{% translate "Download" %}</a>
 
+            {% if user|has_permissions:"forsendelsesportal.send_document" %}
             <form method="post" action="{% url 'forsendelsesportal:document_send' pk=object.pk %}" class="mx-1 d-inline"
                   {% if object.this_version_sent %}
                       data-confirm-event="submit"
@@ -102,6 +103,7 @@
                     {% translate "Send til E-boks" %}
                 </button>
             </form>
+            {% endif %}
         </div>
     </div>
     <div class="col-9">

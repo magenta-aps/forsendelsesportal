@@ -66,10 +66,11 @@ class RootView(LoginRequiredMixin, TemplateView):
     template_name = "forsendelsesportal/root.html"
 
 
-class TemplateListView(LoginRequiredMixin, SingleTableView):
+class TemplateListView(LoginRequiredMixin, PermissionRequiredMixin, SingleTableView):
     model = Template
     template_name = "forsendelsesportal/template/list.html"
     table_class = TemplateTable
+    permission_required = ["forsendelsesportal.list_template"]
 
     def get_queryset(self):
         return (
@@ -79,11 +80,14 @@ class TemplateListView(LoginRequiredMixin, SingleTableView):
         )
 
 
-class TemplateDetailView(LoginRequiredMixin, SingleTableMixin, UpdateView):
+class TemplateDetailView(
+    LoginRequiredMixin, PermissionRequiredMixin, SingleTableMixin, UpdateView
+):
     model = Template
     template_name = "forsendelsesportal/template/detail.html"
     table_class = TemplateVersionTable
     form_class = TemplateForm
+    permission_required = ["forsendelsesportal.view_template"]
 
     def get_table_data(self):
         return (
@@ -105,8 +109,9 @@ class TemplateDetailView(LoginRequiredMixin, SingleTableMixin, UpdateView):
         )
 
 
-class TemplateDownloadView(LoginRequiredMixin, BaseDetailView):
+class TemplateDownloadView(LoginRequiredMixin, PermissionRequiredMixin, BaseDetailView):
     model = Template
+    permission_required = ["forsendelsesportal.view_template"]
 
     def render_to_response(self, context):
         version = self.request.GET.get("version")
@@ -134,10 +139,13 @@ class TemplateDownloadView(LoginRequiredMixin, BaseDetailView):
         )
 
 
-class TemplateRenderFormView(LoginRequiredMixin, DetailView, FormView):
+class TemplateRenderFormView(
+    LoginRequiredMixin, PermissionRequiredMixin, DetailView, FormView
+):
     model = Template
     form_class = TemplateRenderForm
     template_name = "forsendelsesportal/template/render.html"
+    permission_required = ["forsendelsesportal.view_template"]
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
@@ -166,9 +174,12 @@ class TemplateRenderFormView(LoginRequiredMixin, DetailView, FormView):
 
 
 @method_decorator(xframe_options_sameorigin, name="dispatch")
-class TemplateRenderOutputView(LoginRequiredMixin, DetailView, GetFormView):
+class TemplateRenderOutputView(
+    LoginRequiredMixin, PermissionRequiredMixin, DetailView, GetFormView
+):
     model = Template
     form_class = TemplateRenderForm
+    permission_required = ["forsendelsesportal.view_template"]
 
     def get(self, request, *args, **kwargs):
         self.object = self.get_object()
@@ -236,11 +247,17 @@ class TemplateGuideView(TemplateView):
         )
 
 
-class DocumentBatchListView(LoginRequiredMixin, SingleTableMixin, FilterView):
+class DocumentBatchListView(
+    LoginRequiredMixin, PermissionRequiredMixin, SingleTableMixin, FilterView
+):
     model = DocumentBatch
     template_name = "forsendelsesportal/documentbatch/list.html"
     table_class = DocumentBatchTable
     filterset_class = DocumentBatchFilter
+    permission_required = [
+        "forsendelsesportal.view_documentbatch",
+        "forsendelsesportal.list_documentbatch",
+    ]
 
     def get_queryset(self):
         return DocumentBatch.objects.all().annotate(
@@ -253,11 +270,14 @@ class DocumentBatchListView(LoginRequiredMixin, SingleTableMixin, FilterView):
         )
 
 
-class DocumentListView(LoginRequiredMixin, SingleTableMixin, FilterView):
+class DocumentListView(
+    LoginRequiredMixin, PermissionRequiredMixin, SingleTableMixin, FilterView
+):
     model = Document
     template_name = "forsendelsesportal/document/list.html"
     table_class = DocumentTable
     filterset_class = DocumentFilter
+    permission_required = ["forsendelsesportal.list_document"]
 
     def get_queryset(self):
         return (
@@ -311,10 +331,13 @@ class DocumentSendView(
         return redirect(form.cleaned_data["success_url"])
 
 
-class EboksMessageListView(LoginRequiredMixin, SingleTableView):
+class EboksMessageListView(
+    LoginRequiredMixin, PermissionRequiredMixin, SingleTableView
+):
     model = EboksMessage
     template_name = "forsendelsesportal/eboksmessage/list.html"
     table_class = EboksMessageTable
+    permission_required = ["forsendelsesportal.list_eboksmessage"]
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         return super().get_context_data(
@@ -332,22 +355,6 @@ class DocumentView(LoginRequiredMixin, PermissionRequiredMixin, DetailView):
     model = Document
     template_name = "forsendelsesportal/document/detail.html"
     permission_required = ["forsendelsesportal.view_document"]
-
-
-class DocumentBatchSendView(
-    LoginRequiredMixin, PermissionRequiredMixin, SingleObjectMixin, FormView
-):
-    form_class = ActionForm
-    model = DocumentBatch
-    permission_required = ["forsendelsesportal.send_document"]
-
-    def form_valid(self, form):
-        batch: DocumentBatch = self.get_object()
-        for document in batch.document_set.filter(
-            status=DocumentStatus.GENERATED
-        ):  # TODO: baggrundsproces
-            document.send()
-        return redirect(form.cleaned_data["success_url"])
 
 
 class DocumentBatchCreateSingleView(

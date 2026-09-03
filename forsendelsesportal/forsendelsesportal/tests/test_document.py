@@ -157,6 +157,30 @@ class DocumentModelTest(DocumentTestMixin, TestCase):
 class DocumentListTest(ViewTestMixin, DocumentTestMixin, TestCase):
     view_class = DocumentListView
 
+    def test_access_reader(self):
+        view, response = self.request_get(
+            self.reader_user, reverse("forsendelsesportal:document_list")
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_access_caseworker(self):
+        view, response = self.request_get(
+            self.caseworker_user, reverse("forsendelsesportal:document_list")
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_access_editor(self):
+        view, response = self.request_get(
+            self.editor_user, reverse("forsendelsesportal:document_list")
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_access_administrator(self):
+        view, response = self.request_get(
+            self.administrator_user, reverse("forsendelsesportal:document_list")
+        )
+        self.assertEqual(response.status_code, 200)
+
     def test_queryset(self):
         view: DocumentListView
         view, response = self.request_get(
@@ -232,15 +256,34 @@ class DocumentListTest(ViewTestMixin, DocumentTestMixin, TestCase):
 class DocumentViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
     view_class = DocumentView
 
-    def test_view_document(self):
+    def view_get(self, user):
         params = {"pk": self.document1.pk}
-        view, response = self.request_get(
-            self.admin_user,
+        return self.request_get(
+            user,
             reverse("forsendelsesportal:document_view", kwargs=params),
             kwargs=params,
         )
+
+    def test_view_document(self):
+        view, response = self.view_get(self.admin_user)
         context = view.get_context_data()
         self.assertEqual(context["object"], self.document1)
+
+    def test_access_reader(self):
+        view, response = self.view_get(self.reader_user)
+        self.assertEqual(response.status_code, 200)
+
+    def test_access_caseworker(self):
+        view, response = self.view_get(self.caseworker_user)
+        self.assertEqual(response.status_code, 200)
+
+    def test_access_editor(self):
+        view, response = self.view_get(self.editor_user)
+        self.assertEqual(response.status_code, 200)
+
+    def test_access_administrator(self):
+        view, response = self.view_get(self.administrator_user)
+        self.assertEqual(response.status_code, 200)
 
 
 class DocumentDownloadViewTest(
@@ -310,21 +353,76 @@ class DocumentDownloadViewTest(
         self.assertIsInstance(response, HttpResponseBadRequest)
         self.assertEqual(response.content, b"Invalid version number")
 
+    def view_get(self, user):
+        params = {"pk": self.document1.pk}
+        return self.request_get(
+            user,
+            reverse("forsendelsesportal:document_download", kwargs=params),
+            kwargs=params,
+        )
+
+    def test_view_document(self):
+        view, response = self.view_get(self.admin_user)
+        context = view.get_context_data()
+        self.assertEqual(context["object"], self.document1)
+
+    def test_access_reader(self):
+        view, response = self.view_get(self.reader_user)
+        self.assertEqual(response.status_code, 200)
+
+    def test_access_caseworker(self):
+        view, response = self.view_get(self.caseworker_user)
+        self.assertEqual(response.status_code, 200)
+
+    def test_access_editor(self):
+        view, response = self.view_get(self.editor_user)
+        self.assertEqual(response.status_code, 200)
+
+    def test_access_administrator(self):
+        view, response = self.view_get(self.administrator_user)
+        self.assertEqual(response.status_code, 200)
+
 
 class DocumentSendViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
     view_class = DocumentSendView
 
-    def test_post(self):
-        view, response = self.request_post(
-            self.admin_user,
-            reverse(
-                "forsendelsesportal:document_send", kwargs={"pk": self.document1.pk}
-            ),
+    def view_post(self, user):
+        params = {"pk": self.document1.pk}
+        return self.request_post(
+            user,
+            reverse("forsendelsesportal:document_send", kwargs=params),
             {"success_url": "/foo"},
-            pk=self.document1.pk,
+            **params,
         )
+
+    def test_post(self):
+        view, response = self.view_post(self.admin_user)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.headers["Location"], "/foo")
+        self.document1.refresh_from_db()
+        self.assertEqual(self.document1.status, DocumentStatus.QUEUED)
+
+    def test_access_reader(self):
+        view, response = self.view_post(self.reader_user)
+        self.assertEqual(response.status_code, 403)
+        self.document1.refresh_from_db()
+        self.assertEqual(self.document1.status, DocumentStatus.GENERATED)
+
+    def test_access_caseworker(self):
+        view, response = self.view_post(self.caseworker_user)
+        self.assertEqual(response.status_code, 302)
+        self.document1.refresh_from_db()
+        self.assertEqual(self.document1.status, DocumentStatus.QUEUED)
+
+    def test_access_editor(self):
+        view, response = self.view_post(self.editor_user)
+        self.assertEqual(response.status_code, 403)
+        self.document1.refresh_from_db()
+        self.assertEqual(self.document1.status, DocumentStatus.GENERATED)
+
+    def test_access_administrator(self):
+        view, response = self.view_post(self.administrator_user)
+        self.assertEqual(response.status_code, 302)
         self.document1.refresh_from_db()
         self.assertEqual(self.document1.status, DocumentStatus.QUEUED)
 
@@ -332,12 +430,9 @@ class DocumentSendViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
 class EboksMessageListViewTest(ViewTestMixin, DocumentTestMixin, TestCase):
     view_class = EboksMessageListView
 
-    def test_queryset(self):
-        message1 = EboksMessage.objects.create(document=self.document1)
-        EboksMessage.objects.create(document=self.document1)
-        view: EboksMessageListView
-        view, response = self.request_get(
-            self.admin_user,
+    def view_get(self, user):
+        return self.request_get(
+            user,
             reverse(
                 "forsendelsesportal:document_eboks_messages",
                 kwargs={"document_pk": self.document1.pk},
@@ -345,9 +440,31 @@ class EboksMessageListViewTest(ViewTestMixin, DocumentTestMixin, TestCase):
             None,
             {"document_pk": self.document1.pk},
         )
+
+    def test_queryset(self):
+        message1 = EboksMessage.objects.create(document=self.document1)
+        EboksMessage.objects.create(document=self.document1)
+        view: EboksMessageListView
+        view, response = self.view_get(self.admin_user)
         data = view.get_table_data()
         self.assertEqual(data.count(), 2)
         message = data.first()
         self.assertEqual(message.pk, message1.pk)
         context = view.get_context_data()
         self.assertEqual(context["document_pk"], self.document1.pk)
+
+    def test_access_reader(self):
+        view, response = self.view_get(self.reader_user)
+        self.assertEqual(response.status_code, 403)
+
+    def test_access_caseworker(self):
+        view, response = self.view_get(self.caseworker_user)
+        self.assertEqual(response.status_code, 403)
+
+    def test_access_editor(self):
+        view, response = self.view_get(self.editor_user)
+        self.assertEqual(response.status_code, 403)
+
+    def test_access_administrator(self):
+        view, response = self.view_get(self.administrator_user)
+        self.assertEqual(response.status_code, 200)

@@ -36,7 +36,7 @@
 
 <div class="row">
     <div id="form-col" class="col-3">
-        <form method="post" action="" data-preset-url="{% url 'forsendelsesportal:template_preset' pk=object.pk %}">
+        <form method="post" action="" id="render-form" data-preset-url="{% url 'forsendelsesportal:template_preset' pk=object.pk %}">
             <div id="form-fields">
             {% csrf_token %}
             {% bootstrap_form form %}
@@ -54,7 +54,7 @@
 </div>
 
 <script nonce="{{request.csp_nonce}}">
-    const form = document.getElementsByTagName("form")[0];
+    const form = document.getElementById("render-form");
     const preset_url = form.getAttribute("data-preset-url");
     const csrf_token = form.querySelector("[name=csrfmiddlewaretoken]");
     const eskat = form.querySelector("[name=eskat]");

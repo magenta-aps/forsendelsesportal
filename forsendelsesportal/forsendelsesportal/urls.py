@@ -8,7 +8,6 @@ from django.urls import URLPattern, URLResolver, path
 from forsendelsesportal.views import (
     DocumentBatchCreateSingleView,
     DocumentBatchListView,
-    DocumentBatchSendView,
     DocumentDownloadView,
     DocumentListView,
     DocumentSendView,
@@ -64,11 +63,6 @@ urlpatterns: List[URLResolver | URLPattern] = [
         "document/<int:pk>",
         DocumentView.as_view(),
         name="document_view",
-    ),
-    path(
-        "documentbatch/<int:pk>/send",
-        DocumentBatchSendView.as_view(),
-        name="batch_send",
     ),
     path(
         "documentbatch/create/single",

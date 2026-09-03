@@ -41,9 +41,14 @@ if [ "${CREATE_DUMMY_ADMIN,,}" = true ]; then
   python manage.py create_user admin admin adminsen --password admin --is_superuser --email admin@nassiussivik.gl
 fi
 if [ "${CREATE_DUMMY_USERS,,}" = true ]; then
-  echo 'creating test user'
+  echo 'creating test users'
   python manage.py create_user test tester testersen --password test --email test@nassiussivik.gl
-  python manage.py create_user eskat eskat eskat --api-key eskat --email eskat@nassiussivik.gl --groups eskat --no-totp
+  python manage.py create_user eskat eskat eskat --api-key eskat --email eskat@nassiussivik.gl --groups caseworker --no-totp
+  python manage.py create_user sagsbehandler sagsbehandler sagsbehandler --password sagsbehandler --email sagsbehandler@nassiussivik.gl --groups caseworker --no-totp
+  python manage.py create_user reader reader reader --password reader --email reader@nassiussivik.gl --groups reader --no-totp
+  python manage.py create_user editor editor editor --password editor --email editor@nassiussivik.gl --groups editor --no-totp
+  python manage.py create_user administrator administrator administrator --password administrator --email administrator@nassiussivik.gl --groups administrator --no-totp
+
 fi
 if [ "${CREATE_DUMMY_DATA,,}" = true ]; then
   echo 'creating dummy data'

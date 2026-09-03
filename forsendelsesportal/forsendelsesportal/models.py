@@ -71,6 +71,12 @@ class TemplateQuerySet(QuerySet):
 
 
 class Template(models.Model):
+
+    class Meta:
+        permissions = [
+            ("list_template", "Can view lists of templates"),
+        ]
+
     objects = TemplateQuerySet.as_manager()
     history = HistoricalRecords(related_name="history_items")
     name = models.CharField(
@@ -160,7 +166,8 @@ class DocumentBatch(models.Model):
                 "create_from_link_documentbatch",
                 "Can access the page where a document batch "
                 "is created by url parameters",
-            )
+            ),
+            ("list_documentbatch", "Can view lists of documentbatches"),
         ]
 
     objects = DocumentBatchQuerySet.as_manager()
@@ -224,7 +231,10 @@ class DocumentQuerySet(QuerySet):
 class Document(models.Model):
 
     class Meta:
-        permissions = [("send_document", "Can send documents to eboks")]
+        permissions = [
+            ("send_document", "Can send documents to eboks"),
+            ("list_document", "Can view lists of documents"),
+        ]
 
     objects = DocumentQuerySet.as_manager()
     history = HistoricalRecords()
@@ -449,6 +459,11 @@ class Document(models.Model):
 
 
 class EboksMessage(EboksMessageType, models.Model):
+    class Meta:
+        permissions = [
+            ("list_eboksmessage", "Can view lists of eboks messages"),
+        ]
+
     document = models.ForeignKey(
         Document, null=False, blank=False, on_delete=models.CASCADE
     )

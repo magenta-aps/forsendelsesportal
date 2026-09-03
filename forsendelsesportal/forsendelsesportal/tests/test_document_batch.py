@@ -41,11 +41,10 @@ from forsendelsesportal.validation import (
 from forsendelsesportal.views import (
     DocumentBatchCreateSingleView,
     DocumentBatchListView,
-    DocumentBatchSendView,
 )
 
 
-class DocumentBatchTest(DocumentBatchTestMixin, TestCase):
+class DocumentBatchModelTest(DocumentBatchTestMixin, TestCase):
 
     def test_create_documents(self):
         with (
@@ -87,11 +86,12 @@ class DocumentBatchTest(DocumentBatchTestMixin, TestCase):
 class DocumentBatchListTest(ViewTestMixin, DocumentTestMixin, TestCase):
     view_class = DocumentBatchListView
 
+    def view_get(self, user):
+        return self.request_get(user, reverse("forsendelsesportal:batch_list"))
+
     def test_queryset(self):
         view: DocumentBatchListView
-        view, response = self.request_get(
-            self.admin_user, reverse("forsendelsesportal:batch_list")
-        )
+        view, response = self.view_get(self.admin_user)
         data = view.get_table_data()
         self.assertEqual(data.count(), 1)
         batch = data.first()
@@ -117,6 +117,22 @@ class DocumentBatchListTest(ViewTestMixin, DocumentTestMixin, TestCase):
                 )
                 data = view.get_table_data()
                 self.assertEqual(data.count(), 0)
+
+    def test_access_reader(self):
+        view, response = self.view_get(self.reader_user)
+        self.assertEqual(response.status_code, 403)
+
+    def test_access_caseworker(self):
+        view, response = self.view_get(self.caseworker_user)
+        self.assertEqual(response.status_code, 403)
+
+    def test_access_editor(self):
+        view, response = self.view_get(self.editor_user)
+        self.assertEqual(response.status_code, 403)
+
+    def test_access_administrator(self):
+        view, response = self.view_get(self.administrator_user)
+        self.assertEqual(response.status_code, 200)
 
 
 class DocumentBatchCreateSingleViewTest(
@@ -172,6 +188,25 @@ class DocumentBatchCreateSingleViewTest(
                 ),
             )
             self.assertEqual(batch.document_set.count(), 1)
+
+    def view_get(self, user):
+        return self.request_get(user, reverse("forsendelsesportal:batch_create_single"))
+
+    def test_access_reader(self):
+        view, response = self.view_get(self.reader_user)
+        self.assertEqual(response.status_code, 403)
+
+    def test_access_caseworker(self):
+        view, response = self.view_get(self.caseworker_user)
+        self.assertEqual(response.status_code, 200)
+
+    def test_access_editor(self):
+        view, response = self.view_get(self.editor_user)
+        self.assertEqual(response.status_code, 403)
+
+    def test_access_administrator(self):
+        view, response = self.view_get(self.administrator_user)
+        self.assertEqual(response.status_code, 200)
 
     def test_validate_cpr_ok(self):
         validate_cpr("1234567890")
@@ -360,20 +395,3 @@ class DocumentBatchCreateSingleViewTest(
                 batch__template__type=self.documentbatch1.template.type,
             ).count()
             self.assertEqual(new_documents_count - documents_count, 1)
-
-
-class DocumentBatchSendViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
-    view_class = DocumentBatchSendView
-
-    def test_post(self):
-        params = {"pk": self.documentbatch1.pk}
-        with patch.object(Document, "send") as mock_send:
-            view, response = self.request_post(
-                self.admin_user,
-                reverse("forsendelsesportal:batch_send", kwargs=params),
-                {"success_url": "/foobar"},
-                **params,
-            )
-            mock_send.assert_called()
-            self.assertEqual(response.status_code, 302)
-            self.assertEqual(response.headers["Location"], "/foobar")

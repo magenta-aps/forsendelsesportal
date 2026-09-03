@@ -227,6 +227,10 @@ msgid "Send til E-boks"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/document/operations.html
+msgid "Vis"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/document/operations.html
 msgid "Download PDF"
 msgstr ""
 

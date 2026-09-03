@@ -4,8 +4,10 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any, Dict, Tuple
 
+from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import File
+from django.core.management import call_command
 from django.http import (
     Http404,
     HttpResponse,
@@ -136,6 +138,24 @@ class ViewTestMixin:
         cls.admin_user = User.objects.create(username="admin", is_superuser=True)
         cls.admin_user.is_verified = lambda: True
 
+        call_command("create_groups")
+
+        cls.reader_user = User.objects.create(username="reader")
+        cls.reader_user.groups.add(Group.objects.get(name="reader"))
+        cls.reader_user.is_verified = lambda: True
+
+        cls.caseworker_user = User.objects.create(username="caseworker")
+        cls.caseworker_user.groups.add(Group.objects.get(name="caseworker"))
+        cls.caseworker_user.is_verified = lambda: True
+
+        cls.editor_user = User.objects.create(username="editor")
+        cls.editor_user.groups.add(Group.objects.get(name="editor"))
+        cls.editor_user.is_verified = lambda: True
+
+        cls.administrator_user = User.objects.create(username="administrator")
+        cls.administrator_user.groups.add(Group.objects.get(name="administrator"))
+        cls.administrator_user.is_verified = lambda: True
+
     def view(
         self,
         user: User,
@@ -180,7 +200,12 @@ class ViewTestMixin:
         request.user = user
         view = self.view_class()
         view.setup(request, **params)
-        response = view.dispatch(request, **data)
+        try:
+            response = view.dispatch(request, **data)
+        except Http404:
+            response = HttpResponseNotFound()
+        except PermissionDenied:
+            response = HttpResponseForbidden()
         return view, response
 
     @staticmethod

@@ -131,6 +131,10 @@ class Template(models.Model):
             odt_out_dir.cleanup()  # Remove odt files and temp dir
         return pdf_out_dir, pdf_mapping
 
+    @property
+    def version_count(self) -> int:
+        return self.history.count()
+
 
 class UserInputFieldQuerySet(QuerySet):
     pass
@@ -310,7 +314,7 @@ class Document(models.Model):
             return f"Returopgørelse {year}"
         raise ValueError(f"Document type '{document_type}' is not a valid DocumentType")
 
-    def update_from_data(self):
+    def update_from_data(self) -> "Tuple[Document, bool]":
         # Should query data sources, and if there is updated data
         # (compared to when the current version was generated),
         # generate a new PDF and save a new version of the Document
@@ -364,8 +368,9 @@ class Document(models.Model):
                 )
                 new_document.set_document(pdf_path)
                 new_document.save()
-                return new_document
-        return self
+                return new_document, True
+        else:
+            return self, False
 
     def send(self, client: EboksClient | None = None):
         # Send document to eboks, update status

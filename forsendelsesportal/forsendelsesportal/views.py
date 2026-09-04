@@ -107,6 +107,16 @@ class TemplateDetailView(
             .order_by("-annotated_index")
         )
 
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        logger.info(
+            f"User '{self.request.user.username}' updated template {self.object.pk} "
+            f"({self.object.document_type.label}) to version "
+            f"{self.object.version_count} "
+            f"(file {settings.MEDIA_ROOT}/{self.object.template_file.name})"
+        )
+        return response
+
     def get_success_url(self):
         return reverse(
             "forsendelsesportal:template_detail", kwargs={"pk": self.object.pk}
@@ -123,20 +133,37 @@ class TemplateDownloadView(LoginRequiredMixin, PermissionRequiredMixin, BaseDeta
             # latest version
             file = self.object.template_file
             filename = ".".join((str(self.object.document_type.label), "odt"))
+            int_version = self.object.version_count
         else:
             # older version
             try:
                 int_version = int(version)
             except ValueError:
-                return HttpResponseBadRequest("Invalid version number")
+                int_version = 0
             if int_version < 1:
+                logger.info(
+                    f"User '{self.request.user.username}' attempted to downloaded "
+                    f"template {self.object.pk} ({self.object.document_type.label}) "
+                    f"version {version}, but no such version exists"
+                )
                 return HttpResponseBadRequest("Invalid version number")
             try:
-                filepath = Path(settings.MEDIA_ROOT) / self.object.path(int(version))
+                filepath = Path(settings.MEDIA_ROOT) / self.object.path(int_version)
             except IndexError:
+                logger.info(
+                    f"User '{self.request.user.username}' attempted to downloaded "
+                    f"template {self.object.pk} ({self.object.document_type.label}) "
+                    f"version {version}, but no such version exists"
+                )
                 return HttpResponseBadRequest("Invalid version number")
             file = File(open(filepath, "rb"))
             filename = ".".join((str(self.object.document_type.label), version, "odt"))
+
+        logger.info(
+            f"User '{self.request.user.username}' downloaded template {self.object.pk} "
+            f"({self.object.document_type.label}) version {int_version} "
+            f"(file {settings.MEDIA_ROOT}/{self.object.template_file.name})"
+        )
 
         return FileResponse(
             streaming_content=file, filename=filename, as_attachment=True
@@ -325,6 +352,11 @@ class DocumentDownloadView(LoginRequiredMixin, PermissionRequiredMixin, BaseDeta
             file = File(open(filepath, "rb"))
         as_attachment: bool = self.request.GET.get("download", "true") in ("true", "1")
         filename = f"{self.object.pk}_{version}.pdf"
+        logger.info(
+            f"User '{self.request.user.username}' downloaded document "
+            f"{self.object.pk} version {version} "
+            f"(file {settings.MEDIA_ROOT}/{file.name})"
+        )
         return FileResponse(
             streaming_content=file, filename=filename, as_attachment=as_attachment
         )
@@ -340,6 +372,10 @@ class DocumentSendView(
     def form_valid(self, form):
         document: Document = self.get_object()
         document.save_status(DocumentStatus.QUEUED)
+        logger.info(
+            f"User '{self.request.user.username}' put document "
+            f"{document.pk} in eboks send queue"
+        )
         return redirect(form.cleaned_data["success_url"])
 
 
@@ -372,7 +408,22 @@ class DocumentCreateSingleView(
                 .first()
             )
             if existing_document is not None:
-                document = existing_document.update_from_data()
+                document, updated = existing_document.update_from_data()
+
+                if updated:
+                    logger.info(
+                        f"User '{self.request.user.username}' updated document "
+                        f"{existing_document.pk} from base data "
+                        f"(type={template_type}, recipient_id={recipient_id}, "
+                        f"tax_year={tax_year}), resulting in document {document.pk}"
+                    )
+                else:
+                    logger.info(
+                        f"User '{self.request.user.username}' requested update of "
+                        f"document {existing_document.pk} from base data "
+                        f"(type={template_type}, recipient_id={recipient_id}, "
+                        f"tax_year={tax_year}), but document was already up to date"
+                    )
                 return redirect(
                     reverse(
                         "forsendelsesportal:document_view",
@@ -400,10 +451,21 @@ class DocumentCreateSingleView(
 
             batch.create_documents(contexts={recipient_id: context}, tax_year=tax_year)
             document_id = batch.document_set.values_list("pk", flat=True)[0]
+
+            logger.info(
+                f"User '{self.request.user.username}' generated new document "
+                f"{document_id} from base data (type={template_type}, "
+                f"recipient_id={recipient_id}, tax_year={tax_year})"
+            )
             return redirect(
                 reverse("forsendelsesportal:document_view", kwargs={"pk": document_id})
             )
         except Exception as e:
+            logger.info(
+                f"User '{self.request.user.username}' tried to generate document "
+                f"from base data (type={template_type}, recipient_id={recipient_id}, "
+                f"tax_year={tax_year}), but got exception"
+            )
             logger.exception(e)
             return show_error(self.request, str(e))
 

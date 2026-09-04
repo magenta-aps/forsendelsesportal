@@ -37,6 +37,7 @@ if not DEBUG:
 
 TWO_FACTOR_LOGIN_TIMEOUT = 0  # Never timeout
 TWO_FACTOR_REMEMBER_COOKIE_AGE = 30 * 24 * 60 * 60  # Re-authenticate once per month
+OTP_TOTP_THROTTLE_FACTOR = 3
 BYPASS_2FA = bool(strtobool(os.environ.get("BYPASS_2FA", "False")))
 REQUIRE_2FA = bool(strtobool(os.environ.get("REQUIRE_2FA", "True")))
 LOGIN_REDIRECT_URL = "/"  # reverse_lazy("forsendelsesportal:root")

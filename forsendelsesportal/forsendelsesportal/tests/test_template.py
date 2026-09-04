@@ -109,31 +109,39 @@ class TemplateDetailViewTest(TemplateTestMixin, ViewTestMixin, TestCase):
         )
 
     def test_upload(self):
-        old_version_count = self.template1.history.count()
-        params = {"pk": self.template1.pk}
-        data = {
-            "template_file": SimpleUploadedFile(
-                name="new.odt",
-                content=b"Ny version",
-                content_type="application/vnd.oasis.opendocument.text",
+        with patch("forsendelsesportal.views.logger.info") as mock_log:
+            old_version_count = self.template1.history.count()
+            params = {"pk": self.template1.pk}
+            data = {
+                "template_file": SimpleUploadedFile(
+                    name="new.odt",
+                    content=b"Ny version",
+                    content_type="application/vnd.oasis.opendocument.text",
+                )
+            }
+            view, response = self.request_post(
+                self.admin_user,
+                reverse("forsendelsesportal:template_detail", kwargs=params),
+                data,
+                **params,
             )
-        }
-        view, response = self.request_post(
-            self.admin_user,
-            reverse("forsendelsesportal:template_detail", kwargs=params),
-            data,
-            **params,
-        )
-        self.assertEqual(self.template1.history.count(), old_version_count + 1)
-        new_version = self.template1.history.order_by("-history_date").first()
-        new_path = Path(settings.MEDIA_ROOT) / new_version.template_file
-        contents = new_path.read_bytes()
-        self.assertEqual(contents, b"Ny version")
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(
-            response.headers["Location"],
-            reverse("forsendelsesportal:template_detail", kwargs=params),
-        )
+            self.template1.refresh_from_db()
+            self.assertEqual(self.template1.version_count, old_version_count + 1)
+            new_version = self.template1.history.order_by("-history_date").first()
+            new_path = Path(settings.MEDIA_ROOT) / new_version.template_file
+            contents = new_path.read_bytes()
+            self.assertEqual(contents, b"Ny version")
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(
+                response.headers["Location"],
+                reverse("forsendelsesportal:template_detail", kwargs=params),
+            )
+            mock_log.assert_called_with(
+                f"User 'admin' updated template {self.template1.pk} "
+                f"({self.template1.document_type.label}) to version "
+                f"{old_version_count + 1} (file {settings.MEDIA_ROOT}/"
+                f"{self.template1.template_file.name})"
+            )
 
 
 class TemplateDownloadViewTest(
@@ -142,72 +150,82 @@ class TemplateDownloadViewTest(
     view_class = TemplateDownloadView
 
     def test_download_current(self):
-        params = {"pk": self.template1.pk}
-        view, response = self.request_get(
-            self.admin_user,
-            reverse("forsendelsesportal:template_download", kwargs=params),
-            kwargs=params,
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertIsInstance(response, FileResponse)
-        self.assertEqual(
-            response.headers["Content-Type"], "application/vnd.oasis.opendocument.text"
-        )
-        with self.template1.template_file.open() as fp:
-            known_contents = fp.read()
+        with patch("forsendelsesportal.views.logger.info") as mock_log:
+            params = {"pk": self.template1.pk}
+            view, response = self.request_get(
+                self.admin_user,
+                reverse("forsendelsesportal:template_download", kwargs=params),
+                kwargs=params,
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertIsInstance(response, FileResponse)
+            self.assertEqual(
+                response.headers["Content-Type"],
+                "application/vnd.oasis.opendocument.text",
+            )
+            with self.template1.template_file.open() as fp:
+                known_contents = fp.read()
 
-        downloaded_contents = next(response.streaming_content)
-        self.assertEqual(downloaded_contents, known_contents)
+            downloaded_contents = next(response.streaming_content)
+            self.assertEqual(downloaded_contents, known_contents)
+
+            mock_log.assert_called_with(
+                f"User 'admin' downloaded template {self.template1.pk} "
+                f"({self.template1.document_type.label}) version 3 "
+                f"(file {settings.MEDIA_ROOT}/{self.template1.template_file.name})"
+            )
 
     def test_download_version(self):
-        params = {"pk": self.template1.pk}
-        view, response = self.request_get(
-            self.admin_user,
-            reverse("forsendelsesportal:template_download", kwargs=params)
-            + "?version=1",
-            kwargs=params,
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertIsInstance(response, FileResponse)
-        self.assertEqual(
-            response.headers["Content-Type"], "application/vnd.oasis.opendocument.text"
-        )
-        template_path = (
-            Path(settings.MEDIA_ROOT)
-            / self.template1.history.order_by("history_date")[0].template_file
-        )
-        known_contents = template_path.read_bytes()
-        downloaded_contents = next(response.streaming_content)
-        self.assertEqual(downloaded_contents, known_contents)
+        with patch("forsendelsesportal.views.logger.info") as mock_log:
+            params = {"pk": self.template1.pk}
+            view, response = self.request_get(
+                self.admin_user,
+                reverse("forsendelsesportal:template_download", kwargs=params)
+                + "?version=1",
+                kwargs=params,
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertIsInstance(response, FileResponse)
+            self.assertEqual(
+                response.headers["Content-Type"],
+                "application/vnd.oasis.opendocument.text",
+            )
+            template_path = (
+                Path(settings.MEDIA_ROOT)
+                / self.template1.history.order_by("history_date")[0].template_file
+            )
+            known_contents = template_path.read_bytes()
+            downloaded_contents = next(response.streaming_content)
+            self.assertEqual(downloaded_contents, known_contents)
+            mock_log.assert_called_with(
+                f"User 'admin' downloaded template {self.template1.pk} "
+                f"({self.template1.document_type.label}) version 1 "
+                f"(file {settings.MEDIA_ROOT}/{self.template1.template_file.name})"
+            )
 
     @parametrize("version", [("0",), ("-1",), ("1000",), ("foo",)])
     def test_download_version_fail_index(self, version):
-        params = {"pk": self.template1.pk}
+        with patch("forsendelsesportal.views.logger.info") as mock_log:
+            params = {"pk": self.template1.pk}
 
-        view, response = self.request_get(
-            self.admin_user,
-            reverse("forsendelsesportal:template_download", kwargs=params),
-            query={"version": version},
-            kwargs=params,
-        )
-        self.assertEqual(response.status_code, 400)
+            view, response = self.request_get(
+                self.admin_user,
+                reverse("forsendelsesportal:template_download", kwargs=params),
+                query={"version": version},
+                kwargs=params,
+            )
+            self.assertEqual(response.status_code, 400)
+            self.assertEqual(response.content, b"Invalid version number")
+            mock_log.assert_called_with(
+                f"User 'admin' attempted to downloaded template {self.template1.pk} "
+                f"({self.template1.document_type.label}) version {version}, "
+                f"but no such version exists"
+            )
 
 
 @override_settings(FIXTURES_FOLDER=TestCase.resources_dir)
 class TemplateRenderFormViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
     view_class = TemplateRenderFormView
-    #
-    # @classmethod
-    # def setUpTestData(cls):
-    #     super().setUpTestData()
-    #     with open(os.path.join(cls.resources_dir, "template.odt"), "rb") as fp:
-    #         cls.template = Template.objects.create(
-    #             type=DocumentType.FINAL_SETTLEMENT,
-    #             template_file=SimpleUploadedFile(
-    #                 "template.odt",
-    #                 fp.read()
-    #             )
-    #         )
 
     def test_get(self):
         params = {"pk": self.template1.pk}

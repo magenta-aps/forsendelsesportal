@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Magenta ApS <info@magenta.dk>
 #
 # SPDX-License-Identifier: MPL-2.0
+import logging
 
 from django.conf import settings
 from django.contrib.auth import REDIRECT_FIELD_NAME, logout
@@ -8,11 +9,15 @@ from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.views import View
 from django.views.generic import RedirectView
+from django_otp.plugins.otp_totp.models import TOTPDevice
 from login.forms import AuthenticationForm, AuthenticationTokenForm
+from login.util import get_request_ip
 from login.view_mixins import LoginRequiredMixin
 from project.util import add_parameters_to_url
 from two_factor.views import LoginView as TwoFactorLoginView
 from two_factor.views import SetupView
+
+logger = logging.getLogger(__name__)
 
 
 class LoginView(TwoFactorLoginView):
@@ -64,6 +69,7 @@ class LoginView(TwoFactorLoginView):
 
     def post(self, request, *args, **kwargs):
         response = super().post(request, *args, **kwargs)
+        self.log_login(request, response)
         if self.back:
             response.set_cookie(
                 "back",
@@ -73,6 +79,40 @@ class LoginView(TwoFactorLoginView):
                 samesite="None",
             )
         return response
+
+    def log_login(self, request, response):
+        ip: str = get_request_ip(request)
+
+        if request.user.is_authenticated:
+            # Successful login
+            username: str = request.user.username
+            logger.info(f"User '{username}' logged in from {ip}")
+
+        else:
+            form = response.context_data["form"]
+            if type(form) is AuthenticationForm and not form.is_valid():
+                # User attempted wrong password
+                username: str = request.POST.get("auth-username")
+                logger.info(
+                    f"User '{username}' failed to log in (wrong password) from {ip}"
+                )
+
+            elif type(form) is AuthenticationTokenForm and not form.is_valid():
+                # User entered wrong 2FA token
+                device: TOTPDevice = response.context_data["device"]
+                username: str = device.user.username
+                throttling_failure_count: int = device.throttling_failure_count
+                logger.info(
+                    f"User '{username}' failed to log in "
+                    f"(wrong 2FA token, failed attempt number "
+                    f"{throttling_failure_count}) from {ip}"
+                )
+
+            else:
+                # We didn't foresee this
+                logger.info(  # pragma: no cover
+                    f"Login failure (form type {type(form)}, valid: {form.is_valid()})"
+                )
 
     def login_django(self, request, *args, **kwargs) -> HttpResponse:
         return super().get(request, *args, **kwargs)
@@ -107,7 +147,10 @@ class TwoFactorSetup(SetupView):
 class LogoutView(RedirectView):
     def get_redirect_url(self, *args, **kwargs):
         if self.request.user.is_authenticated:
+            username: str = self.request.user.username
+            ip: str = get_request_ip(self.request)
             logout(self.request)
+            logger.info(f"User '{username}' logged out from {ip}")
         return settings.LOGOUT_REDIRECT_URL
 
 

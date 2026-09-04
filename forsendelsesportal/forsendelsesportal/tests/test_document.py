@@ -315,17 +315,25 @@ class DocumentDownloadViewTest(
     view_class = DocumentDownloadView
 
     def test_current_version(self):
-        view, response = self.request_get(
-            self.admin_user,
-            reverse(
-                "forsendelsesportal:document_download", kwargs={"pk": self.document1.pk}
-            ),
-            None,
-            {"pk": self.document1.pk},
-        )
-        self.assertIsInstance(response, FileResponse)
-        data: bytes = response.getvalue()
-        self.assertEqual(data, self.document1.document.read())
+        with patch("forsendelsesportal.views.logger.info") as mock_log:
+            view, response = self.request_get(
+                self.admin_user,
+                reverse(
+                    "forsendelsesportal:document_download",
+                    kwargs={"pk": self.document1.pk},
+                ),
+                None,
+                {"pk": self.document1.pk},
+            )
+            self.assertIsInstance(response, FileResponse)
+            data: bytes = response.getvalue()
+            self.assertEqual(data, self.document1.document.read())
+
+            mock_log.assert_called_with(
+                f"User 'admin' downloaded document {self.document1.pk} version "
+                f"{self.document1.version} (file {settings.MEDIA_ROOT}/"
+                f"{self.document1.document.name})"
+            )
 
     def test_older_version(self):
         original_content = self.document1.document.read()
@@ -418,23 +426,34 @@ class DocumentSendViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
         )
 
     def test_post(self):
-        view, response = self.view_post(self.admin_user)
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.headers["Location"], "/foo")
-        self.document1.refresh_from_db()
-        self.assertEqual(self.document1.status, DocumentStatus.QUEUED)
+        with patch("forsendelsesportal.views.logger.info") as mock_log:
+            view, response = self.view_post(self.admin_user)
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.headers["Location"], "/foo")
+            self.document1.refresh_from_db()
+            self.assertEqual(self.document1.status, DocumentStatus.QUEUED)
+            mock_log.assert_called_with(
+                f"User 'admin' put document {self.document1.pk} in eboks send queue"
+            )
 
     def test_access_reader(self):
-        view, response = self.view_post(self.reader_user)
-        self.assertEqual(response.status_code, 403)
-        self.document1.refresh_from_db()
-        self.assertEqual(self.document1.status, DocumentStatus.GENERATED)
+        with patch("forsendelsesportal.views.logger.info") as mock_log:
+            view, response = self.view_post(self.reader_user)
+            self.assertEqual(response.status_code, 403)
+            self.document1.refresh_from_db()
+            self.assertEqual(self.document1.status, DocumentStatus.GENERATED)
+            mock_log.assert_not_called()
 
     def test_access_caseworker(self):
-        view, response = self.view_post(self.caseworker_user)
-        self.assertEqual(response.status_code, 302)
-        self.document1.refresh_from_db()
-        self.assertEqual(self.document1.status, DocumentStatus.QUEUED)
+        with patch("forsendelsesportal.views.logger.info") as mock_log:
+            view, response = self.view_post(self.caseworker_user)
+            self.assertEqual(response.status_code, 302)
+            self.document1.refresh_from_db()
+            self.assertEqual(self.document1.status, DocumentStatus.QUEUED)
+            mock_log.assert_called_with(
+                f"User 'caseworker' put document {self.document1.pk} "
+                f"in eboks send queue"
+            )
 
     def test_access_editor(self):
         view, response = self.view_post(self.editor_user)
@@ -474,6 +493,7 @@ class DocumentCreateSingleViewTest(
             TemporaryDirectory(dir=settings.MEDIA_ROOT) as tmp_dir,
             patch.object(DafoClient, "fetch", return_value=[mock_data]),
             patch.object(EskatClient, "fetch", return_value=[mock_data]),
+            patch("forsendelsesportal.views.logger.info") as mock_log,
         ):
             new_file = Path(tmp_dir) / "template.odt"
             shutil.copy(template_path, new_file)
@@ -493,7 +513,9 @@ class DocumentCreateSingleViewTest(
             )
             self.assertEqual(response.status_code, 302)
             self.assertEqual(DocumentBatch.objects.count() - batch_count, 1)
-            batch = DocumentBatch.objects.order_by("-pk").first()
+            batch: DocumentBatch = DocumentBatch.objects.order_by("-pk").first()
+            self.assertEqual(batch.document_set.count(), 1)
+            document = batch.document_set.first()
             self.assertEqual(
                 response.headers["Location"],
                 reverse(
@@ -501,7 +523,10 @@ class DocumentCreateSingleViewTest(
                     kwargs={"pk": batch.document_set.values("pk").first()["pk"]},
                 ),
             )
-            self.assertEqual(batch.document_set.count(), 1)
+            mock_log.assert_called_with(
+                f"User 'admin' generated new document {document.pk} from base data "
+                f"(type={self.template1.type}, recipient_id=0000000001, tax_year=2026)"
+            )
 
     def view_get(self, user):
         return self.request_get(user, reverse("forsendelsesportal:batch_create_single"))
@@ -564,8 +589,13 @@ class DocumentCreateSingleViewTest(
             validate_recipient_id(id)
 
     def test_show_error(self):
-        with patch.object(
-            DocumentCreateSingleForm, "save", side_effect=Exception("Test error")
+        with (
+            patch.object(
+                DocumentCreateSingleForm,
+                "save",
+                side_effect=Exception("Test error"),
+            ),
+            patch("forsendelsesportal.views.logger.info") as mock_log,
         ):
             view, response = self.request_get(
                 self.admin_user,
@@ -582,6 +612,11 @@ class DocumentCreateSingleViewTest(
             self.assertIsInstance(response, TemplateResponse)
             self.assertEqual(response.status_code, 500)
             self.assertEqual(response.context_data["error_message"], "Test error")
+            mock_log.assert_called_with(
+                f"User 'admin' tried to generate document from base data "
+                f"(type={self.template1.type}, recipient_id=0000000001, "
+                f"tax_year=2026), but got exception"
+            )
 
     def test_document_already_exists_redirect(self):
 
@@ -610,6 +645,7 @@ class DocumentCreateSingleViewTest(
             TemporaryDirectory(dir=settings.MEDIA_ROOT),
             patch.object(DafoClient, "fetch", return_value=[mock_data]),
             patch.object(EskatClient, "fetch", return_value=[mock_data]),
+            patch("forsendelsesportal.views.logger.info") as mock_log,
         ):
             view, response = self.request_get(
                 self.admin_user,
@@ -631,12 +667,17 @@ class DocumentCreateSingleViewTest(
                     kwargs={"pk": document1.pk},
                 ),
             )
+            mock_log.assert_called_with(
+                f"User 'admin' requested update of document {document1.pk} from base "
+                f"data (type={self.template1.type}, recipient_id=0000000001, "
+                f"tax_year=2026), but document was already up to date"
+            )
 
     def test_document_already_exists_not_up_to_date(self):
         tax_report = self.get_taxreport("0000000001", 2026)
 
         # Create a preexisting document with an older timestamp
-        Document.objects.create(
+        document1 = Document.objects.create(
             status=DocumentStatus.GENERATED,
             document=File(BytesIO(b"This is a test"), name="test.pdf"),
             batch=self.documentbatch1,
@@ -667,6 +708,7 @@ class DocumentCreateSingleViewTest(
             TemporaryDirectory(dir=settings.MEDIA_ROOT) as tmp_dir,
             patch.object(DafoClient, "fetch", return_value=[mock_data]),
             patch.object(EskatClient, "fetch", return_value=[mock_data]),
+            patch("forsendelsesportal.views.logger.info") as mock_log,
         ):
             new_file = Path(tmp_dir) / "template.odt"
             shutil.copy(template_path, new_file)
@@ -709,6 +751,11 @@ class DocumentCreateSingleViewTest(
                 batch__template__type=self.documentbatch1.template.type,
             ).count()
             self.assertEqual(new_documents_count - documents_count, 1)
+            mock_log.assert_called_with(
+                f"User 'admin' updated document {document1.pk} from base data "
+                f"(type={self.template1.type}, recipient_id=0000000001, "
+                f"tax_year=2026), resulting in document {document2.pk}"
+            )
 
 
 class EboksMessageListViewTest(ViewTestMixin, DocumentTestMixin, TestCase):

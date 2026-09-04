@@ -248,7 +248,7 @@ class DocumentGetTest(EskatTestMixin, DocumentTestMixin, TestCase):
 
     def test_get_with_no_update(self):
         with patch.object(Document, "update_from_data") as mock_update:
-            mock_update.return_value = self.document1
+            mock_update.return_value = self.document1, False
             api = DocumentAPI()
             response = api.get(
                 DocumentQuerySchema(

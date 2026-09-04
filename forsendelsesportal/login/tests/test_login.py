@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MPL-2.0
 from binascii import unhexlify
 from http import HTTPStatus
+from unittest.mock import patch
 from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup
@@ -23,7 +24,7 @@ def totp_str(key):
     return str(totp(key)).zfill(totp_digits())
 
 
-class LoginTest(TestCase):
+class LoginTestMixin(TestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -50,8 +51,22 @@ class LoginGeneralTest(TestCase):
         self.assertNotIn("_auth_user_id", dict(self.client.session).keys())
 
 
+class LoginTest(LoginTestMixin, TestCase):
+    def test_logging_successful_login(self):
+        with patch("login.views.logger.info") as mock_log:
+            self.client.post(
+                reverse("login:login"),
+                {
+                    "auth-username": "test",
+                    "auth-password": "test",
+                    "login_view-current_step": "auth",
+                },
+            )
+            mock_log.assert_called_with("User 'test' logged in from 127.0.0.1")
+
+
 @override_settings(BYPASS_2FA=False, REQUIRE_2FA=True, LANGUAGE_CODE="da-dk")
-class Django2FaLoginTest(LoginTest):
+class Django2FaLoginTest(LoginTestMixin, TestCase):
 
     def test_redirect_to_login_needs_2fa(self):
         self.client.force_login(self.staff_user)
@@ -69,41 +84,51 @@ class Django2FaLoginTest(LoginTest):
         self.assertEqual(context["user_twofactor_enabled"], False)
 
     def test_django_login_form(self):
-        response = self.client.post(
-            reverse("login:login"),
-            {
-                "auth-username": "test",
-                "auth-password": "test",
-                "login_view-current_step": "auth",
-            },
-        )
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.headers["Location"], "/")
-        response = self.client.get(reverse("login:login") + "?back=/foobar")
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.headers["Location"], "/foobar")
+        with patch("login.views.logger.info") as mock_log:
+            response = self.client.post(
+                reverse("login:login"),
+                {
+                    "auth-username": "test",
+                    "auth-password": "test",
+                    "login_view-current_step": "auth",
+                },
+            )
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.headers["Location"], "/")
+            response = self.client.get(reverse("login:login") + "?back=/foobar")
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.headers["Location"], "/foobar")
+            mock_log.assert_called_with("User 'test' logged in from 127.0.0.1")
 
     @override_settings()
     def test_django_login_form_incorrect(self):
-        self.client.get(reverse("login:login"))
-        response = self.client.post(
-            reverse("login:login"),
-            {
-                "auth-username": "test",
-                "auth-password": "incorrect",
-                "login_view-current_step": "auth",
-            },
-        )
-        self.assertEqual(response.status_code, 200)
-        soup = BeautifulSoup(response.content, "html.parser")
-        alert = soup.find(class_="alert")
-        self.assertIsNotNone(alert)
-        self.assertIn("Indtast venligst korrekt brugernavn og adgangskode", str(alert))
+        with patch("login.views.logger.info") as mock_log:
+            self.client.get(reverse("login:login"))
+            response = self.client.post(
+                reverse("login:login"),
+                {
+                    "auth-username": "test",
+                    "auth-password": "incorrect",
+                    "login_view-current_step": "auth",
+                },
+            )
+            self.assertEqual(response.status_code, 200)
+            soup = BeautifulSoup(response.content, "html.parser")
+            alert = soup.find(class_="alert")
+            self.assertIsNotNone(alert)
+            self.assertIn(
+                "Indtast venligst korrekt brugernavn og adgangskode", str(alert)
+            )
+            mock_log.assert_called_with(
+                "User 'test' failed to log in (wrong password) from 127.0.0.1"
+            )
 
     def test_django_logout_redirect(self):
-        self.client.login(username="test", password="test")
-        response = self.client.get(reverse("login:logout"))
-        self.assertEqual(response.headers["Location"], settings.LOGOUT_REDIRECT_URL)
+        with patch("login.views.logger.info") as mock_log:
+            self.client.login(username="test", password="test")
+            response = self.client.get(reverse("login:logout"))
+            self.assertEqual(response.headers["Location"], settings.LOGOUT_REDIRECT_URL)
+            mock_log.assert_called_with("User 'test' logged out from 127.0.0.1")
 
     def test_django_login_back(self):
         self.client.cookies["back"] = "/foobar"
@@ -134,38 +159,50 @@ class Django2FaLoginTest(LoginTest):
         self.assertEqual(response.headers["Location"], "/foobaz")
 
     def test_token_step(self):
-        device = self.staff_user.totpdevice_set.create(name="default", key=random_hex())
-        data = {
-            "auth-username": "test",
-            "auth-password": "test",
-            "login_view-current_step": "auth",
-        }
-        response = self.client.post(reverse("login:login"), data)
-        self.assertContains(response, "Kode")
+        with patch("login.views.logger.info") as mock_log:
+            device = self.staff_user.totpdevice_set.create(
+                name="default", key=random_hex()
+            )
+            data = {
+                "auth-username": "test",
+                "auth-password": "test",
+                "login_view-current_step": "auth",
+            }
+            response = self.client.post(reverse("login:login"), data)
+            self.assertContains(response, "Kode")
+            mock_log.assert_called_with(
+                "User 'test' failed to log in "
+                "(wrong 2FA token, failed attempt number 0) from 127.0.0.1"
+            )
 
-        data = {
-            "token-otp_token": "123456",
-            "login_view-current_step": "token",
-        }
-        response = self.client.post(reverse("login:login"), data)
-        self.assertEqual(
-            response.context_data["wizard"]["form"].errors,
-            {
-                "__all__": [
-                    "Invalid token. Please make sure you have entered it correctly."
-                ]
-            },
-        )
+            data = {
+                "token-otp_token": "123456",
+                "login_view-current_step": "token",
+            }
+            response = self.client.post(reverse("login:login"), data)
+            self.assertEqual(
+                response.context_data["wizard"]["form"].errors,
+                {
+                    "__all__": [
+                        "Invalid token. Please make sure you have entered it correctly."
+                    ]
+                },
+            )
+            mock_log.assert_called_with(
+                "User 'test' failed to log in "
+                "(wrong 2FA token, failed attempt number 1) from 127.0.0.1"
+            )
 
-        data = {
-            "token-otp_token": totp_str(device.bin_key),
-            "login_view-current_step": "token",
-        }
-        device.throttle_reset()
+            data = {
+                "token-otp_token": totp_str(device.bin_key),
+                "login_view-current_step": "token",
+            }
+            device.throttle_reset()
 
-        response = self.client.post(reverse("login:login"), data)
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.headers["Location"], "/")
+            response = self.client.post(reverse("login:login"), data)
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.headers["Location"], "/")
+            mock_log.assert_called_with("User 'test' logged in from 127.0.0.1")
 
     @override_settings(BYPASS_2FA=True)
     def test_bypass_token_step(self):
@@ -237,37 +274,46 @@ class TestView(LoginRequiredMixin):
         return HttpResponse(b"response")
 
 
-class LoginApiKeyTest(LoginTest):
+class LoginApiKeyTest(LoginTestMixin, TestCase):
 
     def test_login_apikey_fail_no_such_user(self):
-        # User with api_key will be redirected if no such user exists in db
-        response = self.client.get(
-            reverse("login:login_test") + "?" + urlencode({"api_key": "test1234"})
-        )
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(
-            response.headers["Location"], reverse("login:login") + "?next=/login/test"
-        )
+        with patch("login.view_mixins.logger.info") as mock_log:
+            # User with api_key will be redirected if no such user exists in db
+            response = self.client.get(
+                reverse("login:login_test") + "?" + urlencode({"api_key": "test1234"})
+            )
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(
+                response.headers["Location"],
+                reverse("login:login") + "?next=/login/test",
+            )
+            mock_log.assert_called_with(
+                "User failed to log in with api key from 127.0.0.1"
+            )
 
     def test_login_apikey_fail_wrong_key(self):
-        self.staff_user.api_key_hash = make_password("test1234")
-        self.staff_user.needs_totp = False
-        self.staff_user.save()
+        with patch("login.view_mixins.logger.info") as mock_log:
+            self.staff_user.api_key_hash = make_password("test1234")
+            self.staff_user.needs_totp = False
+            self.staff_user.save()
 
-        # User with api_key will be redirected if no such user exists in db
-        response = self.client.get(
-            reverse("login:login_test") + "?" + urlencode({"api_key": "test1235"})
-        )
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(
-            response.headers["Location"],
-            reverse("login:login")
-            + "?"
-            + urlencode(
-                {"next": "/login/test"},
-                safe="/",
-            ),
-        )
+            # User with api_key will be redirected if no such user exists in db
+            response = self.client.get(
+                reverse("login:login_test") + "?" + urlencode({"api_key": "test1235"})
+            )
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(
+                response.headers["Location"],
+                reverse("login:login")
+                + "?"
+                + urlencode(
+                    {"next": "/login/test"},
+                    safe="/",
+                ),
+            )
+            mock_log.assert_called_with(
+                "User failed to log in with api key from 127.0.0.1"
+            )
 
     def test_login_apikey_fail_wrong_key_omits_apikey(self):
         self.staff_user.api_key_hash = make_password("test1234")
@@ -295,25 +341,31 @@ class LoginApiKeyTest(LoginTest):
         )
 
     def test_login_apikey_success(self):
-        self.staff_user.api_key_hash = make_password("test1234")
-        self.staff_user.needs_totp = False
-        self.staff_user.save()
+        with patch("login.view_mixins.logger.info") as mock_log:
+            self.staff_user.api_key_hash = make_password("test1234")
+            self.staff_user.needs_totp = False
+            self.staff_user.save()
 
-        # User without session or api_key will be redirected
-        response = self.client.get(reverse("login:login_test"))
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(
-            response.headers["Location"], reverse("login:login") + "?next=/login/test"
-        )
+            # User without session or api_key will be redirected
+            response = self.client.get(reverse("login:login_test"))
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(
+                response.headers["Location"],
+                reverse("login:login") + "?next=/login/test",
+            )
 
-        # User with api_key will be accepted
-        response = self.client.get(
-            reverse("login:login_test") + "?" + urlencode({"api_key": "test1234"})
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.content, b"logged in")
+            # User with api_key will be accepted
+            response = self.client.get(
+                reverse("login:login_test") + "?" + urlencode({"api_key": "test1234"})
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.content, b"logged in")
 
-        # User authentication is stored in session
-        response = self.client.get(reverse("login:login_test"))
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.content, b"logged in")
+            # User authentication is stored in session
+            response = self.client.get(reverse("login:login_test"))
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.content, b"logged in")
+
+            mock_log.assert_called_with(
+                "User 'test' logged in with api key from 127.0.0.1"
+            )

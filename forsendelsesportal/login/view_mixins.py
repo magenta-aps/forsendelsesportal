@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Magenta ApS <info@magenta.dk>
 #
 # SPDX-License-Identifier: MPL-2.0
+import logging
 from urllib.parse import parse_qs, urlencode
 
 from django.conf import settings
@@ -11,7 +12,10 @@ from django.contrib.auth.models import AnonymousUser
 from django.template.response import TemplateResponse
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from login.models import User
+from login.util import get_request_ip
 from project.util import omit
+
+logger = logging.getLogger(__name__)
 
 
 class LoginRequiredMixin(DjangoLoginRequiredMixin):
@@ -38,8 +42,8 @@ class LoginRequiredMixin(DjangoLoginRequiredMixin):
 
     def dispatch(self, request, *args, **kwargs):
 
-        api_key = request.GET.get(LoginRequiredMixin.API_KEY)
-        if api_key:
+        api_key: str | None = request.GET.get(LoginRequiredMixin.API_KEY)
+        if api_key is not None:
             for user in User.objects.filter(api_key_hash__isnull=False):
                 if check_password(api_key, user.api_key_hash):
                     auth_login(request, user)
@@ -50,6 +54,15 @@ class LoginRequiredMixin(DjangoLoginRequiredMixin):
             query_dict = omit(parse_qs(query_string), LoginRequiredMixin.API_KEY)
             encoded = urlencode(query_dict, safe="/", doseq=True)
             request.META["QUERY_STRING"] = encoded
+            if request.user.is_authenticated:
+                logger.info(
+                    f"User '{request.user.username}' logged in with api "
+                    f"key from {get_request_ip(request)}"
+                )
+            else:
+                logger.info(
+                    f"User failed to log in with api key from {get_request_ip(request)}"
+                )
 
         self.user: User = request.user
         if (
@@ -59,5 +72,10 @@ class LoginRequiredMixin(DjangoLoginRequiredMixin):
             and getattr(self.user, "needs_totp", True)
             and not self.user.is_verified()
         ):
+            logger.info(
+                f"User '{self.user.username}' is logged in, but needs 2FA auth"
+                f" from {get_request_ip(request)}"
+            )
             return self.two_factor_setup_required
-        return super().dispatch(request, *args, **kwargs)
+        else:
+            return super().dispatch(request, *args, **kwargs)

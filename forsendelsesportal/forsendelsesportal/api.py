@@ -245,7 +245,7 @@ class DocumentAPI:
         document = self.get_document(query)
         if document is None:
             raise Http404
-        document = document.update_from_data()
+        document, updated = document.update_from_data()
         return FileResponse(
             document.document.open("rb"),
             as_attachment=True,

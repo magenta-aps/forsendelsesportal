@@ -16,9 +16,9 @@ RUN mkdir /app && \
     mkdir -p /storage && \
     mkdir -p /tmp/storage-test && \
     #gid/uid from salt
-    groupadd --gid 75200 --system forsendelsesportal && \
+    groupadd --gid 75210 --system forsendelsesportal && \
     groupadd --gid 75100 --system certificate_exporter && \
-    useradd --uid 75200 --no-log-init --create-home --system --gid forsendelsesportal --groups certificate_exporter forsendelsesportal && \
+    useradd --uid 75210 --no-log-init --create-home --system --gid forsendelsesportal --groups certificate_exporter forsendelsesportal && \
     chown -R forsendelsesportal:forsendelsesportal /static /storage /tmp/storage-test
 
 # libreoffice directories
@@ -53,7 +53,7 @@ ENV COMMIT_TAG=${COMMIT_TAG:-HEAD}
 COPY ./docker/entrypoint.sh /entrypoint.sh
 COPY --chown=forsendelsesportal:forsendelsesportal ./forsendelsesportal /app
 RUN chown forsendelsesportal:forsendelsesportal /app
-USER 75200
+USER 75210
 EXPOSE 8000
 ENTRYPOINT ["/entrypoint.sh"]
 WORKDIR /app

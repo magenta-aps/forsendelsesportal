@@ -19,7 +19,7 @@ services:
       - default
 
   forsendelsesportal-init:
-    user: "75200:1000"  # Override in docker-compose.override.yml if your local user is different
+    user: "75210:1000"  # Override in docker-compose.override.yml if your local user is different
     container_name: forsendelsesportal-init
     image: forsendelsesportal:latest
     build:
@@ -52,7 +52,7 @@ services:
       - database
 
   forsendelsesportal-web:
-    user: "75200:1000"  # Override in docker-compose.override.yml if your local user is different
+    user: "75210:1000"  # Override in docker-compose.override.yml if your local user is different
     container_name: forsendelsesportal-web
     image: forsendelsesportal:latest
     read_only: true
@@ -98,7 +98,7 @@ services:
       - database
 
   forsendelsesportal-cron:
-    user: "75200:1000"  # Override in docker-compose.override.yml if your local user is different
+    user: "75210:1000"  # Override in docker-compose.override.yml if your local user is different
     container_name: forsendelsesportal-cron
     image: forsendelsesportal:latest
     read_only: true

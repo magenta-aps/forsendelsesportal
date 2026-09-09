@@ -59,7 +59,7 @@ class EboksClient:
         verify,
         client_id: str,
         system_id: str,
-        host: str,
+        base_url: str,
         timeout=60,
     ):
         if client_certificate is None or not os.path.isfile(client_certificate):
@@ -73,9 +73,9 @@ class EboksClient:
             )
         self.client_id = client_id
         self.system_id = str(system_id)
-        self.host = host
+        self.base_url = base_url
         self.timeout = timeout
-        self.url_with_prefix = urljoin(self.host, "/int/rest/srv.svc/")
+        self.url_with_prefix = urljoin(self.base_url, "/int/rest/srv.svc/")
         self.verify = verify
         self.client_certificate = client_certificate
         self.client_certificate_key = client_certificate_key
@@ -104,7 +104,7 @@ class EboksClient:
             verify=eboks_settings["verify"],
             client_id=eboks_settings["client_id"],
             system_id=eboks_settings["system_id"],
-            host=eboks_settings["host"],
+            base_url=eboks_settings["base_url"],
         )
 
     def _make_request(
@@ -120,11 +120,11 @@ class EboksClient:
         return response
 
     def get_client_info(self):
-        url = urljoin(self.host, f"/rest/client/{self.client_id}/")
+        url = urljoin(self.base_url, f"/rest/client/{self.client_id}/")
         return self._make_request(url=url)
 
     def get_recipient_status(self, message_ids):
-        url = urljoin(self.host, f"/rest/messages/{self.client_id}/")
+        url = urljoin(self.base_url, f"/rest/messages/{self.client_id}/")
         return self._make_request(url=url, params={"message_id": message_ids})
 
     def generate_message_id(self):

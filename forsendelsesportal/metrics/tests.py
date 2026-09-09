@@ -4,7 +4,7 @@
 from unittest.mock import MagicMock, patch
 
 from django.test import TestCase, override_settings
-from requests import HTTPError
+from requests import HTTPError, Response
 from requests.exceptions import ConnectTimeout, ReadTimeout, SSLError, TooManyRedirects
 
 from forsendelsesportal.clients.dafo import DafoClient
@@ -95,18 +95,16 @@ class MetricsTest(TestCase):
 
     @override_settings(EBOKS=EboksTestMixin.test_settings())
     def test_health_check_eboks(self):
-        with patch.object(
-            EboksClient,
-            "_make_request",
-            return_value={"foo": "bar"},
-        ):
+        response = Response()
+        response._content = b'{"foo": "bar"}'
+        with patch.object(EboksClient, "request", return_value=response):
             resp = self.client.get("/metrics/health/eboks")
             self.assertEqual(resp.status_code, 200)
             self.assertEqual(resp.content, b"OK")
 
     @override_settings(EBOKS=EboksTestMixin.test_settings())
     def test_health_check_eboks_exception(self):
-        with patch.object(EboksClient, "_make_request") as mock_get:
+        with patch.object(EboksClient, "request") as mock_get:
             for exception_class in (
                 HTTPError,
                 SSLError,

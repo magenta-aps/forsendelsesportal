@@ -453,9 +453,7 @@ class ClientInfoTest(EboksTestMixin, DocumentTestMixin, TestCase):
     def test_get_client_info_success(self, mock_request):
         mock_request.side_effect = self.mock_request()
         client = EboksClient.from_settings()
-        response = client.get_client_info()
-        self.assertEqual(response.status_code, 200)
-        client_info = response.json()
+        client_info = client.get_client_info()
         self.assertIsInstance(client_info, dict)
         self.assertEqual(client_info["name"], "TestSystem")
         self.assertEqual(client_info["organisational_path"], "test/testsystem")

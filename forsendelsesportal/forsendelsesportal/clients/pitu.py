@@ -20,6 +20,7 @@ class PituClient(DataClient):
         base_url=None,
         root_ca=True,
         timeout=60,
+        **kwargs,
     ):
         self.client_header = client_header
         self.cert = (certificate, private_key)
@@ -30,6 +31,7 @@ class PituClient(DataClient):
         self.session.cert = self.cert
         self.session.verify = self.root_ca
         self.session.headers.update({"Uxp-Client": client_header})
+        self.options = kwargs
 
     def __enter__(self):
         return self

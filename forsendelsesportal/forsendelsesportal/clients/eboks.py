@@ -2,6 +2,7 @@ import os
 import time
 from base64 import b64encode
 from functools import cached_property
+from typing import Any, Dict, List
 from urllib.parse import urljoin
 from uuid import uuid4
 
@@ -9,7 +10,7 @@ import requests
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from lxml.etree import Element, tostring
-from requests import RequestException
+from requests import RequestException, Response, Session
 
 
 class EboksMessageType:
@@ -87,7 +88,7 @@ class EboksClient:
         self.session.close()
 
     @cached_property
-    def session(self):
+    def session(self) -> Session:
         session = requests.session()
         session.cert = (self.client_certificate, self.client_certificate_key)
         if self.verify:
@@ -107,25 +108,27 @@ class EboksClient:
             base_url=eboks_settings["base_url"],
         )
 
-    def _make_request(
+    def request(
         self,
         url: str,
         method: str = "GET",
         params=None,
         data: bytes | None = None,
         timeout: int = 60,
-    ):
-        response = self.session.request(method, url, params, data, timeout=timeout)
+    ) -> Response:
+        response: Response = self.session.request(
+            method, url, params, data, timeout=timeout
+        )
         response.raise_for_status()
         return response
 
-    def get_client_info(self):
+    def get_client_info(self) -> Dict[str, Any]:
         url = urljoin(self.base_url, f"/rest/client/{self.client_id}/")
-        return self._make_request(url=url)
+        return self.request(url=url).json()
 
-    def get_recipient_status(self, message_ids):
+    def get_recipient_status(self, message_ids) -> List[Dict[str, Any]]:
         url = urljoin(self.base_url, f"/rest/messages/{self.client_id}/")
-        return self._make_request(url=url, params={"message_id": message_ids})
+        return self.request(url=url, params={"message_id": message_ids}).json()
 
     def generate_message_id(self):
         return f"{self.system_id.zfill(6)}{self.client_id}{uuid4().hex}"
@@ -141,9 +144,7 @@ class EboksClient:
             message.recipient_id, message.title, content_type, message.pdf_data
         )
         try:
-            return message_id, self._make_request(
-                url=url, method="PUT", data=xml, **kwargs
-            )
+            return message_id, self.request(url=url, method="PUT", data=xml, **kwargs)
         except RequestException as e:
             if e.response is not None:
                 if e.response.status_code == 419:

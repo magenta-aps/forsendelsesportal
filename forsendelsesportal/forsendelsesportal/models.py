@@ -4,7 +4,7 @@ from datetime import datetime
 from hashlib import sha256
 from pathlib import Path, PurePath
 from tempfile import TemporaryDirectory
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, List, Tuple
 from uuid import uuid4
 
 from django.conf import settings
@@ -555,8 +555,10 @@ class EboksMessage(EboksMessageType, models.Model):
                 for message in qs
                 if message.message_id is not None
             }
-            response = client.get_recipient_status(list(messages.keys()))
-            for response_message in response.json():
+            data: List[Dict[str, Any]] = client.get_recipient_status(
+                list(messages.keys())
+            )
+            for response_message in data:
                 message_id = response_message["message_id"]
                 message = messages[message_id]
                 recipient = response_message["recipients"][0]

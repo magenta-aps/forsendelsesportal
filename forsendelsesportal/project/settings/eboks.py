@@ -2,10 +2,10 @@ import os
 
 EBOKS = {
     "client_certificate": {
-        "cert": os.environ.get("EBOKS_CERTIFICATE_FILE"),
-        "key": os.environ.get("EBOKS_CERTIFICATE_KEY"),
+        "cert": os.environ.get("EBOKS_CLIENT_CERT"),
+        "key": os.environ.get("EBOKS_CLIENT_KEY"),
     },
-    "verify": os.environ.get("EBOKS_VERIFY"),
+    "verify": os.environ.get("EBOKS_HOST_VERIFY"),
     "client_id": os.environ.get("EBOKS_CLIENT_ID"),
     "system_id": os.environ.get("EBOKS_SYSTEM_ID"),
     "base_url": os.environ.get("EBOKS_BASE_URL"),

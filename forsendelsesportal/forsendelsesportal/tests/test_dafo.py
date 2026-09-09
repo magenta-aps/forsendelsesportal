@@ -18,6 +18,10 @@ pitu_test_settings = {
     "root_ca": "test_ca",
     "client_header": "test_header",
     "base_url": "test_url",
+    "cpr_service": "PITU:TEST:CPR",
+    "cpr_path": "{cpr}",
+    "cvr_service": "PITU:TEST:CVR",
+    "cvr_path": "{cvr}",
 }
 
 

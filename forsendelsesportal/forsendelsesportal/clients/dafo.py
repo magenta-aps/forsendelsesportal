@@ -20,8 +20,8 @@ class DafoClient(PituClient):
         cpr_str: str = str(cpr).zfill(10)
         try:
             response_dict = self.get(
-                service="PITU/GOV/DIA/magenta_services/DAFO-PRISME/1",
-                path=f"/personLookup/1/cpr/{cpr_str}",
+                service=self.options["cpr_service"],
+                path=self.options["cpr_path"].format(cpr=cpr_str),
             )
             if type(response_dict) is not dict:
                 raise ValueError("Returned value from Dafo is not a dict")
@@ -35,8 +35,8 @@ class DafoClient(PituClient):
         cvr_str: str = str(cvr).zfill(8)
         try:
             response_dict = self.get(
-                service="PITU/GOV/DIA/magenta_services/DAFO-PRISME/1",
-                path=f"/cvr/1/{cvr_str}",
+                service=self.options["cvr_service"],
+                path=self.options["cvr_path"].format(cvr=cvr_str),
             )
             if type(response_dict) is not dict:
                 raise ValueError("Returned value from Dafo is not a dict")

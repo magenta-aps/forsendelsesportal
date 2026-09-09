@@ -263,6 +263,15 @@ Configure Test:
   variables:
     ENDPOINT: forsendelsesportal/salt/update-test
 
+Configure Staging:
+  stage: configure
+  extends:
+    - .rules:semver-all
+    - .config:endpoint-with-tag
+  needs: ["Release image"]
+  variables:
+    ENDPOINT: forsendelsesportal/salt/update-staging
+
 Configure Production:
   stage: configure
   extends:
@@ -293,6 +302,19 @@ Deploy to Test:
       # Deploy rc-versions automatically
   environment:
     name: test
+
+Deploy to Staging:
+  stage: deploy
+  extends:
+    - .rules:semver-all
+    - .saltbert
+  needs: [ "Configure Staging" ]
+  variables:
+    SALTBERT_ORCHESTRATION: groenland.forsendelsesportal.service-staging
+    SALTBERT_URL: https://saltmaster.groenland.magentahosted.dk
+  when: manual
+  environment:
+    name: staging
 
 Deploy to Production:
   stage: deploy

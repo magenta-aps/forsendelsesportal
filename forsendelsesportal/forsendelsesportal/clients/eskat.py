@@ -164,3 +164,6 @@ class EskatClient(DataClient):
                 responses = [self.get(f"/api/taxcard/get/{cpr}/{year}")]
             for item in self.unpack(responses):
                 yield EskatReportF4.from_dict(item)
+
+    def get_tax_scopes(self) -> List[str]:
+        return self.get("/api/taxinformation/get/taxscopes")["data"]

@@ -42,7 +42,7 @@ class DafoClient(PituClient):
                 raise ValueError("Returned value from Dafo is not a dict")
             return DafoCompany.from_dict(response_dict)
         except HTTPError as e:
-            if e.response.status_code == 404:
+            if e.response is not None and e.response.status_code == 404:
                 raise NotFoundException(cvr_str, "Datafordeler")
             raise
 

@@ -188,14 +188,28 @@ class TemplateRenderFormView(
         return super().post(request, *args, **kwargs)
 
     def form_valid(self, form):
+        context = {}
+        data_classes = (EskatReportF1, EskatReportF4, DafoPerson)
+
+        # From the dict in form.cleaned_data, create the context
+        # with all extra fields also filled out
+        # This is done by reconstructing the dataclass instances and serializing them
+        for data_class in data_classes:
+            fields = data_class.get_bare_keys()
+            data = {
+                key: value for key, value in form.cleaned_data.items() if key in fields
+            }
+            item = data_class(**data)
+            context.update(item.to_dict())
+
         pdf_url = (
             reverse("forsendelsesportal:template_render", kwargs={"pk": self.object.pk})
             + "?"
             + urlencode(
                 {
                     key: value
-                    for key, value in form.cleaned_data.items()
-                    if value not in (None, "")
+                    for key, value in context.items()
+                    if value not in ("", None)
                 }
             )
         )
@@ -211,6 +225,11 @@ class TemplateRenderOutputView(
     model = Template
     form_class = TemplateRenderForm
     permission_required = ["forsendelsesportal.view_template"]
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["include_extra_fields"] = True
+        return kwargs
 
     def get(self, request, *args, **kwargs):
         self.object = self.get_object()

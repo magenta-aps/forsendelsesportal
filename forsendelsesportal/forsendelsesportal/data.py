@@ -10,8 +10,12 @@ from dataclass_wizard import Alias, DataclassWizard
 class DataClass(DataclassWizard):
 
     @classmethod
+    def get_bare_keys(cls):
+        return [field.name for field in dataclasses.fields(cls)]
+
+    @classmethod
     def get_keys(cls):
-        return [field.name for field in dataclasses.fields(cls)] + cls.get_extra_keys()
+        return cls.get_bare_keys() + cls.get_extra_keys()
 
     @classmethod
     def get_extra_keys(cls) -> List[str]:
@@ -58,11 +62,15 @@ class EskatResponse(DataClass):
         return ["tax_year_minus_1", "tax_year_minus_2"]
 
     @property
-    def tax_year_minus_1(self) -> int:
+    def tax_year_minus_1(self) -> int | None:
+        if self.tax_year is None:
+            return None
         return self.tax_year - 1
 
     @property
-    def tax_year_minus_2(self) -> int:
+    def tax_year_minus_2(self) -> int | None:
+        if self.tax_year is None:
+            return None
         return self.tax_year - 2
 
     # @staticmethod
@@ -112,7 +120,9 @@ class EskatReportF4(EskatResponse):
         return super().get_extra_keys() + ["deduction_per_2_weeks"]
 
     @property
-    def deduction_per_2_weeks(self) -> Decimal:
+    def deduction_per_2_weeks(self) -> Decimal | None:
+        if self.deduction_per_week is None:
+            return None
         return 2 * self.deduction_per_week
 
 
@@ -175,7 +185,7 @@ class DafoPerson(DafoResponse):
 
     @property
     def full_name(self) -> str:
-        return f"{self.first_name} {self.last_name}"
+        return " ".join(filter(None, [self.first_name, self.last_name]))
 
 
 class DafoCompany(DafoResponse):

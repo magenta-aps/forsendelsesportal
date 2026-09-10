@@ -15,7 +15,7 @@ from django.utils.formats import localize
 from django.utils.timezone import get_default_timezone
 from unittest_parametrize import ParametrizedTestCase, parametrize
 
-from forsendelsesportal.data import EskatReportF4
+from forsendelsesportal.data import DafoPerson, EskatReportF1, EskatReportF4
 from forsendelsesportal.models import Template
 from forsendelsesportal.tests.base import (
     TemplateTestMixin,
@@ -248,7 +248,7 @@ class TemplateRenderFormViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
         view, response = self.request_post(
             self.admin_user,
             reverse("forsendelsesportal:template_render_form", kwargs=params),
-            data={"name": "Lars"},
+            data={"first_name": "Tester", "last_name": "Testersen"},
             **params,
         )
         response.render()
@@ -257,7 +257,8 @@ class TemplateRenderFormViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
         self.assertIsNotNone(pdf_iframe)
         self.assertEqual(
             pdf_iframe.attrs["src"],
-            reverse("forsendelsesportal:template_render", kwargs=params) + "?name=Lars",
+            reverse("forsendelsesportal:template_render", kwargs=params)
+            + "?first_name=Tester&last_name=Testersen&full_name=Tester+Testersen",
         )
 
 
@@ -276,14 +277,27 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
             view, response = self.request_get(
                 self.admin_user,
                 reverse("forsendelsesportal:template_render", kwargs=params)
-                + "?name=Lars",
+                + "?first_name=Tester&last_name=Testersen",
                 kwargs=params,
             )
+            fields = []
+            for data_class in (EskatReportF1, EskatReportF4, DafoPerson):
+                fields += dataclasses.fields(data_class)
             expected = {
                 field.name: "" if field.type in (str, bool) else None
-                for field in dataclasses.fields(EskatReportF4)
+                for field in fields
             }
-            expected.update({"eskat": "", "name": "Lars"})
+            expected.update(
+                {
+                    "eskat": "",
+                    "first_name": "Tester",
+                    "last_name": "Testersen",
+                    "tax_year_minus_1": "",
+                    "tax_year_minus_2": "",
+                    "deduction_per_2_weeks": "",
+                    "full_name": "",
+                }
+            )
             mock_render.assert_called_once_with({"default": expected}, version=None)
             self.assertFalse(temp_path.exists())
             self.assertEqual(list(response)[0], b"Rendered output")

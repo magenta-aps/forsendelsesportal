@@ -44,11 +44,12 @@
     </div>
     {% endblock %}
 </form>
-<div class="row">
-    <div class="col-md-5 align-self-start">
-        <div class="my-2">
-            <a href="{% url 'login:password_reset' %}">{% translate 'Glemt adgangskode?' %}</a>
-        </div>
-    </div>
-</div>
+{# <div class="row"> #}
+{#     <div class="col-md-5 align-self-start"> #}
+{#         <div class="my-2"> #}
+{#             <a href="{% url 'login:password_reset' %}">{% translate 'Glemt adgangskode?' %}</a> #}
+{#         </div> #}
+{#     </div> #}
+{# </div> #}
+
 {% endblock %}

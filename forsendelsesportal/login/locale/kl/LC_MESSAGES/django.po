@@ -60,10 +60,6 @@ msgstr "Iserit"
 msgid "Indtast venligst koden, der er genereret af din token-generator."
 msgstr ""
 
-#: login/templates/login/login.html
-msgid "Glemt adgangskode?"
-msgstr ""
-
 #: login/templates/login/login_failed.html
 msgid "Login mislykkedes"
 msgstr ""

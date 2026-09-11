@@ -9,7 +9,7 @@ from unittest.mock import patch
 from lxml import etree
 from unittest_parametrize import ParametrizedTestCase, parametrize
 
-from forsendelsesportal.exceptions import TemplateRenderError
+from forsendelsesportal.exceptions import IncorrectODTException, TemplateRenderError
 from forsendelsesportal.odt import ODTUtil
 from forsendelsesportal.tests.base import TestCase
 from forsendelsesportal.util import omit
@@ -22,6 +22,7 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
         super().setUpTestData()
         cls.resources_dir = Path(os.path.dirname(__file__)) / "resources"
         cls.base_context = {
+            "cpr": "0000000001",
             "name": None,
             "smart": True,
             "country_code": "GL",
@@ -283,12 +284,14 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
             self.resources_dir / "templates" / "template.odt",
             {
                 "test1": {
+                    "cpr": "0000000001",
                     "name": "Lars",
                     "smart": True,
                     "country_code": "GL",
                     "amount": Decimal("1234.56"),
                 },
                 "test2": {
+                    "cpr": "0000000002",
                     "name": "Peter",
                     "smart": False,
                     "country_code": "DK",
@@ -488,3 +491,13 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
                 pdf_path_map,
                 {"Lars": Path(out_dir.name) / "template.rendered.pdf"},
             )
+
+    def test_get_fields(self):
+        with self.assertRaises(IncorrectODTException):
+            ODTUtil.get_fields(
+                self.resources_dir / "templates" / "template.failing.odt"
+            )
+        self.assertEqual(
+            ODTUtil.get_fields(self.resources_dir / "templates" / "template.odt"),
+            {"cpr": str, "name": str, "amount": float},
+        )

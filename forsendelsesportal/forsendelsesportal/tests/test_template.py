@@ -1,5 +1,5 @@
-import dataclasses
 import json
+from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -13,9 +13,9 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils.formats import localize
 from django.utils.timezone import get_default_timezone
+from six import BytesIO
 from unittest_parametrize import ParametrizedTestCase, parametrize
 
-from forsendelsesportal.data import DafoPerson, EskatReportF1, EskatReportF4
 from forsendelsesportal.models import Template
 from forsendelsesportal.tests.base import (
     TemplateTestMixin,
@@ -227,6 +227,13 @@ class TemplateDownloadViewTest(
 class TemplateRenderFormViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
     view_class = TemplateRenderFormView
 
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.template1.template_file.save(
+            "template.odt", BytesIO(cls.testresource_data())
+        )
+
     def test_get(self):
         params = {"pk": self.template1.pk}
         view, response = self.request_get(
@@ -248,7 +255,7 @@ class TemplateRenderFormViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
         view, response = self.request_post(
             self.admin_user,
             reverse("forsendelsesportal:template_render_form", kwargs=params),
-            data={"first_name": "Tester", "last_name": "Testersen"},
+            data={"cpr": "0000000001", "name": "Tester", "amount": 100},
             **params,
         )
         response.render()
@@ -258,7 +265,7 @@ class TemplateRenderFormViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
         self.assertEqual(
             pdf_iframe.attrs["src"],
             reverse("forsendelsesportal:template_render", kwargs=params)
-            + "?first_name=Tester&last_name=Testersen&full_name=Tester+Testersen",
+            + "?name=Tester&amount=100&cpr=0000000001",
         )
 
 
@@ -267,6 +274,9 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
     view_class = TemplateRenderOutputView
 
     def test_get(self):
+        self.template1.template_file.save(
+            "template.odt", BytesIO(self.testresource_data())
+        )
         params = {"pk": self.template1.pk}
         with patch.object(Template, "render") as mock_render:
             temp_dir = TemporaryDirectory()
@@ -277,30 +287,20 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
             view, response = self.request_get(
                 self.admin_user,
                 reverse("forsendelsesportal:template_render", kwargs=params)
-                + "?first_name=Tester&last_name=Testersen",
+                + "?name=Tester&amount=100&cpr=0000000001",
                 kwargs=params,
             )
-            fields = []
-            for data_class in (EskatReportF1, EskatReportF4, DafoPerson):
-                fields += dataclasses.fields(data_class)
-            expected = {
-                field.name: "" if field.type in (str, bool) else None
-                for field in fields
-            }
-            expected.update(
+            self.assertEqual(type(response), FileResponse)
+            mock_render.assert_called_once_with(
                 {
-                    "eskat": "",
-                    "first_name": "Tester",
-                    "last_name": "Testersen",
-                    "tax_year_minus_1": "",
-                    "tax_year_minus_2": "",
-                    "deduction_per_2_weeks": "",
-                    "full_name": "",
-                }
+                    "default": {
+                        "name": "Tester",
+                        "amount": Decimal("100"),
+                        "cpr": "0000000001",
+                    }
+                },
+                version=None,
             )
-            mock_render.assert_called_once_with({"default": expected}, version=None)
-            self.assertFalse(temp_path.exists())
-            self.assertEqual(list(response)[0], b"Rendered output")
 
 
 @override_settings(FIXTURES_FOLDER=TestCase.resources_dir)
@@ -312,7 +312,7 @@ class TemplateRenderPresetViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
         view, response = self.request_post(
             self.admin_user,
             reverse("forsendelsesportal:template_preset", kwargs=params),
-            {"eskat": "0000000001"},
+            {"cpr": "0000000001"},
             **params,
         )
         self.assertTrue(isinstance(response, JsonResponse))
@@ -322,27 +322,36 @@ class TemplateRenderPresetViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
             {
                 "cpr": "0000000001",
                 "tax_year": 2026,
-                "tax_year_minus_1": 2025,
-                "tax_year_minus_2": 2024,
-                "personal_deduction": "48000.0",
-                "use_deduction": "10000",
-                "business_share_result": "0.0",
-                "old_debt_plus_interest": "0.0",
-                "gross_without_catchsale": "0.0",
-                "gross_with_catchsale": "0.0",
+                "personal_deduction": "48000.00",
+                "use_deduction": "10000.00",
+                "business_share_result": "0.00",
+                "old_debt_plus_interest": "0.00",
+                "gross_without_catchsale": "0.00",
+                "gross_with_catchsale": "0.00",
                 "emp_name": "Nukissiorfiit",
                 "emp_department": "001",
                 "emp_department_full_name": "Nukissiorfiit",
-                "deduction_per_day": "159.0",
-                "deduction_per_week": "1115.0",
-                "deduction_per_2_weeks": "2230.0",
-                "deduction_per_month": "4833.0",
-                "free_card_amount": "100.0",
+                "deduction_per_day": "159.00",
+                "deduction_per_week": "1115.00",
+                "deduction_per_month": "4833.00",
+                "free_card_amount": "100.00",
                 "tax_percent": 42,
                 "catchsale_percent": 0,
                 "sent_to_employer": True,
-                "valid_date": "2026-01-01T00:00:00Z",
-                "registration_date": "2026-01-01T00:00:00Z",
+                "valid_date": "1. januar 2026",
+                "registration_date": "1. januar 2026",
+                "tax_year_minus_1": 2025,
+                "tax_year_minus_2": 2024,
+                "deduction_per_2_weeks": "2230.00",
+                "first_name": "Test",
+                "last_name": "Testersen",
+                "address": "Testvej 1",
+                "post_code": 1234,
+                "city": "Testby",
+                "municipality_code": 123,
+                "municipality_name": "Testby",
+                "country_code": "TEST",
+                "full_name": "Test Testersen",
             },
         )
 

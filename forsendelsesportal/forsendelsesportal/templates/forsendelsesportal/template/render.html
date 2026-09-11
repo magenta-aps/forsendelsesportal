@@ -57,12 +57,12 @@
     const form = document.getElementById("render-form");
     const preset_url = form.getAttribute("data-preset-url");
     const csrf_token = form.querySelector("[name=csrfmiddlewaretoken]");
-    const eskat = form.querySelector("[name=eskat]");
-    eskat.addEventListener("change", async () => {
-        if (eskat.value) {
+    const cpr = form.querySelector("[name=cpr]");
+    cpr.addEventListener("change", async () => {
+        if (cpr.value) {
             const formdata = new FormData();
             formdata.append("csrfmiddlewaretoken", csrf_token.value);
-            formdata.append("eskat", eskat.value);
+            formdata.append("cpr", cpr.value);
             const response = await fetch(
                 preset_url,
                 {

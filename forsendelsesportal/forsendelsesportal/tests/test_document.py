@@ -484,6 +484,7 @@ class DocumentCreateSingleViewTest(
         template_path: Path = self.resources_dir / "templates" / "template.odt"
         mock_data = MagicMock()
         mock_data.to_dict.return_value = {
+            "cpr": "0000000001",
             "name": "Tester",
             "smart": True,
             "country_code": "GL",
@@ -698,6 +699,7 @@ class DocumentCreateSingleViewTest(
         mock_data = MagicMock()
         mock_data.registration_date = tax_report.registration_date
         mock_data.to_dict.return_value = {
+            "cpr": "0000000001",
             "name": "Tester",
             "smart": True,
             "country_code": "GL",

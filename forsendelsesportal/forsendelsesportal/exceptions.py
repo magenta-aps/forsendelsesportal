@@ -22,3 +22,7 @@ class NotFoundException(Exception):
 
 class TemplateRenderError(MessageException):
     pass
+
+
+class IncorrectODTException(MessageException):
+    pass

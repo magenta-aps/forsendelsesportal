@@ -135,6 +135,9 @@ class Template(models.Model):
     def version_count(self) -> int:
         return self.history.count()
 
+    def get_document_fields(self):
+        return ODTUtil.get_fields(self.full_path())
+
 
 class UserInputFieldQuerySet(QuerySet):
     pass

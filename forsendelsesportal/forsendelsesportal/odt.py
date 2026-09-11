@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Tuple
 from django.conf import settings
 from django.template import defaultfilters
 from lxml import etree
-from lxml.etree import Element
+from lxml.etree import Element, _Element
 from openexpressions.ExpressionNodes import (
     BinOp,
     Int,
@@ -24,7 +24,7 @@ from openexpressions.ExpressionNodes import (
 from openexpressions.Parser import Parser
 from project.util import strtobool
 
-from forsendelsesportal.exceptions import TemplateRenderError
+from forsendelsesportal.exceptions import IncorrectODTException, TemplateRenderError
 
 
 class ODTUtil:
@@ -195,6 +195,8 @@ class ODTUtil:
         ),
     )
 
+    content_filename = "content.xml"
+
     @staticmethod
     def render_template(
         odt_path: Path,
@@ -214,26 +216,25 @@ class ODTUtil:
         display_attr = ODTUtil.ns_attr("text", "display")
         true_attr = ODTUtil.ns_attr("text", "string-value-if-true")
         false_attr = ODTUtil.ns_attr("text", "string-value-if-false")
-        content_filename = "content.xml"
 
         out_dir = TemporaryDirectory(dir=settings.MEDIA_ROOT)
         out_files = {}
 
         with zipfile.ZipFile(odt_path, "r") as zip_in:
 
-            if content_filename not in zip_in.namelist():
-                raise Exception(
+            if ODTUtil.content_filename not in zip_in.namelist():
+                raise IncorrectODTException(
                     "ODT file does not contain content.xml in its zip structure"
                 )
 
             # Get ElementTree from content.xml
-            content_item = zip_in.getinfo(content_filename)
-            root_base = etree.fromstring(zip_in.read(content_filename))
+            content_item = zip_in.getinfo(ODTUtil.content_filename)
+            root_base = etree.fromstring(zip_in.read(ODTUtil.content_filename))
 
             # Get other files, store in list
             file_buffer: List[Tuple[zipfile.ZipInfo, bytes]] = []
             for item in zip_in.infolist():
-                if item.filename != content_filename:
+                if item.filename != ODTUtil.content_filename:
                     file_buffer.append((item, zip_in.read(item.filename)))
 
             for key, context in contexts.items():
@@ -400,3 +401,29 @@ class ODTUtil:
             pdf_path = Path(out_dir.name) / (odt_path.name.rsplit(".", 1)[0] + ".pdf")
             pdf_path_map[key] = pdf_path
         return out_dir, pdf_path_map
+
+    @staticmethod
+    def get_fields(odt_path: Path) -> Dict[str, type]:
+        name_attr = ODTUtil.ns_attr("text", "name")
+        type_attr = ODTUtil.ns_attr("office", "value-type")
+        type_map = {
+            "string": str,
+            "float": float,
+        }
+        with zipfile.ZipFile(odt_path, "r") as zip_in:
+            if ODTUtil.content_filename not in zip_in.namelist():
+                raise IncorrectODTException(
+                    "ODT file does not contain content.xml in its zip structure"
+                )
+
+            # Get ElementTree from content.xml
+            root: _Element = etree.fromstring(zip_in.read(ODTUtil.content_filename))
+
+            # Get declared variables in document
+            declared_variables: Dict[str, type] = {}
+            for field in root.xpath("//text:user-field-decl", namespaces=ODTUtil.NS):
+                field_name = field.get(name_attr)
+                field_type_str = field.get(type_attr)
+                field_type = type_map.get(field_type_str, str)
+                declared_variables[field_name] = field_type
+        return declared_variables

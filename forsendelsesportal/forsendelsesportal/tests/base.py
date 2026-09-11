@@ -45,6 +45,16 @@ class TestCase(TestCaseBase):
 
 class TemplateTestMixin:
 
+    resources_dir = Path(os.path.dirname(__file__)) / "resources"
+
+    @classmethod
+    def testresource_path(cls) -> Path:
+        return cls.resources_dir / "templates" / "template.odt"
+
+    @classmethod
+    def testresource_data(cls) -> bytes:
+        return cls.testresource_path().read_bytes()
+
     @classmethod
     def create_template_with_versions(
         cls,

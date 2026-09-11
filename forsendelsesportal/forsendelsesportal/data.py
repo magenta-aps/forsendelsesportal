@@ -62,15 +62,11 @@ class EskatResponse(DataClass):
         return ["tax_year_minus_1", "tax_year_minus_2"]
 
     @property
-    def tax_year_minus_1(self) -> int | None:
-        if self.tax_year is None:
-            return None
+    def tax_year_minus_1(self) -> int:
         return self.tax_year - 1
 
     @property
-    def tax_year_minus_2(self) -> int | None:
-        if self.tax_year is None:
-            return None
+    def tax_year_minus_2(self) -> int:
         return self.tax_year - 2
 
     # @staticmethod
@@ -121,8 +117,6 @@ class EskatReportF4(EskatResponse):
 
     @property
     def deduction_per_2_weeks(self) -> Decimal | None:
-        if self.deduction_per_week is None:
-            return None
         return 2 * self.deduction_per_week
 
 

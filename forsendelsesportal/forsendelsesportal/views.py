@@ -1,6 +1,8 @@
 import logging
 from concurrent.futures import as_completed
 from concurrent.futures.thread import ThreadPoolExecutor
+from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +18,7 @@ from django.http.response import (
     JsonResponse,
 )
 from django.shortcuts import redirect
+from django.template import defaultfilters
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.http import urlencode
@@ -180,7 +183,7 @@ class TemplateRenderFormView(
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
-        kwargs["eskat_preset"] = EskatClient.get_dummy_cprs()
+        kwargs["template"] = self.object
         return kwargs
 
     def post(self, request, *args, **kwargs):
@@ -188,19 +191,6 @@ class TemplateRenderFormView(
         return super().post(request, *args, **kwargs)
 
     def form_valid(self, form):
-        context = {}
-        data_classes = (EskatReportF1, EskatReportF4, DafoPerson)
-
-        # From the dict in form.cleaned_data, create the context
-        # with all extra fields also filled out
-        # This is done by reconstructing the dataclass instances and serializing them
-        for data_class in data_classes:
-            fields = data_class.get_bare_keys()
-            data = {
-                key: value for key, value in form.cleaned_data.items() if key in fields
-            }
-            item = data_class(**data)
-            context.update(item.to_dict())
 
         pdf_url = (
             reverse("forsendelsesportal:template_render", kwargs={"pk": self.object.pk})
@@ -208,7 +198,7 @@ class TemplateRenderFormView(
             + urlencode(
                 {
                     key: value
-                    for key, value in context.items()
+                    for key, value in form.cleaned_data.items()
                     if value not in ("", None)
                 }
             )
@@ -228,7 +218,7 @@ class TemplateRenderOutputView(
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
-        kwargs["include_extra_fields"] = True
+        kwargs["template"] = self.object
         return kwargs
 
     def get(self, request, *args, **kwargs):
@@ -257,11 +247,18 @@ class TemplateRenderPresetView(LoginRequiredMixin, FormView):
     form_class = TemplatePresetForm
 
     def form_valid(self, form):
-        eskat = form.cleaned_data["eskat"]
-        if eskat:
+        cpr = form.cleaned_data["cpr"]
+        if cpr:
             output = {}
-            for response in EskatClient.load_dummy_data(eskat):
+            for response in EskatClient.load_dummy_data(cpr):
                 output.update(response.to_dict())
+            for response in DafoClient.load_dummy_data(cpr):
+                output.update(response.to_dict())
+            for key, value in output.items():
+                if type(value) is datetime:
+                    output[key] = defaultfilters.date(value, "j. F Y")
+                if type(value) is Decimal:
+                    output[key] = value.quantize(Decimal("0.01"))
             return JsonResponse(output)
         return JsonResponse({})
 

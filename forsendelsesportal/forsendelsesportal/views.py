@@ -31,12 +31,7 @@ from login.view_mixins import LoginRequiredMixin
 
 from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eskat import EskatClient
-from forsendelsesportal.data import (
-    DafoCompany,
-    DafoPerson,
-    EskatReportF1,
-    EskatReportF4,
-)
+from forsendelsesportal.data import DafoCompany, DafoPerson, EskatTaxCard
 from forsendelsesportal.filters import DocumentBatchFilter, DocumentFilter
 from forsendelsesportal.forms import (
     ActionForm,
@@ -280,7 +275,7 @@ class TemplateGuideView(TemplateView):
         (
             "Når skabelonen er af typen Skattekort",
             "Data fra eSkat",
-            sorted(set(EskatReportF4.get_keys() + EskatReportF1.get_keys())),
+            sorted(EskatTaxCard.get_keys()),
         ),
         # TODO: Flere dokumenttyper
     ]

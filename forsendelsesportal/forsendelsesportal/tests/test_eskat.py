@@ -16,7 +16,7 @@ from django.test import override_settings
 from requests import HTTPError, Response, Session
 
 from forsendelsesportal.clients.eskat import EskatClient
-from forsendelsesportal.data import EskatReportF4
+from forsendelsesportal.data import EskatTaxCard
 from forsendelsesportal.tests.base import EskatTestMixin, TestCase
 
 
@@ -130,7 +130,7 @@ class BaseTestCase(TestCase):
     @staticmethod
     def filter_data(items: List[dict], year: int | None, typ: str) -> List[dict]:
         if typ.isdigit():
-            items = filter(lambda item: item["cpr"] == typ, items)
+            items = filter(lambda item: item["cprnumber"] == typ, items)
         if year is not None:
             items = filter(lambda item: item["taxYear"] == year, items)
         return list(items)
@@ -192,7 +192,7 @@ class TestTaxCard(EskatTestMixin, BaseTestCase):
             },
         )
 
-    def get_tax_card(self, year=2024, cpr=None, chunk_size=20) -> list[EskatReportF4]:
+    def get_tax_card(self, year=2024, cpr=None, chunk_size=20) -> list[EskatTaxCard]:
         return list(self.eskat_client.get_taxcard(year, cpr, chunk_size))
 
     def test_get_annual_income_by_year(self):
@@ -236,7 +236,7 @@ class TestTaxCard(EskatTestMixin, BaseTestCase):
         ):
             data = list(eskat_client.fetch("0000000001", year=2026))
             self.assertEqual(len(data), 1)
-            self.assertIsInstance(data[0], EskatReportF4)
+            self.assertIsInstance(data[0], EskatTaxCard)
 
     @override_settings(ESKAT_LOAD_DUMMY=True)
     def test_fetch_2(self):
@@ -246,4 +246,4 @@ class TestTaxCard(EskatTestMixin, BaseTestCase):
         ):
             data = list(eskat_client.fetch("0000000001", year=2026))
             self.assertEqual(len(data), 1)
-            self.assertIsInstance(data[0], EskatReportF4)
+            self.assertIsInstance(data[0], EskatTaxCard)

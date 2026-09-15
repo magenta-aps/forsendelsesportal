@@ -54,7 +54,7 @@ class EskatTaxScope(Enum):
 
 
 class EskatResponse(DataClass):
-    cpr: str
+    cpr: str = Alias(load="cprnumber")
     tax_year: int = Alias(load="taxYear")
 
     @classmethod
@@ -81,19 +81,10 @@ class EskatResponse(DataClass):
     #     )
 
 
-class EskatPerson(EskatResponse):
-    postcode: str = Alias(load="postcode")
-    cpr_number: str = Alias(load="cprNumber")
-    full_name: str = Alias(load="fullName")
-    full_address: str = Alias(load="fullAddress")
-    municipality_code: str = Alias(load="municipalityCode")
-    pin_code: str = Alias(load="pinCode")
-    tax_scope: EskatTaxScope = Alias(load="taxScope")
+class EskatTaxCard(EskatResponse):
 
-
-class EskatReportF4(EskatResponse):
     personal_deduction: Decimal = Alias(load="personalDeduction")
-    use_deduction: Decimal = Alias(load="useDeduction")
+    used_deduct_before_valid_date: bool = Alias(load="useddeductbeforevaliddate")
     business_share_result: Decimal = Alias(load="businessShareResult")
     old_debt_plus_interest: Decimal = Alias(load="oldDebtPlusInterest")
     gross_without_catchsale: Decimal = Alias(load="grossWithoutCatchsale")
@@ -110,6 +101,48 @@ class EskatReportF4(EskatResponse):
     sent_to_employer: bool = Alias(load="sentToEmployer")
     valid_date: datetime = Alias(load="validDate")
     registration_date: datetime = Alias(load="regDate")
+    full_name: str = Alias(load="fullname")
+    full_address: str = Alias(load="fulladress")
+    postcode: str = Alias(load="postcode")
+    municipality_name: str = Alias(load="municipalityname")
+    municipality_code: str = Alias(load="municipalityno")
+
+    expect_a_income: bool = Alias(load="expectaincome")
+    old_debt: Decimal = Alias(load="olddebt")
+    capital_income: Decimal = Alias(load="capitalincome")
+    education_support_income: Decimal = Alias(load="educationsupportincome")
+    care_fee_income: Decimal = Alias(load="carefeeincome")
+    other_b_income: Decimal = Alias(load="otherbincome")
+
+    capital_deduction: Decimal = Alias(load="capitaldeduction")
+    esu_bsu_deduction: Decimal = Alias(load="esubsudeduction")
+    esu_deduction: Decimal = Alias(load="esudeduction")
+    bsu_deduction: Decimal = Alias(load="bsudeduction")
+    union_deduction: Decimal = Alias(load="uniondeduction")
+    pension_payment_income: Decimal = Alias(load="pensionpaymentincome")
+
+    care_fee_deduction: Decimal = Alias(load="carefeededuction")
+    other_deduction: Decimal = Alias(load="otherdeduction")
+    deduction_before_catch: Decimal = Alias(load="deductionbeforecatch")
+    assessment_deduction: Decimal = Alias(load="assessmentdeduction")
+    total_deduction: Decimal = Alias(load="totaldeduction")
+    a_tax_deduction: Decimal = Alias(load="ataxdeduction")
+
+    business_turnover: Decimal = Alias(load="businessturnover")
+    catchsale_factory_income: Decimal = Alias(load="catchsalefactoryincome")
+    catchsale_market_income: Decimal = Alias(load="catchsalemarketincome")
+    goods_consumption: Decimal = Alias(load="goodsconsumption")
+    operating_costs_catchsale: Decimal = Alias(load="operatingcostscatchsale")
+    operating_expenses_own_company: Decimal = Alias(load="operatingexpensesowncompany")
+    tax_depreciation: Decimal = Alias(load="taxdepreciation")
+    business_interests: Decimal = Alias(load="businessinterests")
+    business_interest_income: Decimal = Alias(load="businessinterestincome")
+    business_interest_deduction: Decimal = Alias(load="businessinterestdeduction")
+    extraordinary_postings: Decimal = Alias(load="extraordinarypostings")
+    extraordinary_income: Decimal = Alias(load="extraordinaryincome")
+    extraordinary_deduction: Decimal = Alias(load="extraordinarydeduction")
+    share_business_amount: Decimal = Alias(load="sharebusinessamount")
+    b_tax: str = Alias(load="btax")
 
     @classmethod
     def get_extra_keys(cls) -> List[str]:
@@ -118,34 +151,6 @@ class EskatReportF4(EskatResponse):
     @property
     def deduction_per_2_weeks(self) -> Decimal | None:
         return 2 * self.deduction_per_week
-
-
-class EskatReportF1(EskatResponse):
-    expect_a_income: bool = Alias(load="expectAIncome")
-    capital_income: Decimal = Alias(load="capitalIncome")
-    education_support: Decimal = Alias(load="educationSupport")
-    care_fee: Decimal = Alias(load="careFee")
-    care_fee_deduction: Decimal = Alias(load="careFeeDeduction")
-    other_b_income: Decimal = Alias(load="otherBIncome")
-    capital_debt_interest: Decimal = Alias(load="capitalDebtInterest")
-    bsu_debt_interest: Decimal = Alias(load="bsuDebtInterest")
-    union_dues: Decimal = Alias(load="unionDues")
-    pension_contribution: Decimal = Alias(load="pensionContribution")
-    other_deduction: Decimal = Alias(load="otherDeduction")
-    business_turnover: Decimal = Alias(load="businessTurnover")
-    catchsale_factory: Decimal = Alias(load="catchsaleFactory")
-    catchsale_market: Decimal = Alias(load="catchsaleMarket")
-    catchsale_costs: Decimal = Alias(load="catchsaleCosts")
-    goods_consumption: Decimal = Alias(load="goodsConsumption")
-    operating_costs: Decimal = Alias(load="operatingCosts")
-    tax_depreciation: Decimal = Alias(load="taxDepreciation")
-    esu_debt_interest: Decimal = Alias(load="esuDebtInterest")
-    business_interest_income: Decimal = Alias(load="businessInterestIncome")
-    business_interest_deduction: Decimal = Alias(load="businessInterestDeduction")
-    extraordinary_income: Decimal = Alias(load="extraordinaryIncome")
-    extraordinary_deduction: Decimal = Alias(load="extraordinaryDeduction")
-    old_debt: Decimal = Alias(load="oldDebt")
-    old_debt_plus_interest: Decimal = Alias(load="oldDebtPlusInterest")
 
 
 class DafoResponse(DataClass):

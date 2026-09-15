@@ -396,7 +396,7 @@ class DocumentAPI:
     #         if len(recipients_to_create_documents_for) > 0:
     #             # Look up their data in eSkat
     #             eskat_client = EskatClient.from_settings()
-    #             eskat_data_map: Dict[str, EskatReportF4] = {}
+    #             eskat_data_map: Dict[str, EskatTaxCard] = {}
     #             with ThreadPoolExecutor() as eskat_data_executor:
     #                 eskat_future_map: Dict[Future, str] = {}
     #                 for recipient_id in recipients_to_create_documents_for:

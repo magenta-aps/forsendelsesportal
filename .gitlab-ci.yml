@@ -140,7 +140,7 @@ Lint Javascript:
   extends: .lint-default
   image: registry.gitlab.com/pipeline-components/eslint:latest
   script:
-    - sh -c "cp .eslint/package.json package.json && npm install @eslint/js && eslint --config .eslint/eslint.config.js --color --stats forsendelsesportal/forsendelsesportal/static/forsendelsesportal/*.js || rm package.json"
+    - sh -c "cp .eslint/package.json package.json && npm install @eslint/js && eslint --config .eslint/eslint.config.js --color --stats forsendelsesportal/common/static/forsendelsesportal/*.js || rm package.json"
 
 # Test stage
 ############

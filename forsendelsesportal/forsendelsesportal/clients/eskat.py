@@ -11,10 +11,8 @@ from requests_ntlm import HttpNtlmAuth
 
 from forsendelsesportal.data import (
     DataClient,
-    EskatPerson,
-    EskatReportF1,
-    EskatReportF4,
     EskatResponse,
+    EskatTaxCard,
 )
 
 logger = logging.getLogger(__name__)
@@ -69,9 +67,7 @@ class EskatClient(DataClient):
         )
 
     data_class_map: Dict[str, Type[EskatResponse]] = {
-        "f4": EskatReportF4,
-        "f1": EskatReportF1,
-        "person": EskatPerson,
+        "taxcard": EskatTaxCard,
     }
 
     @staticmethod
@@ -163,7 +159,7 @@ class EskatClient(DataClient):
             else:
                 responses = [self.get(f"/api/taxcard/get/{cpr}/{year}")]
             for item in self.unpack(responses):
-                yield EskatReportF4.from_dict(item)
+                yield EskatTaxCard.from_dict(item)
 
     def get_tax_scopes(self) -> List[str]:
         return self.get("/api/taxinformation/get/taxscopes")["data"]

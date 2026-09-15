@@ -21,7 +21,7 @@ from django.test import override_settings
 from django.views.generic import TemplateView
 from login.models import User
 
-from forsendelsesportal.data import DafoPerson, EskatReportF4
+from forsendelsesportal.data import DafoPerson, EskatTaxCard
 from forsendelsesportal.models import (
     Document,
     DocumentBatch,
@@ -236,18 +236,18 @@ class EskatTestMixin:
         cls.taxcard_data = []
         eskat_path = cls.resources_dir / "eskat"
         for subfolder_path in eskat_path.iterdir():
-            filepath = subfolder_path / "f4.json"
+            filepath = subfolder_path / "taxcard.json"
             if filepath.is_file():
                 with filepath.open("r") as fp:
                     response = json.load(fp)
                 cls.taxcard_data.extend(response["data"])
 
-    def get_taxreport(self, cpr: str, tax_year: int) -> EskatReportF4 | None:
+    def get_taxreport(self, cpr: str, tax_year: int) -> EskatTaxCard | None:
         try:
-            return EskatReportF4.from_dict(
+            return EskatTaxCard.from_dict(
                 next(
                     filter(
-                        lambda x: x["cpr"] == cpr and x["taxYear"] == tax_year,
+                        lambda x: x["cprnumber"] == cpr and x["taxYear"] == tax_year,
                         self.taxcard_data,
                     )
                 )

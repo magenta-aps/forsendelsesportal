@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eskat import EskatClient
-from forsendelsesportal.data import DafoPerson, EskatReportF1, EskatReportF4
+from forsendelsesportal.data import DafoPerson, EskatTaxCard
 from forsendelsesportal.models import (
     DocumentBatch,
     DocumentStatus,
@@ -36,13 +36,11 @@ class Command(BaseCommand):
         batch1.create_documents(
             contexts={
                 "0000000001": {
-                    **eskat_dummydata[EskatReportF1.__name__]["0000000001"].to_dict(),
-                    **eskat_dummydata[EskatReportF4.__name__]["0000000001"].to_dict(),
+                    **eskat_dummydata[EskatTaxCard.__name__]["0000000001"].to_dict(),
                     **dafo_dummydata[DafoPerson.__name__]["0000000001"].to_dict(),
                 },
                 "0000000002": {
-                    **eskat_dummydata[EskatReportF1.__name__]["0000000002"].to_dict(),
-                    **eskat_dummydata[EskatReportF4.__name__]["0000000001"].to_dict(),
+                    **eskat_dummydata[EskatTaxCard.__name__]["0000000002"].to_dict(),
                     **dafo_dummydata[DafoPerson.__name__]["0000000002"].to_dict(),
                 },
             },
@@ -90,14 +88,12 @@ class Command(BaseCommand):
         batch2.create_documents(
             contexts={
                 "0000000001": {
-                    **eskat_dummydata[EskatReportF1.__name__]["0000000001"].to_dict(),
-                    **eskat_dummydata[EskatReportF4.__name__]["0000000001"].to_dict(),
+                    **eskat_dummydata[EskatTaxCard.__name__]["0000000001"].to_dict(),
                     **dafo_dummydata[DafoPerson.__name__]["0000000001"].to_dict(),
                 },
                 "0000000002": {
-                    **eskat_dummydata[EskatReportF1.__name__]["0000000002"].to_dict(),
-                    **eskat_dummydata[EskatReportF4.__name__]["0000000001"].to_dict(),
-                    **dafo_dummydata[DafoPerson.__name__]["0000000001"].to_dict(),
+                    **eskat_dummydata[EskatTaxCard.__name__]["0000000002"].to_dict(),
+                    **dafo_dummydata[DafoPerson.__name__]["0000000002"].to_dict(),
                 },
             },
             tax_year=2027,

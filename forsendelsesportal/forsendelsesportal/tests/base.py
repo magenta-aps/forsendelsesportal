@@ -121,6 +121,7 @@ class DocumentBatchTestMixin(TemplateTestMixin):
         cls.documentbatch1 = DocumentBatch.objects.create(
             sent_date=None,
             template=cls.template1,
+            template_version=cls.template1.version_count,
         )
 
 

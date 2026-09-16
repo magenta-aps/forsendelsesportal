@@ -31,7 +31,10 @@ class Command(BaseCommand):
             dafo_dummydata[response.__class__.__name__][response.id] = response
 
         template: Template = Template.objects.get(type=DocumentType.TAX_CARD)
-        batch1: DocumentBatch = DocumentBatch.objects.create(template=template)
+        batch1: DocumentBatch = DocumentBatch.objects.create(
+            template=template,
+            template_version=template.version_count,
+        )
 
         batch1.create_documents(
             contexts={
@@ -84,7 +87,10 @@ class Command(BaseCommand):
             )
         )
 
-        batch2: DocumentBatch = DocumentBatch.objects.create(template=template)
+        batch2: DocumentBatch = DocumentBatch.objects.create(
+            template=template,
+            template_version=template.version_count,
+        )
         batch2.create_documents(
             contexts={
                 "0000000001": {

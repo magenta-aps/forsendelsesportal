@@ -164,7 +164,10 @@ class DocumentModelTest(DocumentTestMixin, TestCase):
 
     def test_prior_version_sent(self):
         document2 = Document.objects.create(
-            batch=DocumentBatch.objects.create(template=self.template1),
+            batch=DocumentBatch.objects.create(
+                template=self.template1,
+                template_version=self.template1.version_count,
+            ),
             tax_year=self.document1.tax_year,
             recipient_id=self.document1.recipient_id,
             status=DocumentStatus.GENERATED,

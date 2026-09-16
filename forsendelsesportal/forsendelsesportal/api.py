@@ -320,7 +320,10 @@ class DocumentAPI:
         context.update(dafo_person.to_dict())
 
         context.update({"generated_date": date.today()})
-        batch: DocumentBatch = DocumentBatch.objects.create(template=template)
+        batch: DocumentBatch = DocumentBatch.objects.create(
+            template=template,
+            template_version=template.version_count,
+        )
         batch.create_documents(
             contexts={payload.recipient_id: context},  # Just this one person
             tax_year=payload.tax_year,

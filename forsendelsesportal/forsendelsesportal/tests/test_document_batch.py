@@ -49,7 +49,23 @@ class DocumentBatchModelTest(DocumentBatchTestMixin, TestCase):
             self.assertEqual(self.documentbatch1.document_set.count(), 2)
             self.assertEqual(document_count_after - document_count_before, 2)
             mock_render.assert_called_with(
-                {"0000000001": {"foo": "bar"}, "0000000002": {"foo": "bat"}}, None
+                {"0000000001": {"foo": "bar"}, "0000000002": {"foo": "bat"}},
+                self.documentbatch1.template_version,
+            )
+            mock_set_document.assert_called_with(temp_fullpath)
+
+            document_count_before = Document.objects.count()
+
+            self.documentbatch1.create_documents(
+                contexts={"0000000001": {"foo": "bar"}, "0000000002": {"foo": "bat"}},
+                tax_year=2026,
+                version=1,
+            )
+            document_count_after = Document.objects.count()
+            self.assertEqual(self.documentbatch1.document_set.count(), 4)
+            self.assertEqual(document_count_after - document_count_before, 2)
+            mock_render.assert_called_with(
+                {"0000000001": {"foo": "bar"}, "0000000002": {"foo": "bat"}}, 1
             )
             mock_set_document.assert_called_with(temp_fullpath)
 

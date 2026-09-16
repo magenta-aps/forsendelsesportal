@@ -65,8 +65,10 @@ class ActionForm(Form):
 class DocumentCreateSingleForm(Form):
 
     def save(self):
+        template = get_object_or_404(Template, type=self.cleaned_data["type"])
         return DocumentBatch.objects.create(
-            template=get_object_or_404(Template, type=self.cleaned_data["type"])
+            template=template,
+            template_version=template.version_count,
         )
 
     type = CharField()

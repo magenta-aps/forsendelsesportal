@@ -456,7 +456,7 @@ class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestC
                         "generated_date": date.today(),
                     }
                 },
-                None,
+                self.documentbatch1.template_version,
             )
             document_count_after = Document.objects.count()
             self.assertEqual(document_count_after - document_count_before, 1)

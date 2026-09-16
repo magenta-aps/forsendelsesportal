@@ -190,6 +190,9 @@ class DocumentBatch(models.Model):
         null=False,
         blank=False,
     )
+    template_version = models.IntegerField(
+        null=False,
+    )
     # TODO: Dette felt bør fjernes.
     #  Enkeltdokumenter har deres egen status, og vi risikerer mismatch
     #  (f.eks. hvis documenter i dette batch har forskellig status,
@@ -208,6 +211,8 @@ class DocumentBatch(models.Model):
         tax_year: int,
         version: int | None = None,
     ):
+        if version is None:
+            version = self.template_version
         pdf_out_dir, pdf_mapping = self.template.render(contexts, version)
         with pdf_out_dir:
             for recipient_id, pdf_path in pdf_mapping.items():
@@ -351,11 +356,14 @@ class Document(models.Model):
             context.update(dafo_item.to_dict())
 
         if should_rerender:
+            template = self.batch.template
             batch = DocumentBatch.objects.create(
-                template=self.batch.template,
+                template=template,
+                template_version=template.version_count,
             )
             pdf_out_dir, pdf_mapping = batch.template.render(
-                {self.recipient_id: context}
+                contexts={self.recipient_id: context},
+                version=batch.template_version,
             )
 
             with pdf_out_dir:

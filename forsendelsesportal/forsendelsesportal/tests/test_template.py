@@ -71,42 +71,45 @@ class TemplateDetailViewTest(TemplateTestMixin, ViewTestMixin, TestCase):
     view_class = TemplateDetailView
 
     def test_view(self):
-        params = {"pk": self.template1.pk}
-        view, response = self.request_get(
-            self.admin_user,
-            reverse("forsendelsesportal:template_detail", kwargs=params),
-            kwargs=params,
-        )
-        response.render()
-        soup = BeautifulSoup(response.content, "html.parser")
-
-        # Check current version download button
-        current_version_download_button = soup.find(id="current_version_download")
-        self.assertIsNotNone(current_version_download_button)
-        self.assertEqual(
-            current_version_download_button["href"],
-            reverse("forsendelsesportal:template_download", kwargs=params),
-        )
-
-        # Check versions table
-        html_table = soup.find("table")
-        table_data = self.html_table_to_list(html_table)
-        tz = get_default_timezone()
-        dates = [
-            localize(date.astimezone(tz))
-            for date in self.template1.history.order_by("-history_date").values_list(
-                "history_date", flat=True
+        with patch.object(
+            Template, "get_document_fields", return_value={"tax_year": "2026"}
+        ):
+            params = {"pk": self.template1.pk}
+            view, response = self.request_get(
+                self.admin_user,
+                reverse("forsendelsesportal:template_detail", kwargs=params),
+                kwargs=params,
             )
-        ]
-        self.assertEqual(
-            table_data,
-            [
-                [["Version"], ["Ændringsdato"], ["Handlinger"]],
-                [["3 (aktuel version)"], [dates[0]], ["Download", "Vis rendering"]],
-                [["2"], [dates[1]], ["Download", "Vis rendering"]],
-                [["1"], [dates[2]], ["Download", "Vis rendering"]],
-            ],
-        )
+            response.render()
+            soup = BeautifulSoup(response.content, "html.parser")
+
+            # Check current version download button
+            current_version_download_button = soup.find(id="current_version_download")
+            self.assertIsNotNone(current_version_download_button)
+            self.assertEqual(
+                current_version_download_button["href"],
+                reverse("forsendelsesportal:template_download", kwargs=params),
+            )
+
+            # Check versions table
+            html_table = soup.find("table")
+            table_data = self.html_table_to_list(html_table)
+            tz = get_default_timezone()
+            dates = [
+                localize(date.astimezone(tz))
+                for date in self.template1.history.order_by(
+                    "-history_date"
+                ).values_list("history_date", flat=True)
+            ]
+            self.assertEqual(
+                table_data,
+                [
+                    [["Version"], ["Ændringsdato"], ["Handlinger"]],
+                    [["3 (aktuel version)"], [dates[0]], ["Download", "Vis rendering"]],
+                    [["2"], [dates[1]], ["Download", "Vis rendering"]],
+                    [["1"], [dates[2]], ["Download", "Vis rendering"]],
+                ],
+            )
 
     def test_upload(self):
         with patch("forsendelsesportal.views.logger.info") as mock_log:
@@ -297,6 +300,7 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
                         "name": "Tester",
                         "amount": Decimal("100"),
                         "cpr": "0000000001",
+                        "smart": "",
                     }
                 },
                 version=None,

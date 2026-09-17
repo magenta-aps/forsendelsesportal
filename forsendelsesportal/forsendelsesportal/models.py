@@ -4,7 +4,7 @@ from datetime import datetime
 from hashlib import sha256
 from pathlib import Path, PurePath
 from tempfile import TemporaryDirectory
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Tuple, Type
 from uuid import uuid4
 
 from django.conf import settings
@@ -135,7 +135,7 @@ class Template(models.Model):
     def version_count(self) -> int:
         return self.history.count()
 
-    def get_document_fields(self):
+    def get_document_fields(self) -> Dict[str, Type]:
         return ODTUtil.get_fields(self.full_path())
 
 

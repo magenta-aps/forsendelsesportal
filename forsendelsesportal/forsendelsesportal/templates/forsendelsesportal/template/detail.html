@@ -23,6 +23,9 @@
     <a id="guide" href="{% url 'forsendelsesportal:template_guide' %}" class="btn btn-primary">
         {% translate "Guide til redigering" %}
     </a>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#fields-modal">
+        {% translate "Skabelonfelter" %}
+    </button>
 </div>
 
 {% if user|has_permissions:"forsendelsesportal.change_template" %}
@@ -46,5 +49,38 @@
 <div class="mt-1 mb-3">
 {% render_table table %}
 </div>
+
+<div id="fields-modal" class="modal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 id="fields-title" class="modal-title">{% translate "Skabelonfelter" %}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div id="confirm-body" class="modal-body">
+                <p>{% translate "Her vises de datafelter vi har fundet i skabelonen. Det er vigtigt at alle felter bliver fundet, da vi ellers ikke kan udfylde skabelonen med data." %}</p>
+                <table class="table">
+                    <thead>
+                    <tr><th>{% translate "Feltnavn" %}</th><th>{% translate "Fundet i datakilde" %}</th></tr>
+                    </thead>
+                    <tbody>
+                    {% for field_name, dataclasses in fields.items %}
+                    <tr>
+                        {% if dataclasses|length == 0 %}
+                        <td class="bg-warning">{{field_name}}</td>
+                        <td class="bg-warning">{% translate "INGEN!" %}</td>
+                        {% else %}
+                        <td>{{field_name}}</td>
+                        <td>{{dataclasses|join:", "}}</td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
 
 {% endblock %}

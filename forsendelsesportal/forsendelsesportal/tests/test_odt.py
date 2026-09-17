@@ -499,5 +499,16 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
             )
         self.assertEqual(
             ODTUtil.get_fields(self.resources_dir / "templates" / "template.odt"),
-            {"cpr": str, "name": str, "amount": float},
+            {"cpr": str, "name": str, "amount": float, "smart": str},
+        )
+
+    def test_get_all_operands(self):
+        var = ODTUtil.Variable("foo")
+        string = ODTUtil.String("bar")
+        boolean = ODTUtil.Bool("true")
+        self.assertEqual(
+            list(ODTUtil.get_all_operands(ODTUtil.Equal(var, string))), [var, string]
+        )
+        self.assertEqual(
+            list(ODTUtil.get_all_operands(ODTUtil.Not(boolean))), [boolean]
         )

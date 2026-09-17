@@ -102,11 +102,14 @@ class LoginView(TwoFactorLoginView):
                 device: TOTPDevice = response.context_data["device"]
                 username: str = device.user.username
                 throttling_failure_count: int = device.throttling_failure_count
-                logger.info(
-                    f"User '{username}' failed to log in "
-                    f"(wrong 2FA token, failed attempt number "
-                    f"{throttling_failure_count}) from {ip}"
-                )
+                if throttling_failure_count == 0:
+                    logger.info(f"User '{username}' needs to set up 2FA from {ip}")
+                else:
+                    logger.info(
+                        f"User '{username}' failed to log in "
+                        f"(wrong 2FA token, failed attempt number "
+                        f"{throttling_failure_count}) from {ip}"
+                    )
 
             else:
                 # We didn't foresee this

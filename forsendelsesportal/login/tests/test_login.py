@@ -171,8 +171,7 @@ class Django2FaLoginTest(LoginTestMixin, TestCase):
             response = self.client.post(reverse("login:login"), data)
             self.assertContains(response, "Kode")
             mock_log.assert_called_with(
-                "User 'test' failed to log in "
-                "(wrong 2FA token, failed attempt number 0) from 127.0.0.1"
+                "User 'test' needs to set up 2FA from 127.0.0.1"
             )
 
             data = {

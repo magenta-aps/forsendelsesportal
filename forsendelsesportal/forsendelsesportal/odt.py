@@ -15,6 +15,7 @@ from lxml import etree
 from lxml.etree import Element, _Element
 from openexpressions.ExpressionNodes import (
     BinOp,
+    ExpressionNode,
     Int,
     Operand,
     Paren,
@@ -194,6 +195,17 @@ class ODTUtil:
             (Paren, 10000, False),
         ),
     )
+
+    @staticmethod
+    def get_all_operands(condition: ExpressionNode):
+        if isinstance(condition, BinOp):
+            yield from ODTUtil.get_all_operands(condition.left)
+            yield from ODTUtil.get_all_operands(condition.right)
+        elif isinstance(condition, UnOp):
+            yield from ODTUtil.get_all_operands(condition.expr)
+        elif isinstance(condition, Operand):
+            yield condition
+        return  # pragma: no cover
 
     content_filename = "content.xml"
 
@@ -406,6 +418,7 @@ class ODTUtil:
     def get_fields(odt_path: Path) -> Dict[str, type]:
         name_attr = ODTUtil.ns_attr("text", "name")
         type_attr = ODTUtil.ns_attr("office", "value-type")
+        condition_attr = ODTUtil.ns_attr("text", "condition")
         type_map = {
             "string": str,
             "float": float,
@@ -426,4 +439,20 @@ class ODTUtil:
                 field_type_str = field.get(type_attr)
                 field_type = type_map.get(field_type_str, str)
                 declared_variables[field_name] = field_type
+
+            # Get variables used in conditionals
+            for field in root.xpath("//text:conditional-text", namespaces=ODTUtil.NS):
+                condition = field.get(condition_attr)
+                condition = re.sub("^ooow:", "", condition)
+                parsed_condition = ODTUtil.condition_parser.parse(condition)
+                for operand in filter(
+                    lambda operand: isinstance(operand, ODTUtil.Variable),
+                    ODTUtil.get_all_operands(parsed_condition),
+                ):
+                    # TODO: Get variable type based on its comparisons?
+                    field_name = operand.val
+                    if field_name not in declared_variables:
+                        field_type = str
+                        declared_variables[field_name] = field_type
+
         return declared_variables

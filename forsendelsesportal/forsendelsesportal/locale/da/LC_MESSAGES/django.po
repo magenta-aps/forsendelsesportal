@@ -160,6 +160,7 @@ msgid "Fjernprintsstatus"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/document/create_single.html
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/create.html
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/list.html
 msgid "Dokumentbundter"
 msgstr ""
@@ -247,6 +248,10 @@ msgstr ""
 msgid "Send igen"
 msgstr ""
 
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/create.html
+msgid "Opret"
+msgstr ""
+
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/operations.html
 msgid "Vis dokumentliste"
 msgstr ""
@@ -276,6 +281,10 @@ msgid "Guide til redigering"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/template/detail.html
+msgid "Skabelonfelter"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
 msgid "Upload ny version"
 msgstr ""
 
@@ -285,6 +294,28 @@ msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/template/detail.html
 msgid "Alle versioner"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
+msgid ""
+"Her vises de datafelter vi har fundet i skabelonen. Det er vigtigt at alle "
+"felter bliver fundet, da vi ellers ikke kan udfylde skabelonen med data."
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
+msgid "Feltnavn"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
+msgid "Fundet i datakilde"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
+msgid "INGEN!"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
+msgid "OK"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/template/detail_operations.html

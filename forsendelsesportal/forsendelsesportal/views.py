@@ -91,6 +91,18 @@ class TemplateDetailView(
     form_class = TemplateForm
     permission_required = ["forsendelsesportal.view_template"]
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        fields = {
+            key: [] for key in sorted(list(self.object.get_document_fields().keys()))
+        }
+        for dataclass in (EskatTaxCard, DafoPerson, DafoCompany):
+            for field in dataclass.get_keys():
+                if field in fields:
+                    fields[field].append(dataclass.__name__)
+        context["fields"] = fields
+        return context
+
     def get_table_data(self):
         return (
             self.object.history.all()

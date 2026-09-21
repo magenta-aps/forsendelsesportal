@@ -95,7 +95,7 @@ class EskatTaxCard(EskatResponse):
     deduction_per_day: Decimal = Alias(load="deductionPerDay")
     deduction_per_week: Decimal = Alias(load="deductionPerWeek")
     deduction_per_month: Decimal = Alias(load="deductionPerMonth")
-    free_card_amount: Decimal = Alias(load="freeCardAmount")
+    free_card_amount: Decimal | str = Alias(load="freeCardAmount")
     tax_percent: int = Alias(load="taxPercent")
     catchsale_percent: int = Alias(load="catchSalePercent")
     sent_to_employer: bool = Alias(load="sentToEmployer")

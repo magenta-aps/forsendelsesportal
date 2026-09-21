@@ -152,7 +152,7 @@ class EskatTaxCard(EskatResponse):
     extraordinary_income: Decimal = Alias(load="extraordinaryincome")
     extraordinary_deduction: Decimal = Alias(load="extraordinarydeduction")
     share_business_amount: Decimal = Alias(load="sharebusinessamount")
-    b_tax: str = Alias(load="btax")
+    b_tax: Decimal = Alias(load="btax")
 
     @classmethod
     def get_extra_keys(cls) -> List[str]:

@@ -5,6 +5,7 @@ from enum import Enum
 from typing import Any, Dict, Iterable, List
 
 from dataclass_wizard import Alias, DataclassWizard
+from django.utils.timezone import get_current_timezone
 
 
 class DataClass(DataclassWizard):
@@ -14,11 +15,17 @@ class DataClass(DataclassWizard):
         return [field.name for field in dataclasses.fields(cls)]
 
     @classmethod
-    def get_keys(cls):
-        return cls.get_bare_keys() + cls.get_extra_keys()
+    def get_keys(cls) -> List[str]:
+        return list(
+            set(cls.get_bare_keys() + cls.get_extra_keys()) - set(cls.get_omit_keys())
+        )
 
     @classmethod
     def get_extra_keys(cls) -> List[str]:
+        return []
+
+    @classmethod
+    def get_omit_keys(cls) -> List[str]:
         return []
 
     @property
@@ -34,6 +41,9 @@ class DataClass(DataclassWizard):
         # Add extra_fields, which are properties, not dataclass fields
         if not base:
             data.update(self.extra_fields)
+
+        for key in self.get_omit_keys():
+            del data[key]
         return data
 
 
@@ -99,8 +109,8 @@ class EskatTaxCard(EskatResponse):
     tax_percent: int = Alias(load="taxPercent")
     catchsale_percent: int = Alias(load="catchSalePercent")
     sent_to_employer: bool = Alias(load="sentToEmployer")
-    valid_date: datetime = Alias(load="validDate")
-    registration_date: datetime = Alias(load="regDate")
+    _valid_date: datetime = Alias(load="validDate")
+    _registration_date: datetime = Alias(load="regDate")
     full_name: str = Alias(load="fullname")
     full_address: str = Alias(load="fulladress")
     postcode: str = Alias(load="postcode")
@@ -146,11 +156,27 @@ class EskatTaxCard(EskatResponse):
 
     @classmethod
     def get_extra_keys(cls) -> List[str]:
-        return super().get_extra_keys() + ["deduction_per_2_weeks"]
+        return super().get_extra_keys() + [
+            "deduction_per_2_weeks",
+            "valid_date",
+            "registration_date",
+        ]
+
+    @classmethod
+    def get_omit_keys(cls) -> List[str]:
+        return ["_valid_date", "_registration_date"]
 
     @property
     def deduction_per_2_weeks(self) -> Decimal | None:
         return 2 * self.deduction_per_week
+
+    @property
+    def valid_date(self):
+        return self._valid_date.replace(tzinfo=get_current_timezone())
+
+    @property
+    def registration_date(self):
+        return self._registration_date.replace(tzinfo=get_current_timezone())
 
 
 class DafoResponse(DataClass):

@@ -269,7 +269,7 @@ class DocumentGetTest(EskatTestMixin, DocumentTestMixin, TestCase):
         self.document1.save(update_fields=("eskat_registration_date",))
         # Let eskat mock return a newer timestamp
         tax_report = self.get_taxreport("0000000001", 2026)
-        tax_report.registration_date = now - timedelta(days=1)
+        tax_report._registration_date = now - timedelta(days=1)
 
         dummy_rendered_folder = TemporaryDirectory()
         with dummy_rendered_folder:
@@ -311,14 +311,15 @@ class DocumentGetTest(EskatTestMixin, DocumentTestMixin, TestCase):
                 )
 
     def test_get_with_update_not_newer(self):
-        now = timezone.now()
+        now = datetime.now()
         # Let existing document have an old timestamp
         self.document1.eskat_registration_date = now - timedelta(days=2)
         self.document1.save(update_fields=("eskat_registration_date",))
         # Let eskat mock return a newer timestamp
         tax_report = self.get_taxreport("0000000001", 2026)
-        tax_report.registration_date = self.document1.eskat_registration_date
-
+        tax_report._registration_date = self.document1.eskat_registration_date.replace(
+            tzinfo=None
+        )
         with (
             patch.object(
                 EskatClient,

@@ -2,7 +2,7 @@ import json
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from bs4 import BeautifulSoup
 from django.conf import settings
@@ -16,6 +16,7 @@ from django.utils.timezone import get_default_timezone
 from six import BytesIO
 from unittest_parametrize import ParametrizedTestCase, parametrize
 
+from forsendelsesportal.clients import DafoClient, EskatClient
 from forsendelsesportal.models import Template
 from forsendelsesportal.tests.base import (
     TemplateTestMixin,
@@ -301,6 +302,50 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
                         "amount": Decimal("100"),
                         "cpr": "0000000001",
                         "smart": "",
+                    }
+                },
+                version=None,
+            )
+
+    def test_get_by_recipient_id(self):
+        self.template1.template_file.save(
+            "template.odt", BytesIO(self.testresource_data())
+        )
+        mock_data = MagicMock()
+        mock_data.to_dict.return_value = {
+            "cpr": "0000000001",
+            "name": "Tester",
+            "smart": True,
+            "country_code": "GL",
+            "amount": Decimal("1234.56"),
+        }
+        with (
+            patch.object(Template, "render") as mock_render,
+            patch.object(DafoClient, "fetch", return_value=[mock_data]),
+            patch.object(EskatClient, "fetch", return_value=[mock_data]),
+        ):
+            temp_dir = TemporaryDirectory()
+            temp_path = Path(temp_dir.name)
+            temp_fullpath = temp_path / "test.pdf"
+            temp_fullpath.write_bytes(b"Rendered output")
+            mock_render.return_value = (temp_dir, {"default": temp_fullpath})
+
+            params = {"pk": self.template1.pk}
+            view, response = self.request_get(
+                self.admin_user,
+                reverse("forsendelsesportal:template_render", kwargs=params)
+                + "?tax_year=2026&recipient_id=0000000001",
+                kwargs=params,
+            )
+            self.assertEqual(type(response), FileResponse)
+            mock_render.assert_called_once_with(
+                {
+                    "default": {
+                        "cpr": "0000000001",
+                        "name": "Tester",
+                        "smart": True,
+                        "country_code": "GL",
+                        "amount": Decimal("1234.56"),
                     }
                 },
                 version=None,

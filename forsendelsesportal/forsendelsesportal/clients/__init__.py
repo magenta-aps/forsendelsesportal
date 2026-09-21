@@ -1,0 +1,24 @@
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+from forsendelsesportal.clients.dafo import DafoClient
+from forsendelsesportal.clients.eskat import EskatClient
+
+
+def fetch_multiple(recipient_id: str, tax_year: int):
+    # TODO: args to determine which data to fetch (DafoPerson, EskatTaxCard etc)
+    data = {}
+    futures = []
+    with (
+        DafoClient.from_settings() as dafo_client,
+        EskatClient.from_settings() as eskat_client,
+        ThreadPoolExecutor(max_workers=2) as executor,
+    ):
+        futures.append(executor.submit(dafo_client.fetch, id=recipient_id))
+        futures.append(
+            executor.submit(eskat_client.fetch, id=recipient_id, year=tax_year)
+        )
+        for future in as_completed(futures):
+            responses = future.result()
+            for response in responses:
+                data.update(response.to_dict())
+    return data

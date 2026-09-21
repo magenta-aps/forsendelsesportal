@@ -6,6 +6,7 @@ from typing import List
 from django.urls import URLPattern, URLResolver, path
 
 from forsendelsesportal.views import (
+    DocumentBatchCreateView,
     DocumentBatchListView,
     DocumentCreateSingleView,
     DocumentDownloadView,
@@ -58,6 +59,11 @@ urlpatterns: List[URLResolver | URLPattern] = [
         "documentbatch",
         DocumentBatchListView.as_view(),
         name="batch_list",
+    ),
+    path(
+        "documentbatch/create",
+        DocumentBatchCreateView.as_view(),
+        name="batch_create",
     ),
     path(
         "document/<int:pk>",

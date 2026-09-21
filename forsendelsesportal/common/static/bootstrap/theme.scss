@@ -553,10 +553,20 @@ footer a:hover {
 }
 
 #document-view {
-  border-width: 1px;
-  border-style: solid;
-  border-color: $dark-grey;
+  border-color: var(--bs-border-color);
+  border-width: var(--bs-border-width);
+  border-radius: var(--bs-border-radius);
 }
+
+#document-view-placeholder,
+#document-view-loading {
+  border-color: var(--bs-border-color);
+  border-width: var(--bs-border-width);
+  border-radius: var(--bs-border-radius);
+  border-style: solid;
+  text-align: center !important;
+}
+
 
 .vertical-filler {
   height: 100% !important;
@@ -577,10 +587,35 @@ body:has(.vertical-filler), html:has(.vertical-filler) {
   flex: 1 1 !important;
 }
 
+.vertical-grower {
+  min-height: 0;
+  max-height: 100%;
+}
+
+.content :has(.vertical-grower) {
+  height: 100%;
+}
+
 .card.card-box {
   padding: 1rem 1.25rem;
   min-width: 100%;
   border-color: var(--bs-border-color);
   border-width: var(--bs-border-width);
   border-radius: var(--bs-border-radius);
+}
+
+.list-group-bordered {
+  border-width: var(--bs-border-width);
+  border-style: solid;
+  border-color: var(--bs-border-color);
+  border-radius: var(--bs-list-group-border-radius);
+}
+
+.list-group-flush {
+  .list-group-item {
+    &:first-child,
+    &:last-child {
+      border-radius: 0;
+    }
+  }
 }

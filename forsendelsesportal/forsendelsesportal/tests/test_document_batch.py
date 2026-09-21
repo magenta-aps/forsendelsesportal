@@ -3,6 +3,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.parse import urlencode
 
+from bs4 import BeautifulSoup
 from django.urls import reverse
 
 from forsendelsesportal.models import (
@@ -14,10 +15,12 @@ from forsendelsesportal.models import (
 from forsendelsesportal.tests.base import (
     DocumentBatchTestMixin,
     DocumentTestMixin,
+    TemplateTestMixin,
     TestCase,
     ViewTestMixin,
 )
 from forsendelsesportal.views import (
+    DocumentBatchCreateView,
     DocumentBatchListView,
 )
 
@@ -127,3 +130,72 @@ class DocumentBatchListTest(ViewTestMixin, DocumentTestMixin, TestCase):
     def test_access_administrator(self):
         view, response = self.view_get(self.administrator_user)
         self.assertEqual(response.status_code, 200)
+
+
+class DocumentBatchCreateViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
+    view_class = DocumentBatchCreateView
+
+    def view_get(self, user):
+        return self.request_get(user, reverse("forsendelsesportal:batch_create"))
+
+    def view_post(self, user, data):
+        return self.request_post(
+            user,
+            reverse("forsendelsesportal:batch_create"),
+            data,
+        )
+
+    def test_access_reader(self):
+        view, response = self.view_get(self.reader_user)
+        self.assertEqual(response.status_code, 403)
+
+    def test_access_caseworker(self):
+        view, response = self.view_get(self.caseworker_user)
+        self.assertEqual(response.status_code, 403)
+
+    def test_access_editor(self):
+        view, response = self.view_get(self.editor_user)
+        self.assertEqual(response.status_code, 403)
+
+    def test_access_administrator(self):
+        view, response = self.view_get(self.administrator_user)
+        self.assertEqual(response.status_code, 200)
+
+    def test_render(self):
+        view, response = self.view_get(self.admin_user)
+        response.render()
+        soup = BeautifulSoup(response.content, "html.parser")
+        template_select = soup.find("select", id="id_template")
+        options = {
+            int(child["value"]): child.text
+            for child in template_select.find_all("option")
+            if child["value"] != ""
+        }
+        self.assertEqual(
+            options,
+            {
+                template.id: template.document_type.label
+                for template in (
+                    self.template1,
+                    self.template2,
+                    self.template3,
+                    self.template4,
+                    self.template5,
+                )
+            },
+        )
+
+    def test_submit(self):
+        batch_count_before = DocumentBatch.objects.count()
+        view, response = self.view_post(
+            self.admin_user,
+            {
+                "template": self.template1.pk,
+                "tax_year": 2026,
+                "recipient_ids": "0000000001,0000000002",
+            },
+        )
+        self.assertEqual(DocumentBatch.objects.count() - batch_count_before, 1)
+        batch = DocumentBatch.objects.order_by("-pk").first()
+        self.assertEqual(batch.template, self.template1)
+        self.assertEqual(batch.template_version, self.template1.version_count)

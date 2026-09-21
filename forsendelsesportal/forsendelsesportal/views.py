@@ -1,6 +1,4 @@
 import logging
-from concurrent.futures import as_completed
-from concurrent.futures.thread import ThreadPoolExecutor
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -19,22 +17,24 @@ from django.http.response import (
 )
 from django.shortcuts import redirect
 from django.template import defaultfilters
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.utils.decorators import method_decorator
 from django.utils.http import urlencode
 from django.views.decorators.clickjacking import xframe_options_sameorigin
-from django.views.generic import FormView, TemplateView, UpdateView
+from django.views.generic import CreateView, FormView, TemplateView, UpdateView
 from django.views.generic.detail import BaseDetailView, DetailView, SingleObjectMixin
 from django_filters.views import FilterView
 from django_tables2 import SingleTableMixin, SingleTableView
 from login.view_mixins import LoginRequiredMixin
 
+from forsendelsesportal.clients import fetch_multiple
 from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eskat import EskatClient
 from forsendelsesportal.data import DafoCompany, DafoPerson, EskatTaxCard
 from forsendelsesportal.filters import DocumentBatchFilter, DocumentFilter
 from forsendelsesportal.forms import (
     ActionForm,
+    BatchJobCreateForm,
     DocumentCreateSingleForm,
     TemplateForm,
     TemplatePresetForm,
@@ -233,13 +233,15 @@ class TemplateRenderOutputView(
         return super().get(request, *args, **kwargs)
 
     def render_to_response(self, context, **response_kwargs):
-        form = context["form"]
         version = opt_int(self.request.GET.get("version"))
+        recipient_id = self.request.GET.get("recipient_id")
+        tax_year = opt_int(self.request.GET.get("tax_year"))
+        if recipient_id is not None and tax_year is not None:
+            data = fetch_multiple(recipient_id, tax_year)
+        else:
+            data = context["form"].cleaned_data
 
-        form_data = form.cleaned_data
-        temp_dir, pdf_path_map = self.object.render(
-            {"default": form_data}, version=version
-        )
+        temp_dir, pdf_path_map = self.object.render({"default": data}, version=version)
         try:
             pdf_file_path = pdf_path_map["default"]
             return FileResponse(
@@ -326,6 +328,24 @@ class DocumentBatchListView(
                 .values("count")
             )
         )
+
+
+class DocumentBatchCreateView(LoginRequiredMixin, PermissionRequiredMixin, CreateView):
+    model = DocumentBatch
+    form_class = BatchJobCreateForm
+    template_name = "forsendelsesportal/documentbatch/create.html"
+    permission_required = [
+        "forsendelsesportal.add_documentbatch",
+    ]
+
+    success_url = reverse_lazy("forsendelsesportal:batch_list")
+
+    def form_valid(self, form):
+        self.object: DocumentBatch = form.save(commit=False)
+        self.object.template_version = self.object.template.version_count
+        self.object.save()
+        # TODO: Sæt gang i dokumentoprettelse
+        return redirect(self.get_success_url())
 
 
 ################################################################################
@@ -455,23 +475,7 @@ class DocumentCreateSingleView(
                 )
 
             batch: DocumentBatch = form.save()
-            context = {}
-            futures = []
-            with (
-                DafoClient.from_settings() as dafo_client,
-                EskatClient.from_settings() as eskat_client,
-                ThreadPoolExecutor(max_workers=2) as executor,
-            ):
-                futures.append(executor.submit(dafo_client.fetch, id=recipient_id))
-                futures.append(
-                    executor.submit(eskat_client.fetch, id=recipient_id, year=tax_year)
-                )
-
-                for future in as_completed(futures):
-                    responses = future.result()
-                    for response in responses:
-                        context.update(response.to_dict())
-
+            context = fetch_multiple(recipient_id, tax_year)
             batch.create_documents(contexts={recipient_id: context}, tax_year=tax_year)
             document_id = batch.document_set.values_list("pk", flat=True)[0]
 

@@ -455,7 +455,7 @@ class DocumentCreateSingleView(
                 )
 
             batch: DocumentBatch = form.save()
-            context = {}
+            context = {"tax_year": tax_year}
             futures = []
             with (
                 DafoClient.from_settings() as dafo_client,

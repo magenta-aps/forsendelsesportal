@@ -38,7 +38,7 @@ RUN sh -c 'echo "deb http://apt.postgresql.org/pub/repos/apt bookworm-pgdg main"
     apt-get update && \
     apt-get install -y --no-install-recommends \
         gettext graphviz libxmlsec1-dev xmlsec1 libssl-dev libsasl2-dev postgresql-client-common postgresql-client-16 logrotate \
-        libreoffice-writer-nogui libreoffice-java-common default-jre && \
+        libreoffice-writer-nogui libreoffice-java-common fonts-liberation fonts-crosextra-carlito default-jre && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt /app/requirements.txt

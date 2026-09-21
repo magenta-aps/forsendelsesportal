@@ -341,6 +341,7 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
             mock_render.assert_called_once_with(
                 {
                     "default": {
+                        "tax_year": 2026,
                         "cpr": "0000000001",
                         "name": "Tester",
                         "smart": True,
@@ -427,7 +428,7 @@ class TemplateRenderPresetViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
                 "extraordinary_income": "10000.00",
                 "extraordinary_deduction": "10000.00",
                 "share_business_amount": "10000.00",
-                "b_tax": "0",
+                "b_tax": "0.00",
                 "tax_year_minus_1": 2025,
                 "tax_year_minus_2": 2024,
                 "deduction_per_2_weeks": "20000.00",

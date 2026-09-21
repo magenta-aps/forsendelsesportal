@@ -6,7 +6,7 @@ from forsendelsesportal.clients.eskat import EskatClient
 
 def fetch_multiple(recipient_id: str, tax_year: int):
     # TODO: args to determine which data to fetch (DafoPerson, EskatTaxCard etc)
-    data = {}
+    data = {"tax_year": tax_year}
     futures = []
     with (
         DafoClient.from_settings() as dafo_client,

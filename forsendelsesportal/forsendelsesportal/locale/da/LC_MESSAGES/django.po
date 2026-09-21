@@ -326,10 +326,6 @@ msgstr ""
 msgid "INGEN!"
 msgstr ""
 
-#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
-msgid "OK"
-msgstr ""
-
 #: forsendelsesportal/templates/forsendelsesportal/template/detail_operations.html
 msgid "Vis rendering"
 msgstr ""

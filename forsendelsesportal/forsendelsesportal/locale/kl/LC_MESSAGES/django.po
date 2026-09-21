@@ -21,13 +21,17 @@ msgstr ""
 msgid "Dokumenttype"
 msgstr ""
 
-#: forsendelsesportal/filters.py forsendelsesportal/models.py
-#: forsendelsesportal/tables.py
+#: forsendelsesportal/filters.py forsendelsesportal/forms.py
+#: forsendelsesportal/models.py forsendelsesportal/tables.py
 msgid "Skatteår"
 msgstr ""
 
 #: forsendelsesportal/forms.py
 msgid "Indlæs ny version"
+msgstr ""
+
+#: forsendelsesportal/forms.py forsendelsesportal/tables.py
+msgid "Skabelon"
 msgstr ""
 
 #: forsendelsesportal/models.py
@@ -139,10 +143,6 @@ msgid "Afsendt"
 msgstr ""
 
 #: forsendelsesportal/tables.py
-msgid "Skabelon"
-msgstr ""
-
-#: forsendelsesportal/tables.py
 msgid "Afsendt tidspunkt"
 msgstr ""
 
@@ -249,6 +249,18 @@ msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/create.html
 msgid "Opret"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/create.html
+msgid "Csv-fil"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/create.html
+msgid "Udfyld formularen og vælg en modtager for at se en forhåndsvisning her."
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/create.html
+msgid "Arbejder..."
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/operations.html

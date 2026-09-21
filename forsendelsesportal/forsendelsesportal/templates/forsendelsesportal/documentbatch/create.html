@@ -1,0 +1,41 @@
+{% extends "common/page.html" %}
+{% load i18n %}
+
+{% load django_bootstrap5 %}
+{% load static %}
+
+{% block extra_headers %}
+<script src="{% static 'forsendelsesportal/batch-create.js' %}" nonce="{{request.csp_nonce}}" defer></script>
+{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'forsendelsesportal:batch_list' %}">{% translate "Dokumentbundter" %}</a></li>
+<li class="breadcrumb-item">{% translate "Opret" %}</li>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-3 ">
+        <form action="" method="post" class="form form-inline mb-3">
+            <div class="d-flex flex-column">
+                {% csrf_token %}
+                {% bootstrap_form form layout="horizontal" %}
+                <div class="row mb-3">
+                    <label class="col-sm-2 col-form-label" for="id_csv_file">{% translate "Csv-fil" %}</label>
+                    <div class="col-sm-10">
+                        <input type="file" class="form-control" required="" id="id_csv_file" accept=".csv,text/csv">
+                    </div>
+                </div>
+                <ul id="recipient_id_list" class="list-group list-group-flush mb-3 list-group-bordered overflow-y-auto flex-grow-1 vertical-grower">
+                </ul>
+                {% bootstrap_button 'Opret dokumenter' %}
+            </div>
+        </form>
+    </div>
+    <div class="col-9">
+        <iframe id="document-view" name="document-view" class="w-100 vertical-filler d-none" src="" data-base="{% url 'forsendelsesportal:template_render' pk=0 %}"></iframe>
+        <div id="document-view-placeholder" class="w-100 vertical-filler"><span class="align-middle">{% translate "Udfyld formularen og vælg en modtager for at se en forhåndsvisning her." %}</span></div>
+        <div id="document-view-loading" class="w-100 vertical-filler d-none"><span class="align-middle">{% translate "Arbejder..." %}</span></div>
+    </div>
+</div>
+{% endblock %}

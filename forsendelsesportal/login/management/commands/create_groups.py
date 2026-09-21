@@ -94,6 +94,7 @@ class Command(BaseCommand):
                 (
                     DocumentBatch,
                     (
+                        "add",
                         "view",
                         "list",
                         "create_from_link",

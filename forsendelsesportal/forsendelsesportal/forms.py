@@ -1,7 +1,7 @@
 from typing import Dict
 
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.forms import CharField, FileField, Form, ModelForm
+from django.forms import CharField, FileField, Form, ModelChoiceField, ModelForm
 from django.forms.fields import (
     DecimalField,
     Field,
@@ -15,6 +15,11 @@ from dynamic_forms import DynamicFormMixin
 from forsendelsesportal.clients.eskat import EskatClient
 from forsendelsesportal.models import DocumentBatch, Template
 from forsendelsesportal.validation import validate_recipient_id
+
+
+class TemplateChoiceField(ModelChoiceField):
+    def label_from_instance(self, obj: Template):
+        return obj.document_type.label
 
 
 class TemplateForm(ModelForm):
@@ -76,3 +81,17 @@ class DocumentCreateSingleForm(Form):
         validators=(MinValueValidator(2025), MaxValueValidator(3000))
     )
     recipient_id = CharField(validators=(validate_recipient_id,), required=True)
+
+
+class BatchJobCreateForm(ModelForm):
+    class Meta:
+        model = DocumentBatch
+        fields = ["template"]
+        labels = {"template": _("Skabelon")}
+        field_classes = {"template": TemplateChoiceField}
+
+    tax_year = IntegerField(
+        label=_("Skatteår"),
+        validators=(MinValueValidator(2025), MaxValueValidator(3000)),
+    )
+    recipient_ids = CharField(widget=HiddenInput)

@@ -374,7 +374,7 @@ class TemplateRenderPresetViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
                 "cpr": "0000000001",
                 "tax_year": 2026,
                 "personal_deduction": "10000.00",
-                "used_deduct_before_valid_date": False,
+                "used_deduct_before_valid_date": "10000.00",
                 "business_share_result": "10000.00",
                 "old_debt_plus_interest": "10000.00",
                 "gross_without_catchsale": "10000.00",

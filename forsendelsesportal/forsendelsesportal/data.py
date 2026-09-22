@@ -94,7 +94,7 @@ class EskatResponse(DataClass):
 class EskatTaxCard(EskatResponse):
 
     personal_deduction: Decimal = Alias(load="personalDeduction")
-    used_deduct_before_valid_date: bool = Alias(load="useddeductbeforevaliddate")
+    used_deduct_before_valid_date: Decimal = Alias(load="useddeductbeforevaliddate")
     business_share_result: Decimal = Alias(load="businessShareResult")
     old_debt_plus_interest: Decimal = Alias(load="oldDebtPlusInterest")
     gross_without_catchsale: Decimal = Alias(load="grossWithoutCatchsale")

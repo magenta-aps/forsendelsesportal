@@ -71,7 +71,7 @@ urlpatterns: List[URLResolver | URLPattern] = [
         name="document_view",
     ),
     path(
-        "document/create/single",
+        "document/create",
         DocumentCreateSingleView.as_view(),
         name="batch_create_single",
     ),

@@ -24,6 +24,7 @@ from forsendelsesportal.clients.eboks import (
 from forsendelsesportal.clients.eskat import EskatClient
 from forsendelsesportal.data import DafoResponse
 from forsendelsesportal.odt import ODTUtil
+from forsendelsesportal.util import dict_merge
 
 
 class DocumentType(models.TextChoices):
@@ -326,7 +327,7 @@ class Document(models.Model):
         # Should query data sources, and if there is updated data
         # (compared to when the current version was generated),
         # generate a new PDF and save a new version of the Document
-        context = {}
+        contexts = []
         should_rerender = False
         new_eskat_registration_date = None
 
@@ -338,7 +339,7 @@ class Document(models.Model):
             # Always update context, even if eskat data is not newer,
             # because another data source may trigger a rendering,
             # and we need the eskat data for that
-            context.update(eskat_report.to_dict())
+            contexts.append(eskat_report.to_dict())
 
             if hasattr(eskat_report, "registration_date") and (
                 self.eskat_registration_date is None
@@ -353,7 +354,9 @@ class Document(models.Model):
             datafordeler_client: DafoClient = DafoClient.from_settings()
             dafo_items = list(datafordeler_client.fetch(id=self.recipient_id))
             dafo_item: DafoResponse = dafo_items[0]
-            context.update(dafo_item.to_dict())
+            contexts.append(dafo_item.to_dict())
+
+        context = dict_merge(*contexts)
 
         if should_rerender:
             template = self.batch.template

@@ -1,5 +1,7 @@
 import os
 
+from project.util import strtobool
+
 EBOKS = {
     "client_certificate": {
         "cert": os.environ.get("EBOKS_CLIENT_CERT"),
@@ -9,8 +11,10 @@ EBOKS = {
     "client_id": os.environ.get("EBOKS_CLIENT_ID"),
     "system_id": os.environ.get("EBOKS_SYSTEM_ID"),
     "base_url": os.environ.get("EBOKS_BASE_URL"),
-    "content_type": int(os.environ.get("EBOKS_CONTENT_TYPE") or 0),
-    "email_instead": os.environ.get("EBOKS_EMAIL_INSTEAD"),  # For development env
+    "content_type": int(os.environ.get("EBOKS_CONTENT_TYPE_ID") or 0),
+    "email_instead": strtobool(
+        os.environ.get("EBOKS_EMAIL_INSTEAD", False)
+    ),  # For development env
 }
 
 

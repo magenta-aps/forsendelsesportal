@@ -1,4 +1,5 @@
 import dataclasses
+import re
 from datetime import datetime
 from decimal import Decimal
 from enum import Enum
@@ -160,6 +161,7 @@ class EskatTaxCard(EskatResponse):
             "deduction_per_2_weeks",
             "valid_date",
             "registration_date",
+            "address_lines",
         ]
 
     @classmethod
@@ -177,6 +179,12 @@ class EskatTaxCard(EskatResponse):
     @property
     def registration_date(self):
         return self._registration_date.replace(tzinfo=get_current_timezone())
+
+    @property
+    def address_lines(self) -> str | None:
+        if self.full_address:
+            return "\n".join(re.split(r", (?=\d{4})", self.full_address))
+        return None
 
 
 class DafoResponse(DataClass):
@@ -206,11 +214,17 @@ class DafoPerson(DafoResponse):
 
     @classmethod
     def get_extra_keys(cls) -> List[str]:
-        return ["full_name"]
+        return ["full_name", "address_lines"]
 
     @property
     def full_name(self) -> str:
         return " ".join(filter(None, [self.first_name, self.last_name]))
+
+    @property
+    def address_lines(self) -> str | None:
+        if self.address:
+            return "\n".join([self.address, f"{self.post_code}  {self.city}"])
+        return None
 
 
 class DafoCompany(DafoResponse):

@@ -17,6 +17,7 @@ from forsendelsesportal.models import (
     EboksMessage,
     Template,
 )
+from forsendelsesportal.util import dict_merge
 
 
 class Command(BaseCommand):
@@ -38,14 +39,14 @@ class Command(BaseCommand):
 
         batch1.create_documents(
             contexts={
-                "0000000001": {
-                    **eskat_dummydata[EskatTaxCard.__name__]["0000000001"].to_dict(),
-                    **dafo_dummydata[DafoPerson.__name__]["0000000001"].to_dict(),
-                },
-                "0000000002": {
-                    **eskat_dummydata[EskatTaxCard.__name__]["0000000002"].to_dict(),
-                    **dafo_dummydata[DafoPerson.__name__]["0000000002"].to_dict(),
-                },
+                "0000000001": dict_merge(
+                    eskat_dummydata[EskatTaxCard.__name__]["0000000001"].to_dict(),
+                    dafo_dummydata[DafoPerson.__name__]["0000000001"].to_dict(),
+                ),
+                "0000000002": dict_merge(
+                    eskat_dummydata[EskatTaxCard.__name__]["0000000002"].to_dict(),
+                    dafo_dummydata[DafoPerson.__name__]["0000000002"].to_dict(),
+                ),
             },
             tax_year=2026,
         )

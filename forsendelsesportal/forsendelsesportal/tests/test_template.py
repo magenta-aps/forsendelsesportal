@@ -393,6 +393,7 @@ class TemplateRenderPresetViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
                 "registration_date": "15. september 2026",
                 "full_name": "Test Testersen",
                 "full_address": "Testvej 1",
+                "address_lines": "Testvej 1\n1234  Testby",
                 "postcode": "1234",
                 "municipality_name": "Testby",
                 "municipality_code": 123,
@@ -471,6 +472,7 @@ class TemplateGuideViewTest(ViewTestMixin, TestCase):
                 "Data fra datafordeleren",
                 [
                     "address",
+                    "address_lines",
                     "city",
                     "country_code",
                     "cpr",
@@ -509,6 +511,7 @@ class TemplateGuideViewTest(ViewTestMixin, TestCase):
                 "Data fra eSkat",
                 [
                     "a_tax_deduction",
+                    "address_lines",
                     "assessment_deduction",
                     "b_tax",
                     "bsu_deduction",

@@ -35,6 +35,11 @@ class DafoPersonTest(TestCase):
         )
         self.assertEqual(person.municipality_name, "")
 
+    def test_address_lines(self):
+        self.assertEqual(self.person.address_lines, "Testvej 1\n1234  Testby")
+        self.person.address = ""
+        self.assertIsNone(self.person.address_lines)
+
 
 class DafoCompanyTest(TestCase):
     @classmethod

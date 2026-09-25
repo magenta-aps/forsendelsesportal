@@ -173,6 +173,13 @@ class SendTest(EboksTestMixin, DocumentTestMixin, TestCase):
         mock_sleep.assert_not_called()
         self.assertEqual(self.document1.status, DocumentStatus.FAILED)
 
+        mock_request.side_effect = self.mock_request("exempt", "pending", 0, 403)
+
+        with self.assertRaises(MessageFailureException):
+            self.document1.send()
+        mock_sleep.assert_not_called()
+        self.assertEqual(self.document1.status, DocumentStatus.FAILED)
+
     @patch.object(requests.sessions.Session, "request")
     def test_send_retry(self, mock_request):
         xml = self.get_xml(self.document1)

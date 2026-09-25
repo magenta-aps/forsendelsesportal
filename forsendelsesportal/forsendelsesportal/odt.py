@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Tuple
 from django.conf import settings
 from django.template import defaultfilters
 from lxml import etree
-from lxml.etree import Element, _Element
+from lxml.etree import Element, QName, _Element
 from openexpressions.ExpressionNodes import (
     BinOp,
     ExpressionNode,
@@ -44,18 +44,21 @@ class ODTUtil:
 
     @staticmethod
     def replace_with_text(element: Element, text: str):
+        lines = text.split("\n")
         parent = element.getparent()
         idx = parent.index(element)
-        if idx == 0:
-            if parent.text is None:
-                parent.text = ""
-            parent.text += text + (element.tail or "")
-        else:
-            prev_sibling = parent[idx - 1]
-            if prev_sibling.tail is None:
-                prev_sibling.tail = ""
-            prev_sibling.tail += text + (element.tail or "")
+        lines[-1] += element.tail or ""
         parent.remove(element)
+
+        if idx == 0:
+            parent.text = (parent.text or "") + lines[0]
+        else:
+            parent[idx - 1].tail = (parent[idx - 1].tail or "") + lines[0]
+
+        for i, line in enumerate(lines[1:]):
+            lb = Element(QName(ODTUtil.NS["text"], "line-break"))
+            lb.tail = line
+            parent.insert(idx + i, lb)
 
     class String(Operand):
         identifier = r"\"[^\"]*\""

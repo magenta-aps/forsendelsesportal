@@ -141,7 +141,10 @@ class EboksClient:
         )
         content_type: int = settings.EBOKS["content_type"]  # type: ignore[misc]
         xml: bytes = EboksClient.generate_xml(
-            message.recipient_id, message.title, content_type, message.pdf_data
+            message.recipient_id,
+            message.title,
+            content_type,
+            message.pdf_data,
         )
         try:
             return message_id, self.request(url=url, method="PUT", data=xml, **kwargs)
@@ -150,6 +153,8 @@ class EboksClient:
                 if e.response.status_code == 419:
                     raise MessageCollisionException(message_id, message, e)
                 if e.response.status_code == 400:
+                    raise MessageFailureException(message_id, message, e)
+                if e.response.status_code == 403:
                     raise MessageFailureException(message_id, message, e)
             if retries > 0:
                 time.sleep(10)

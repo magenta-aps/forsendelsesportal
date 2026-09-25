@@ -247,3 +247,9 @@ class TestTaxCard(EskatTestMixin, BaseTestCase):
             data = list(eskat_client.fetch("0000000001", year=2026))
             self.assertEqual(len(data), 1)
             self.assertIsInstance(data[0], EskatTaxCard)
+
+    def test_address_lines(self):
+        taxcard = self.get_taxreport("0000000001", 2026)
+        self.assertEqual(taxcard.address_lines, "Testvej 1")
+        taxcard.full_address = ""
+        self.assertIsNone(taxcard.address_lines)

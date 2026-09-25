@@ -259,6 +259,30 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
             etree.tostring(root), b"<parent>Start<child1/>MiddleEnd</parent>"
         )
 
+        expected_line_break = (
+            "<ns0:line-break "
+            'xmlns:ns0="urn:oasis:names:tc:opendocument:xmlns:text:1.0"/>'
+        )
+
+        root = etree.fromstring("<parent><child1/><child2/>End</parent>")
+        child = root.xpath("//child1")[0]
+        ODTUtil.replace_with_text(child, "Start\nMiddle")
+        self.assertEqual(
+            etree.tostring(root),
+            f"<parent>Start{expected_line_break}Middle<child2/>End</parent>".encode(
+                "utf-8"
+            ),
+        )
+
+        root = etree.fromstring("<parent>Start<child1/><child2/>End</parent>")
+        child = root.xpath("//child2")[0]
+        ODTUtil.replace_with_text(child, "Middle1\nMiddle2")
+        self.assertEqual(
+            etree.tostring(root),
+            f"<parent>Start<child1/>Middle1{expected_line_break}"
+            f"Middle2End</parent>".encode("utf-8"),
+        )
+
     @classmethod
     def get_odt_xml(cls, filename):
         with zipfile.ZipFile(filename, "r") as zip_in:

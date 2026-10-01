@@ -27,7 +27,7 @@
       "postcode": "1234",
       "municipalityname": "Testkommune",
       "municipalityshortname": "Test",
-      "municipalityno": 123,
+      "municipalityno": 12,
       "expectaincome": true,
       "olddebt": "10000.00",
       "capitalincome": "10000.00",

@@ -118,7 +118,7 @@ class EskatTaxCard(EskatResponse):
     postcode: str = Alias(load="postcode")
     municipality_name: str = Alias(load="municipalityname")
     municipality_short_name: str = Alias(load="municipalityshortname")
-    municipality_code: str = Alias(load="municipalityno")
+    municipality_number: int = Alias(load="municipalityno")
 
     expect_a_income: bool = Alias(load="expectaincome")
     old_debt: Decimal = Alias(load="olddebt")

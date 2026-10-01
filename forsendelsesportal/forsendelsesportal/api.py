@@ -1,6 +1,6 @@
 import re
 from datetime import date
-from typing import Annotated, Any, Dict, List, Tuple
+from typing import Annotated, Any, Dict, Tuple
 
 from django.contrib.auth.hashers import check_password
 from django.http.response import (
@@ -19,6 +19,7 @@ from forsendelsesportal.clients.eskat import EskatClient
 from forsendelsesportal.data import EskatResponse
 from forsendelsesportal.exceptions import (
     EboksSendingFailed,
+    MessageException,
 )
 from forsendelsesportal.models import (
     Document,
@@ -279,64 +280,70 @@ class DocumentAPI:
 
         # Look up their data in eSkat
         eskat_client = EskatClient.from_settings()
-        eskat_data: List[EskatResponse] = []
-        if template.type == DocumentType.TAX_CARD:  # pragma: no branch
-            eskat_data = list(
-                eskat_client.get_taxcard(
+        eskat_data: EskatResponse | None
+        try:
+            if template.type == DocumentType.TAX_CARD:  # pragma: no branch
+                eskat_data = eskat_client.get_taxcard(
                     year=payload.tax_year, cpr=payload.recipient_id
                 )
-            )
-        elif template.type == DocumentType.FINAL_SETTLEMENT:  # pragma: no branch
-            eskat_data = list(
-                eskat_client.get_taxcard(  # TODO: get the correct data type from eskat
+
+            elif template.type == DocumentType.FINAL_SETTLEMENT:  # pragma: no branch
+                eskat_data = eskat_client.get_taxcard(
                     year=payload.tax_year, cpr=payload.recipient_id
                 )
+
+            elif template.type == DocumentType.ADVANCE_TAX_REGISTRATON:
+                eskat_data = eskat_client.get_taxadvance(
+                    year=payload.tax_year, cpr=payload.recipient_id
+                )
+
+            else:
+                raise MessageException(
+                    f"Eskat data fetch is not implemented for "
+                    f"document type {template.type}"
+                )
+
+            if eskat_data is None:
+                return Status(
+                    500,
+                    DocumentStatusSchema(
+                        status=DocumentStatus.FAILED,
+                        message=f"Did not get eskat data "
+                        f"for recipient id {payload.recipient_id}",
+                    ),
+                )
+            context.update(eskat_data.to_dict())
+
+            # Look up their data in Datafordeler
+            with DafoClient.from_settings() as dafo_client:
+                dafo_person = dafo_client.get_person(cpr=payload.recipient_id)
+            context.update(dafo_person.to_dict())
+
+            context.update({"generated_date": date.today()})
+            batch: DocumentBatch = DocumentBatch.objects.create(
+                template=template,
+                template_version=template.version_count,
+            )
+            batch.create_documents(
+                contexts={payload.recipient_id: context},  # Just this one person
+                tax_year=payload.tax_year,
+                version=None,  # Latest template version
+            )
+            batch.save_status(DocumentBatchStatus.GENERATED)
+            document: Document = batch.document_set.get(
+                recipient_id=payload.recipient_id
             )
 
-        if len(eskat_data) == 0:
+            batch.save_status(DocumentBatchStatus.SENDING)
+            code, status = self.send_document(document, False)
+
+            batch.save_status(DocumentBatchStatus.SENT)
+            return Status(code, status)
+        except MessageException as e:
             return Status(
                 500,
-                DocumentStatusSchema(
-                    status=DocumentStatus.FAILED,
-                    message=f"Did not get eskat data for "
-                    f"recipient id {payload.recipient_id}",
-                ),
+                DocumentStatusSchema(status=DocumentStatus.FAILED, message=str(e)),
             )
-        if len(eskat_data) > 1:
-            return Status(
-                500,
-                DocumentStatusSchema(
-                    status=DocumentStatus.FAILED,
-                    message="Multiple TaxCards returned from eSkat for this "
-                    "recipient and taxyear, needs one unambiguous.",
-                ),
-            )
-        for data in eskat_data:
-            context.update(data.to_dict())
-
-        # Look up their data in Datafordeler
-        with DafoClient.from_settings() as dafo_client:
-            dafo_person = dafo_client.get_person(cpr=payload.recipient_id)
-        context.update(dafo_person.to_dict())
-
-        context.update({"generated_date": date.today()})
-        batch: DocumentBatch = DocumentBatch.objects.create(
-            template=template,
-            template_version=template.version_count,
-        )
-        batch.create_documents(
-            contexts={payload.recipient_id: context},  # Just this one person
-            tax_year=payload.tax_year,
-            version=None,  # Latest template version
-        )
-        batch.save_status(DocumentBatchStatus.GENERATED)
-        document: Document = batch.document_set.get(recipient_id=payload.recipient_id)
-
-        batch.save_status(DocumentBatchStatus.SENDING)
-        code, status = self.send_document(document, False)
-
-        batch.save_status(DocumentBatchStatus.SENT)
-        return Status(code, status)
 
     #
     # @route.post(

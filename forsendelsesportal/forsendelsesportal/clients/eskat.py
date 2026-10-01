@@ -2,7 +2,7 @@ import json
 import logging
 from pathlib import Path
 from threading import current_thread
-from typing import Any, Dict, Iterable, List, Type
+from typing import Any, Dict, Iterable, List, Type, cast
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
@@ -12,7 +12,12 @@ from requests_ntlm import HttpNtlmAuth
 from forsendelsesportal.data import (
     DataClient,
     EskatResponse,
+    EskatTaxAdvance,
     EskatTaxCard,
+)
+from forsendelsesportal.exceptions import (
+    EskatMultipleObjectsReturned,
+    NotFoundException,
 )
 
 logger = logging.getLogger(__name__)
@@ -44,9 +49,14 @@ class EskatClient(DataClient):
         for session in self.sessions.values():
             session.close()
 
-    def fetch(self, id: str, **kwargs) -> Iterable[EskatResponse]:
-        # TODO: fetch something other than taxcard
-        return self.get_taxcard(kwargs["year"], id)
+    def fetch(self, id: str, **kwargs) -> EskatResponse:
+        type: str = kwargs["type"]
+        year: int = kwargs["year"]
+        if type == "taxcard":
+            return self.get_taxcard(year, id)
+        if type == "taxadvance":
+            return self.get_taxadvance(year, id)
+        raise ValueError("type must be taxcard or taxadvance")  # pragma: no cover
 
     @staticmethod
     def from_settings() -> "EskatClient":
@@ -68,6 +78,7 @@ class EskatClient(DataClient):
 
     data_class_map: Dict[str, Type[EskatResponse]] = {
         "taxcard": EskatTaxCard,
+        "taxadvance": EskatTaxAdvance,
     }
 
     @staticmethod
@@ -86,9 +97,9 @@ class EskatClient(DataClient):
         for subfolder in data_folder.iterdir():
             if subfolder.is_dir() and (cpr is None or subfolder.name == cpr):
                 for file in subfolder.iterdir():
-                    data_class: Type[EskatResponse] | None = (
-                        EskatClient.data_class_map.get(file.stem)
-                    )
+                    data_class: Type[EskatResponse] | None = EskatClient.data_class_map[
+                        file.stem
+                    ]
                     if data_class:  # pragma: no branch
                         with file.open("rb") as fp:
                             response_envelope = json.load(fp)
@@ -111,26 +122,6 @@ class EskatClient(DataClient):
         response.raise_for_status()
         return response.json()
 
-    def get_many(self, paths: Iterable[str]) -> Iterable[Dict[str, Any]]:
-        # Sekventiel implementation. Henter langsommere, så modtageren kan følge med
-        for path in paths:
-            yield self.get(path)
-        self.sessions = {}
-
-    def get_chunked(self, path: str, chunk_size: int = 20) -> Iterable[Dict[str, Any]]:
-        chunk: int = 1
-        first_response = self.get(path + f"?chunk={chunk}&chunkSize={chunk_size}")
-        total_chunks = first_response["totalChunks"]
-        logger.info(f"total eskat chunks: {total_chunks} of size {chunk_size}")
-        yield first_response
-        if total_chunks > 1:
-            remaining_paths = [
-                path + f"?chunk={chunk}&chunkSize={chunk_size}"
-                for chunk in range(2, total_chunks + 1)
-            ]
-            for response in self.get_many(remaining_paths):
-                yield response
-
     @staticmethod
     def unpack(responses: Iterable[Dict[str, Any]]) -> Iterable[Dict[str, Any]]:
         for response in responses:
@@ -143,23 +134,49 @@ class EskatClient(DataClient):
                     elif type(data) is dict:
                         yield data
 
-    def get_taxcard(
-        self,
-        year: int,
-        cpr: str | None = None,
-        chunk_size: int = 20,
-    ) -> Iterable[EskatResponse]:
+    def get_taxcard(self, year: int, cpr: str) -> EskatTaxCard:
         if self.load_dummy:
-            yield from self.load_dummy_data(cpr)
+            return cast(
+                EskatTaxCard,
+                next(
+                    filter(lambda x: type(x) is EskatTaxCard, self.load_dummy_data(cpr))
+                ),
+            )
         else:
-            if cpr is None:
-                responses = self.get_chunked(
-                    f"/api/taxcard/get/chunks/all/{year}", chunk_size
+            response = self.get(f"/api/taxcard/get/{cpr}/{year}")
+            items: List[dict] = response["data"]
+            if len(items) > 1:
+                raise EskatMultipleObjectsReturned(
+                    "Multiple TaxCards returned from eSkat for this "
+                    "recipient and taxyear, needs one unambiguous."
                 )
+            elif len(items) == 1:
+                return EskatTaxCard.from_dict(items[0])
             else:
-                responses = [self.get(f"/api/taxcard/get/{cpr}/{year}")]
-            for item in self.unpack(responses):
-                yield EskatTaxCard.from_dict(item)
+                raise NotFoundException(cpr, "eSkat")
 
     def get_tax_scopes(self) -> List[str]:
         return self.get("/api/taxinformation/get/taxscopes")["data"]
+
+    def get_taxadvance(self, year: int, cpr: str) -> EskatTaxAdvance:
+        if self.load_dummy:
+            return cast(
+                EskatTaxAdvance,
+                next(
+                    filter(
+                        lambda x: type(x) is EskatTaxAdvance, self.load_dummy_data(cpr)
+                    )
+                ),
+            )
+        else:
+            response = self.get(f"/api/taxadvance/get/{cpr}/{year}")
+            items: List[dict] = response["data"]
+            if len(items) > 1:
+                raise EskatMultipleObjectsReturned(
+                    "Multiple TaxAdvances returned from eSkat for this "
+                    "recipient and taxyear, needs one unambiguous."
+                )
+            elif len(items) == 1:
+                return EskatTaxAdvance.from_dict(items[0])
+            else:
+                raise NotFoundException(cpr, "eSkat")

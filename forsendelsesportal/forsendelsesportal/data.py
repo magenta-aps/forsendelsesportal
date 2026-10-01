@@ -3,7 +3,7 @@ import re
 from datetime import datetime
 from decimal import Decimal
 from enum import Enum
-from typing import Any, Dict, Iterable, List
+from typing import Any, Dict, List
 
 from dataclass_wizard import Alias, DataclassWizard
 from django.utils.timezone import get_current_timezone
@@ -49,7 +49,7 @@ class DataClass(DataclassWizard):
 
 
 class DataClient:
-    def fetch(self, id: str, **kwargs) -> Iterable[DataClass]:
+    def fetch(self, id: str, **kwargs) -> DataClass:
         raise NotImplementedError  # pragma: no cover
 
 
@@ -66,6 +66,7 @@ class EskatTaxScope(Enum):
 
 class EskatResponse(DataClass):
     cpr: str = Alias(load="cprnumber")
+    cpr_dashed: str = Alias(load="cprnumberdashed")
     tax_year: int = Alias(load="taxYear")
 
     @classmethod
@@ -116,6 +117,7 @@ class EskatTaxCard(EskatResponse):
     full_address: str = Alias(load="fulladress")
     postcode: str = Alias(load="postcode")
     municipality_name: str = Alias(load="municipalityname")
+    municipality_short_name: str = Alias(load="municipalityshortname")
     municipality_code: str = Alias(load="municipalityno")
 
     expect_a_income: bool = Alias(load="expectaincome")
@@ -185,6 +187,79 @@ class EskatTaxCard(EskatResponse):
         if self.full_address:
             return "\n".join(re.split(r", (?=\d{4})", self.full_address))
         return None
+
+
+class EskatTaxAdvance(EskatResponse):
+    full_name: str = Alias(load="fullname")
+    full_address: str = Alias(load="fulladress")
+    postcode: str = Alias(load="postcode")
+    municipality_name: str = Alias(load="municipalityname")
+    municipality_short_name: str = Alias(load="municipalityshortname")
+    municipality_code: str = Alias(load="municipalityno")
+
+    pin_code: str = Alias(load="pincode")
+    tax_scope: str = Alias(load="taxscope")
+    _valid_date: datetime = Alias(load="validDate")
+    _registration_date: datetime = Alias(load="regDate")
+
+    expect_a_income: bool = Alias(load="expectaincome")
+
+    personal_deduction: Decimal = Alias(load="personalDeduction")
+    used_deduct_before_valid_date: Decimal = Alias(load="useddeductbeforevaliddate")
+    business_share_result: Decimal = Alias(load="businessShareResult")
+    old_debt: Decimal = Alias(load="olddebt")
+    old_debt_plus_interest: Decimal = Alias(load="oldDebtPlusInterest")
+    gross_without_catchsale: Decimal = Alias(load="grossWithoutCatchsale")
+    gross_with_catchsale: Decimal = Alias(load="grossWithCatchsale")
+    capital_income: Decimal = Alias(load="capitalincome")
+    education_support_income: Decimal = Alias(load="educationsupportincome")
+    care_fee_income: Decimal = Alias(load="carefeeincome")
+    other_b_income: Decimal = Alias(load="otherbincome")
+    capital_deduction: Decimal = Alias(load="capitaldeduction")
+    esu_bsu_deduction: Decimal = Alias(load="esubsudeduction")
+    esu_deduction: Decimal = Alias(load="esudeduction")
+    bsu_deduction: Decimal = Alias(load="bsudeduction")
+    union_deduction: Decimal = Alias(load="uniondeduction")
+    pension_payment_income: Decimal = Alias(load="pensionpaymentincome")
+    care_fee_deduction: Decimal = Alias(load="carefeededuction")
+    other_deduction: Decimal = Alias(load="otherdeduction")
+    deduction_before_catch: Decimal = Alias(load="deductionbeforecatch")
+    assessment_deduction: Decimal = Alias(load="assessmentdeduction")
+    total_deduction: Decimal = Alias(load="totaldeduction")
+    a_tax_deduction: Decimal = Alias(load="ataxdeduction")
+    business_turnover: Decimal = Alias(load="businessturnover")
+    catchsale_factory_income: Decimal = Alias(load="catchsalefactoryincome")
+    catchsale_market_income: Decimal = Alias(load="catchsalemarketincome")
+    goods_consumption: Decimal = Alias(load="goodsconsumption")
+    operating_costs_catchsale: Decimal = Alias(load="operatingcostscatchsale")
+    operating_expenses_own_company: Decimal = Alias(load="operatingexpensesowncompany")
+    tax_depreciation: Decimal = Alias(load="taxdepreciation")
+    business_interests: Decimal = Alias(load="businessinterests")
+    business_interest_income: Decimal = Alias(load="businessinterestincome")
+    business_interest_deduction: Decimal = Alias(load="businessinterestdeduction")
+    extraordinary_postings: Decimal = Alias(load="extraordinarypostings")
+    extraordinary_income: Decimal = Alias(load="extraordinaryincome")
+    extraordinary_deduction: Decimal = Alias(load="extraordinarydeduction")
+    share_business_amount: Decimal = Alias(load="sharebusinessamount")
+
+    @property
+    def valid_date(self):
+        return self._valid_date.replace(tzinfo=get_current_timezone())
+
+    @property
+    def registration_date(self):
+        return self._registration_date.replace(tzinfo=get_current_timezone())
+
+    @classmethod
+    def get_extra_keys(cls) -> List[str]:
+        return super().get_extra_keys() + [
+            "valid_date",
+            "registration_date",
+        ]
+
+    @classmethod
+    def get_omit_keys(cls) -> List[str]:
+        return ["_valid_date", "_registration_date"]
 
 
 class DafoResponse(DataClass):

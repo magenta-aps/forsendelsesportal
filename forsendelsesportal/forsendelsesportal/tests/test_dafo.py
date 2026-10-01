@@ -1,7 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Magenta ApS <info@magenta.dk>
 #
 # SPDX-License-Identifier: MPL-2.0
-from typing import List
 from unittest.mock import MagicMock, call
 
 from django.test.utils import override_settings
@@ -110,10 +109,9 @@ class DafoTest(TestCase):
             "landekode": "XX",
         }
         with self.dafo_client as client:
-            persons: List[DafoPerson] = client.fetch("0101011234")
+            person: DafoPerson = client.fetch("0101011234")
         self.assertTrue(self.dafo_client.session.get.called)
-        self.assertEqual(len(persons), 1)
-        person = persons[0]
+        self.assertIsNotNone(person)
         self.assertEqual(
             person,
             DafoPerson(
@@ -132,9 +130,8 @@ class DafoTest(TestCase):
     @override_settings(PITU_LOAD_DUMMY=True)
     def test_fetch_dummy_person(self):
         with self.dafo_client as client:
-            persons: List[DafoPerson] = client.fetch("0000000002")
-        self.assertEqual(len(persons), 1)
-        person = persons[0]
+            person: DafoPerson = client.fetch("0000000002")
+        self.assertIsNotNone(person)
         self.assertEqual(
             person,
             DafoPerson(
@@ -241,10 +238,9 @@ class DafoTest(TestCase):
             "landekode": "XX",
         }
         with self.dafo_client as client:
-            companies: List[DafoCompany] = client.fetch("12345678")
+            company: DafoCompany = client.fetch("12345678")
         self.assertTrue(self.dafo_client.session.get.called)
-        self.assertEqual(len(companies), 1)
-        company = companies[0]
+        self.assertIsNotNone(company)
         self.assertEqual(
             company,
             DafoCompany(

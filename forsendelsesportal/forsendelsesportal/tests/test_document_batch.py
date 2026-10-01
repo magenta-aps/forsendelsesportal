@@ -90,7 +90,7 @@ class DocumentBatchListTest(ViewTestMixin, DocumentTestMixin, TestCase):
         view: DocumentBatchListView
         view, response = self.view_get(self.admin_user)
         data = view.get_table_data()
-        self.assertEqual(data.count(), 1)
+        self.assertEqual(data.count(), 2)
         batch = data.first()
         self.assertEqual(batch.pk, self.documentbatch1.pk)
         self.assertIsInstance(batch, DocumentBatch)
@@ -98,10 +98,15 @@ class DocumentBatchListTest(ViewTestMixin, DocumentTestMixin, TestCase):
         self.assertEqual(batch.document_count, 1)
 
     def test_filter(self):
-        batch_template_type = self.documentbatch1.template.type
+        batch_template_types = (
+            self.documentbatch1.template.type,
+            self.documentbatch4.template.type,
+        )
         expect_no_results = {
             "tax_year": (self.document1.tax_year - 1, self.document1.tax_year + 1),
-            "template_type": filter(lambda t: t != batch_template_type, DocumentType),
+            "template_type": filter(
+                lambda t: t not in batch_template_types, DocumentType
+            ),
         }
         for key, values in expect_no_results.items():
             for value in values:

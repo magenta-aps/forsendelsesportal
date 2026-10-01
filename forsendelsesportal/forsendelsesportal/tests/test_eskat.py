@@ -16,7 +16,11 @@ from django.test import override_settings
 from requests import HTTPError, Response, Session
 
 from forsendelsesportal.clients.eskat import EskatClient
-from forsendelsesportal.data import EskatTaxCard
+from forsendelsesportal.data import EskatTaxAdvance, EskatTaxCard
+from forsendelsesportal.exceptions import (
+    EskatMultipleObjectsReturned,
+    NotFoundException,
+)
 from forsendelsesportal.tests.base import EskatTestMixin, TestCase
 
 
@@ -175,10 +179,10 @@ class TestTaxCard(EskatTestMixin, BaseTestCase):
         items = self.filter_data(self.taxcard_data, year, t)
         total_items = len(items)
         items = self.slice_data(items, t, chunk, chunk_size)
-
-        # Eskat sometimes does this, and we need to check the code that compensates
-        if len(items) == 1:
-            items = items[0]
+        #
+        # # Eskat sometimes does this, and we need to check the code that compensates
+        # if len(items) == 1:
+        #     items = items[0]
 
         return make_response(
             200,
@@ -192,41 +196,18 @@ class TestTaxCard(EskatTestMixin, BaseTestCase):
             },
         )
 
-    def get_tax_card(self, year=2024, cpr=None, chunk_size=20) -> list[EskatTaxCard]:
-        return list(self.eskat_client.get_taxcard(year, cpr, chunk_size))
-
-    def test_get_annual_income_by_year(self):
-        with patch.object(Session, "get", side_effect=self.taxcard_testdata):
-            data = self.get_tax_card(2026)
-            self.assertEqual(len(data), 2)
-            data.sort(key=lambda item: item.cpr)
-
-            self.assertEqual(data[0].cpr, "0000000001")
-            self.assertEqual(data[0].tax_year, 2026)
-            self.assertEqual(data[1].cpr, "0000000002")
-            self.assertEqual(data[1].tax_year, 2026)
-
-    def test_get_annual_income_by_year_chunked(self):
-        with patch.object(Session, "get", side_effect=self.taxcard_testdata):
-            data = self.get_tax_card(2026, chunk_size=1)
-            self.assertEqual(len(data), 2)
-            data.sort(key=lambda item: item.cpr)
-            self.assertEqual(data[0].cpr, "0000000001")
-            self.assertEqual(data[0].tax_year, 2026)
-            self.assertEqual(data[1].cpr, "0000000002")
-            self.assertEqual(data[1].tax_year, 2026)
+    def get_tax_card(self, year=2024, cpr=None) -> EskatTaxCard:
+        return self.eskat_client.get_taxcard(year, cpr)
 
     def test_get_annual_income_by_cpr_year(self):
         with patch.object(Session, "get", side_effect=self.taxcard_testdata):
             data = self.get_tax_card(2026, cpr="0000000001")
-            self.assertEqual(len(data), 1)
-            self.assertEqual(data[0].cpr, "0000000001")
-            self.assertEqual(data[0].tax_year, 2026)
+            self.assertEqual(data.cpr, "0000000001")
+            self.assertEqual(data.tax_year, 2026)
 
             data = self.get_tax_card(2026, cpr="0000000002")
-            self.assertEqual(len(data), 1)
-            self.assertEqual(data[0].cpr, "0000000002")
-            self.assertEqual(data[0].tax_year, 2026)
+            self.assertEqual(data.cpr, "0000000002")
+            self.assertEqual(data.tax_year, 2026)
 
     @override_settings(ESKAT_LOAD_DUMMY=False)
     def test_fetch(self):
@@ -234,22 +215,186 @@ class TestTaxCard(EskatTestMixin, BaseTestCase):
             patch.object(Session, "get", side_effect=self.taxcard_testdata),
             EskatClient.from_settings() as eskat_client,
         ):
-            data = list(eskat_client.fetch("0000000001", year=2026))
-            self.assertEqual(len(data), 1)
-            self.assertIsInstance(data[0], EskatTaxCard)
+            data = eskat_client.fetch("0000000001", year=2026, type="taxcard")
+            self.assertIsInstance(data, EskatTaxCard)
 
     @override_settings(ESKAT_LOAD_DUMMY=True)
     def test_fetch_2(self):
+        with (EskatClient.from_settings() as eskat_client,):
+            data = eskat_client.fetch("0000000001", year=2026, type="taxcard")
+            self.assertIsInstance(data, EskatTaxCard)
+
+    @override_settings(ESKAT_LOAD_DUMMY=False)
+    def test_get_multiple(self):
+        taxcard_data = self.filter_data(self.taxcard_data, 2026, "0000000001")[0]
+        response = make_response(
+            200,
+            {
+                "data": [taxcard_data, taxcard_data],
+                "message": "string",
+                "chunk": 1,
+                "chunkSize": 2,
+                "totalChunks": 1,
+                "totalRecordsInChunks": 2,
+            },
+        )
         with (
-            patch.object(Session, "get", side_effect=self.taxcard_testdata),
+            patch.object(Session, "get", return_value=response),
             EskatClient.from_settings() as eskat_client,
+            self.assertRaises(EskatMultipleObjectsReturned) as ctx,
         ):
-            data = list(eskat_client.fetch("0000000001", year=2026))
-            self.assertEqual(len(data), 1)
-            self.assertIsInstance(data[0], EskatTaxCard)
+            eskat_client.get_taxcard(cpr="0000000001", year=2026)
+        self.assertEqual(
+            str(ctx.exception),
+            "Multiple TaxCards returned from eSkat for this "
+            "recipient and taxyear, needs one unambiguous.",
+        )
+
+    @override_settings(ESKAT_LOAD_DUMMY=False)
+    def test_get_none(self):
+        response = make_response(
+            200,
+            {
+                "data": [],
+                "message": "string",
+                "chunk": 1,
+                "chunkSize": 2,
+                "totalChunks": 1,
+                "totalRecordsInChunks": 2,
+            },
+        )
+        with (
+            patch.object(Session, "get", return_value=response),
+            EskatClient.from_settings() as eskat_client,
+            self.assertRaises(NotFoundException) as ctx,
+        ):
+            eskat_client.get_taxcard(cpr="0000000001", year=2026)
+        self.assertEqual(
+            str(ctx.exception),
+            "Recipient id 0000000001 was not found at eSkat",
+        )
 
     def test_address_lines(self):
         taxcard = self.get_taxreport("0000000001", 2026)
         self.assertEqual(taxcard.address_lines, "Testvej 1")
         taxcard.full_address = ""
         self.assertIsNone(taxcard.address_lines)
+
+
+@override_settings(
+    ESKAT_LOAD_DUMMY=False,
+    ESKAT_BASE_URL="https://eskattest/eTaxCommonDataApi",
+    ESKAT_USERNAME="testuser",
+    ESKAT_PASSWORD="testpass",
+    ESKAT_VERIFY=False,
+    FIXTURES_FOLDER=TestCase.resources_dir,
+)
+class TestTaxAdvance(EskatTestMixin, BaseTestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.eskat_client = EskatClient.from_settings()
+
+    def taxadvance_testdata(self, url):
+        match = re.match(
+            r"https://eskattest/eTaxCommonDataApi/api/taxadvance/get"
+            r"/(?P<type>chunks/all|all|\d+)"
+            r"(?:/(?P<year>\d+))?"
+            r"(?:\?(?P<params>.*))?",
+            url,
+        )
+        t = match.group("type")
+        year = cast_int(match.group("year"))
+        items = self.filter_data(self.taxadvance_data, year, t)
+        total_items = len(items)
+
+        return make_response(
+            200,
+            {
+                "data": items,
+                "message": "string",
+                "chunk": 1,
+                "chunkSize": 1,
+                "totalChunks": 1,
+                "totalRecordsInChunks": total_items,
+            },
+        )
+
+    def get_tax_advance(self, year=2024, cpr=None) -> EskatTaxAdvance:
+        return self.eskat_client.get_taxadvance(year, cpr)
+
+    def test_get_annual_income_by_cpr_year(self):
+        with patch.object(Session, "get", side_effect=self.taxadvance_testdata):
+            data = self.get_tax_advance(2026, cpr="0000000001")
+            self.assertEqual(data.cpr, "0000000001")
+            self.assertEqual(data.tax_year, 2026)
+
+            data = self.get_tax_advance(2026, cpr="0000000002")
+            self.assertEqual(data.cpr, "0000000002")
+            self.assertEqual(data.tax_year, 2026)
+
+    @override_settings(ESKAT_LOAD_DUMMY=False)
+    def test_fetch(self):
+        with (
+            patch.object(Session, "get", side_effect=self.taxadvance_testdata),
+            EskatClient.from_settings() as eskat_client,
+        ):
+            data = eskat_client.fetch("0000000001", year=2026, type="taxadvance")
+            self.assertIsInstance(data, EskatTaxAdvance)
+
+    @override_settings(ESKAT_LOAD_DUMMY=True)
+    def test_fetch_2(self):
+        with (EskatClient.from_settings() as eskat_client,):
+            data = eskat_client.fetch("0000000001", year=2026, type="taxadvance")
+            self.assertIsInstance(data, EskatTaxAdvance)
+
+    @override_settings(ESKAT_LOAD_DUMMY=False)
+    def test_get_multiple(self):
+        taxadvance_data = self.filter_data(self.taxadvance_data, 2026, "0000000001")[0]
+        response = make_response(
+            200,
+            {
+                "data": [taxadvance_data, taxadvance_data],
+                "message": "string",
+                "chunk": 1,
+                "chunkSize": 2,
+                "totalChunks": 1,
+                "totalRecordsInChunks": 2,
+            },
+        )
+        with (
+            patch.object(Session, "get", return_value=response),
+            EskatClient.from_settings() as eskat_client,
+            self.assertRaises(EskatMultipleObjectsReturned) as ctx,
+        ):
+            eskat_client.get_taxadvance(cpr="0000000001", year=2026)
+        self.assertEqual(
+            str(ctx.exception),
+            "Multiple TaxAdvances returned from eSkat for this "
+            "recipient and taxyear, needs one unambiguous.",
+        )
+
+    @override_settings(ESKAT_LOAD_DUMMY=False)
+    def test_get_none(self):
+        response = make_response(
+            200,
+            {
+                "data": [],
+                "message": "string",
+                "chunk": 1,
+                "chunkSize": 2,
+                "totalChunks": 1,
+                "totalRecordsInChunks": 2,
+            },
+        )
+        with (
+            patch.object(Session, "get", return_value=response),
+            EskatClient.from_settings() as eskat_client,
+            self.assertRaises(NotFoundException) as ctx,
+        ):
+            eskat_client.get_taxadvance(cpr="0000000001", year=2026)
+        self.assertEqual(
+            str(ctx.exception),
+            "Recipient id 0000000001 was not found at eSkat",
+        )

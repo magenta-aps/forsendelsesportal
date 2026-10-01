@@ -24,7 +24,10 @@ from forsendelsesportal.api import (
 )
 from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eskat import EskatClient
-from forsendelsesportal.exceptions import EboksSendingFailed
+from forsendelsesportal.exceptions import (
+    EboksSendingFailed,
+    EskatMultipleObjectsReturned,
+)
 from forsendelsesportal.models import Document, DocumentStatus, Template
 from forsendelsesportal.tests.base import (
     DafoTestMixin,
@@ -80,7 +83,7 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
                 patch.object(
                     EskatClient,
                     "get_taxcard",
-                    return_value=[tax_report],
+                    return_value=tax_report,
                 ),
                 patch.object(
                     Template,
@@ -125,7 +128,7 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
                 patch.object(
                     EskatClient,
                     "get_taxcard",
-                    return_value=[tax_report],
+                    return_value=tax_report,
                 ),
                 patch.object(
                     Template,
@@ -172,7 +175,7 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
                 patch.object(
                     EskatClient,
                     "get_taxcard",
-                    return_value=[tax_report],
+                    return_value=tax_report,
                 ),
                 patch.object(
                     Template,
@@ -280,7 +283,7 @@ class DocumentGetTest(EskatTestMixin, DocumentTestMixin, TestCase):
                 patch.object(
                     EskatClient,
                     "get_taxcard",
-                    return_value=[tax_report],
+                    return_value=tax_report,
                 ) as mock_get_taxcard,
                 patch.object(
                     Template,
@@ -324,7 +327,7 @@ class DocumentGetTest(EskatTestMixin, DocumentTestMixin, TestCase):
             patch.object(
                 EskatClient,
                 "get_taxcard",
-                return_value=[tax_report],
+                return_value=tax_report,
             ) as mock_get_taxcard,
             patch.object(
                 Template,
@@ -372,7 +375,7 @@ class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestC
             patch.object(
                 EskatClient,
                 "get_taxcard",
-                return_value=[self.get_taxreport("0000000001", 2026)],
+                return_value=self.get_taxreport("0000000001", 2026),
             ) as mock_get_taxcard,
             patch.object(
                 DafoClient, "get_person", return_value=self.get_person("0000000001")
@@ -418,7 +421,7 @@ class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestC
         person = self.get_person("0000000002")
         with (
             patch.object(
-                EskatClient, "get_taxcard", return_value=[taxreport]
+                EskatClient, "get_taxcard", return_value=taxreport
             ) as mock_get_taxcard,
             patch.object(
                 DafoClient, "get_person", return_value=person
@@ -475,10 +478,14 @@ class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestC
             self.assertEqual(document.status, DocumentStatus.SENT)
 
     def test_create_new_eskat_ambiguous(self):
-        taxreport = self.get_taxreport("0000000002", 2026)
         with (
             patch.object(
-                EskatClient, "get_taxcard", return_value=[taxreport, taxreport]
+                EskatClient,
+                "get_taxcard",
+                side_effect=EskatMultipleObjectsReturned(
+                    "Multiple TaxCards returned from eSkat for this "
+                    "recipient and taxyear, needs one unambiguous."
+                ),
             ) as mock_get_taxcard,
             patch.object(
                 Document,
@@ -643,7 +650,7 @@ class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestC
     def test_create_new_eskat_no_data(self):
         with (
             patch.object(
-                EskatClient, "get_taxcard", return_value=[]
+                EskatClient, "get_taxcard", return_value=None
             ) as mock_get_taxcard,
             patch.object(
                 Document,
@@ -683,3 +690,79 @@ class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestC
                 )
             )
         self.assertEqual(str(ctx.exception), "Template with type TR not found")
+
+    def test_unprepared_template(self):
+        status = DocumentAPI().create_single(
+            DocumentQuerySchema(
+                recipient_id="0000000001",
+                tax_year=2026,
+                document_type="IL",
+            )
+        )
+        self.assertEqual(status.status_code, 500)
+        self.assertEqual(
+            status.value.message,
+            "Eskat data fetch is not implemented for document type IL",
+        )
+
+    def test_create_new_taxadvance(self):
+        now = timezone.now()
+        taxadvance = self.get_taxadvance("0000000002", 2026)
+        person = self.get_person("0000000002")
+        with (
+            patch.object(
+                EskatClient, "get_taxadvance", return_value=taxadvance
+            ) as mock_get_taxadvance,
+            patch.object(
+                DafoClient, "get_person", return_value=person
+            ) as mock_get_person,
+            patch.object(Document, "send", autospec=True) as mock_send,
+            patch.object(Template, "render") as mock_render,
+            freeze_time(now),
+        ):
+            document_count_before = Document.objects.count()
+            mock_send.side_effect = self.mock_send
+
+            temp_dir = TemporaryDirectory()
+            temp_path = Path(temp_dir.name)
+            temp_fullpath = temp_path / "test.pdf"
+            temp_fullpath.write_bytes(b"Rendered output")
+            mock_render.return_value = (temp_dir, {"0000000002": temp_fullpath})
+
+            api = DocumentAPI()
+            response = api.create_single(
+                DocumentQuerySchema(
+                    recipient_id="0000000002",
+                    tax_year=2026,
+                    document_type=self.template4.type,
+                )
+            )
+            self.assertIsInstance(response, Status)
+            self.assertEqual(response.status_code, 200, response.value)
+            self.assertIsInstance(response.value, DocumentStatusSchema)
+            mock_get_taxadvance.assert_called()
+            mock_get_person.assert_called()
+            mock_render.assert_called_with(
+                {
+                    "0000000002": {
+                        **taxadvance.to_dict(),
+                        **person.to_dict(),
+                        "generated_date": date.today(),
+                    }
+                },
+                self.documentbatch4.template_version,
+            )
+            document_count_after = Document.objects.count()
+            self.assertEqual(document_count_after - document_count_before, 1)
+            document = Document.objects.order_by("-pk").first()
+            self.assertEqual(
+                response.value.message,
+                "\n".join(
+                    [
+                        f"New document (pk={document.pk}) for 0000000002",
+                        f"Document sent at {now}.",
+                    ]
+                ),
+            )
+            self.assertEqual(document.recipient_id, "0000000002")
+            self.assertEqual(document.status, DocumentStatus.SENT)

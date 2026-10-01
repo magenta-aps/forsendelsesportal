@@ -21,7 +21,7 @@ from django.test import override_settings
 from django.views.generic import TemplateView
 from login.models import User
 
-from forsendelsesportal.data import DafoPerson, EskatTaxCard
+from forsendelsesportal.data import DafoPerson, EskatTaxAdvance, EskatTaxCard
 from forsendelsesportal.models import (
     Document,
     DocumentBatch,
@@ -97,7 +97,7 @@ class TemplateTestMixin:
                 BytesIO("Informationsbrev".encode("utf-8")), name="template.odt"
             ),
         )
-        cls.template4 = Template.objects.create(
+        cls.template4: Template = Template.objects.create(
             name="Forskudsopgørelse",
             type=DocumentType.ADVANCE_TAX_REGISTRATON,
             template_file=File(
@@ -122,6 +122,11 @@ class DocumentBatchTestMixin(TemplateTestMixin):
             sent_date=None,
             template=cls.template1,
             template_version=cls.template1.version_count,
+        )
+        cls.documentbatch4 = DocumentBatch.objects.create(
+            sent_date=None,
+            template=cls.template4,
+            template_version=cls.template4.version_count,
         )
 
 
@@ -235,6 +240,7 @@ class EskatTestMixin:
     def setUpTestData(cls):
         super().setUpTestData()
         cls.taxcard_data = []
+        cls.taxadvance_data = []
         eskat_path = cls.resources_dir / "eskat"
         for subfolder_path in eskat_path.iterdir():
             filepath = subfolder_path / "taxcard.json"
@@ -242,6 +248,11 @@ class EskatTestMixin:
                 with filepath.open("r") as fp:
                     response = json.load(fp)
                 cls.taxcard_data.extend(response["data"])
+            filepath = subfolder_path / "taxadvance.json"
+            if filepath.is_file():
+                with filepath.open("r") as fp:
+                    response = json.load(fp)
+                cls.taxadvance_data.extend(response["data"])
 
     def get_taxreport(self, cpr: str, tax_year: int) -> EskatTaxCard | None:
         try:
@@ -250,6 +261,19 @@ class EskatTestMixin:
                     filter(
                         lambda x: x["cprnumber"] == cpr and x["taxYear"] == tax_year,
                         self.taxcard_data,
+                    )
+                )
+            )
+        except StopIteration:
+            return None
+
+    def get_taxadvance(self, cpr: str, tax_year: int) -> EskatTaxAdvance | None:
+        try:
+            return EskatTaxAdvance.from_dict(
+                next(
+                    filter(
+                        lambda x: x["cprnumber"] == cpr and x["taxYear"] == tax_year,
+                        self.taxadvance_data,
                     )
                 )
             )

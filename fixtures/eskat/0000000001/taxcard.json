@@ -2,6 +2,7 @@
   "data": [
     {
       "cprnumber": "0000000001",
+      "cprnumberdashed": "000000-0001",
       "taxYear": 2026,
       "personalDeduction": "10000.00",
       "useddeductbeforevaliddate": "10000.00",
@@ -25,6 +26,7 @@
       "fulladress": "Testvej 1a, 1234  Testby",
       "postcode": "1234",
       "municipalityname": "Testkommune",
+      "municipalityshortname": "Test",
       "municipalityno": 123,
       "expectaincome": true,
       "olddebt": "10000.00",

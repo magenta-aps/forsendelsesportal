@@ -1,4 +1,5 @@
 import logging
+import traceback
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -260,7 +261,8 @@ class TemplateRenderPresetView(LoginRequiredMixin, FormView):
         if cpr:
             output = {}
             for response in EskatClient.load_dummy_data(cpr):
-                output.update(response.to_dict())
+                if type(response) is EskatTaxCard:
+                    output.update(response.to_dict())
             for response in DafoClient.load_dummy_data(cpr):
                 output.update(response.to_dict())
             for key, value in output.items():
@@ -488,6 +490,7 @@ class DocumentCreateSingleView(
                 reverse("forsendelsesportal:document_view", kwargs={"pk": document_id})
             )
         except Exception as e:
+            traceback.print_exception(e)
             logger.info(
                 f"User '{self.request.user.username}' tried to generate document "
                 f"from base data (type={template_type}, recipient_id={recipient_id}, "

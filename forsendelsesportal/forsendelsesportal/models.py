@@ -22,7 +22,6 @@ from forsendelsesportal.clients.eboks import (
     MessageFailureException,
 )
 from forsendelsesportal.clients.eskat import EskatClient
-from forsendelsesportal.data import DafoResponse
 from forsendelsesportal.odt import ODTUtil
 from forsendelsesportal.util import dict_merge
 
@@ -333,27 +332,27 @@ class Document(models.Model):
 
         # Query Eskat
         eskat_client = EskatClient.from_settings()
-        eskat_reports = eskat_client.fetch(id=self.recipient_id, year=self.tax_year)
-        for eskat_report in eskat_reports:
+        eskat_report = eskat_client.fetch(
+            id=self.recipient_id, year=self.tax_year, type="taxcard"
+        )
 
-            # Always update context, even if eskat data is not newer,
-            # because another data source may trigger a rendering,
-            # and we need the eskat data for that
-            contexts.append(eskat_report.to_dict())
+        # Always update context, even if eskat data is not newer,
+        # because another data source may trigger a rendering,
+        # and we need the eskat data for that
+        contexts.append(eskat_report.to_dict())
 
-            if hasattr(eskat_report, "registration_date") and (
-                self.eskat_registration_date is None
-                or eskat_report.registration_date > self.eskat_registration_date
-            ):
-                # Fetched data is newer
-                should_rerender = True
-                new_eskat_registration_date = eskat_report.registration_date
+        if hasattr(eskat_report, "registration_date") and (
+            self.eskat_registration_date is None
+            or eskat_report.registration_date > self.eskat_registration_date
+        ):
+            # Fetched data is newer
+            should_rerender = True
+            new_eskat_registration_date = eskat_report.registration_date
 
         if should_rerender:
             # Query Datafordeler
             datafordeler_client: DafoClient = DafoClient.from_settings()
-            dafo_items = list(datafordeler_client.fetch(id=self.recipient_id))
-            dafo_item: DafoResponse = dafo_items[0]
+            dafo_item = datafordeler_client.fetch(id=self.recipient_id)
             contexts.append(dafo_item.to_dict())
 
         context = dict_merge(*contexts)

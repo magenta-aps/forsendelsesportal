@@ -647,8 +647,8 @@ class DocumentCreateSingleViewTest(
         # Run request. It should detect the existing document and redirect to it
         with (
             TemporaryDirectory(dir=settings.MEDIA_ROOT),
-            patch.object(DafoClient, "fetch", return_value=[mock_data]),
-            patch.object(EskatClient, "fetch", return_value=[mock_data]),
+            patch.object(DafoClient, "fetch", return_value=mock_data),
+            patch.object(EskatClient, "fetch", return_value=mock_data),
             patch("forsendelsesportal.views.logger.info") as mock_log,
         ):
             view, response = self.request_get(
@@ -711,8 +711,8 @@ class DocumentCreateSingleViewTest(
         }
         with (
             TemporaryDirectory(dir=settings.MEDIA_ROOT) as tmp_dir,
-            patch.object(DafoClient, "fetch", return_value=[mock_data]),
-            patch.object(EskatClient, "fetch", return_value=[mock_data]),
+            patch.object(DafoClient, "fetch", return_value=mock_data),
+            patch.object(EskatClient, "fetch", return_value=mock_data),
             patch("forsendelsesportal.views.logger.info") as mock_log,
         ):
             new_file = Path(tmp_dir) / "template.odt"

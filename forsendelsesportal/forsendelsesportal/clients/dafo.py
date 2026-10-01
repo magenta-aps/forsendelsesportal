@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MPL-2.0
 import json
 from pathlib import Path
-from typing import Iterable, List, Type
+from typing import List, Type
 
 from django.conf import settings
 from requests.exceptions import HTTPError
@@ -73,14 +73,15 @@ class DafoClient(PituClient):
                         responses.append(response)
         return responses
 
-    def fetch(self, id: str, **kwargs) -> Iterable[DafoResponse]:
+    def fetch(self, id: str, **kwargs) -> DafoResponse:
         validate_recipient_id(id)
         if settings.PITU_LOAD_DUMMY:  # type: ignore[misc]
-            return self.load_dummy_data(id)
+            items = self.load_dummy_data(id)
+            return items[0]
         length = len(id)
         if length == 8:
-            return [self.get_company(id)]
+            return self.get_company(id)
         elif length == 10:
-            return [self.get_person(id)]
+            return self.get_person(id)
         else:
-            return []  # pragma: no cover
+            raise ValueError("id must be 8 or 10 digits")  # pragma: no cover

@@ -477,7 +477,7 @@ class DocumentCreateSingleView(
                 )
 
             batch: DocumentBatch = form.save()
-            context = fetch_multiple(recipient_id, tax_year)
+            context = fetch_multiple(recipient_id, tax_year, "taxcard")
             batch.create_documents(contexts={recipient_id: context}, tax_year=tax_year)
             document_id = batch.document_set.values_list("pk", flat=True)[0]
 

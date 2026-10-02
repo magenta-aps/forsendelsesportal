@@ -20,7 +20,6 @@ def fetch_multiple(recipient_id: str, tax_year: int, eskat_type: str):
             )
         )
         for future in as_completed(futures):
-            responses = future.result()
-            for response in responses:
-                data.update(response.to_dict())
+            response = future.result()
+            data.update(response.to_dict())
     return data

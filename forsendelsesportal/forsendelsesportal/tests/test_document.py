@@ -61,7 +61,7 @@ class DocumentModelTest(DocumentTestMixin, TestCase):
 
         document2 = Document(
             batch=DocumentBatch(
-                template=Template(type=DocumentType.ADVANCE_TAX_REGISTRATON)
+                template=Template(type=DocumentType.ADVANCE_TAX_REGISTRATION)
             ),
             tax_year=year,
         )
@@ -495,8 +495,8 @@ class DocumentCreateSingleViewTest(
         }
         with (
             TemporaryDirectory(dir=settings.MEDIA_ROOT) as tmp_dir,
-            patch.object(DafoClient, "fetch", return_value=[mock_data]),
-            patch.object(EskatClient, "fetch", return_value=[mock_data]),
+            patch.object(DafoClient, "fetch", return_value=mock_data),
+            patch.object(EskatClient, "fetch", return_value=mock_data),
             patch("forsendelsesportal.views.logger.info") as mock_log,
         ):
             new_file = Path(tmp_dir) / "template.odt"

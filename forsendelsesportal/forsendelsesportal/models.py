@@ -30,7 +30,7 @@ class DocumentType(models.TextChoices):
     FINAL_SETTLEMENT = "FS", _("Årsopgørelse")
     TAX_CARD = "TC", _("Skattekort")
     INFORMATION_LETTER = "IL", _("Informationsbrev")
-    ADVANCE_TAX_REGISTRATON = "AR", _("Forskudsopgørelse")
+    ADVANCE_TAX_REGISTRATION = "AR", _("Forskudsopgørelse")
     TAX_RETURN = "TR", _("Selvangivelse")
 
 
@@ -312,7 +312,7 @@ class Document(models.Model):
         year = self.tax_year
         if document_type == DocumentType.FINAL_SETTLEMENT:
             return f"Slutopgørelse {year}"
-        if document_type == DocumentType.ADVANCE_TAX_REGISTRATON:
+        if document_type == DocumentType.ADVANCE_TAX_REGISTRATION:
             return f"Forskudsopgørelse {year}"
         if document_type == DocumentType.INFORMATION_LETTER:
             return f"Informationsbrev {year}"
@@ -333,7 +333,7 @@ class Document(models.Model):
         # Query Eskat
         eskat_client = EskatClient.from_settings()
         eskat_report = eskat_client.fetch(
-            id=self.recipient_id, year=self.tax_year, type="taxcard"
+            id=self.recipient_id, year=self.tax_year, type=self.template.type
         )
 
         # Always update context, even if eskat data is not newer,

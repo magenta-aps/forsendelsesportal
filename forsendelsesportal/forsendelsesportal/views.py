@@ -45,6 +45,7 @@ from forsendelsesportal.models import (
     Document,
     DocumentBatch,
     DocumentStatus,
+    DocumentType,
     EboksMessage,
     Template,
 )
@@ -238,7 +239,7 @@ class TemplateRenderOutputView(
         recipient_id = self.request.GET.get("recipient_id")
         tax_year = opt_int(self.request.GET.get("tax_year"))
         if recipient_id is not None and tax_year is not None:
-            data = fetch_multiple(recipient_id, tax_year, "taxcard")
+            data = fetch_multiple(recipient_id, tax_year, self.object.type)
         else:
             data = context["form"].cleaned_data
 
@@ -477,7 +478,9 @@ class DocumentCreateSingleView(
                 )
 
             batch: DocumentBatch = form.save()
-            context = fetch_multiple(recipient_id, tax_year, "taxcard")
+            context = fetch_multiple(
+                recipient_id, tax_year, DocumentType(template_type)
+            )
             batch.create_documents(contexts={recipient_id: context}, tax_year=tax_year)
             document_id = batch.document_set.values_list("pk", flat=True)[0]
 

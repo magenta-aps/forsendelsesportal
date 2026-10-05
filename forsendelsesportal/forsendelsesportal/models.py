@@ -348,6 +348,15 @@ class Document(models.Model):
             # Fetched data is newer
             should_rerender = True
             new_eskat_registration_date = eskat_report.registration_date
+            print(
+                f"{eskat_report.registration_date} > {self.eskat_registration_date},"
+                f" creating new document"
+            )
+        else:
+            print(
+                f"{getattr(eskat_report, 'registration_date')} <= "
+                f"{self.eskat_registration_date}, NOT creating new document"
+            )
 
         if should_rerender:
             # Query Datafordeler
@@ -381,6 +390,7 @@ class Document(models.Model):
                 )
                 new_document.set_document(pdf_path)
                 new_document.save()
+                print(f"Created new document {new_document.pk}")
                 return new_document, True
         else:
             return self, False

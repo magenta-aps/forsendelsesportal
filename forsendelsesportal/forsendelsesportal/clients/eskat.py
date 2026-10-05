@@ -50,13 +50,18 @@ class EskatClient(DataClient):
             session.close()
 
     def fetch(self, id: str, **kwargs) -> EskatResponse:
-        type: str = kwargs["type"]
+        from forsendelsesportal.models import DocumentType
+
+        type: DocumentType = kwargs["type"]
         year: int = kwargs["year"]
-        if type == "taxcard":
+        if type == DocumentType.TAX_CARD:
             return self.get_taxcard(year, id)
-        if type == "taxadvance":
+        if type == DocumentType.ADVANCE_TAX_REGISTRATION:
             return self.get_taxadvance(year, id)
-        raise ValueError("type must be taxcard or taxadvance")  # pragma: no cover
+        raise ValueError(
+            f"type must be {DocumentType.TAX_CARD} or "
+            f"{DocumentType.ADVANCE_TAX_REGISTRATION}"
+        )  # pragma: no cover
 
     @staticmethod
     def from_settings() -> "EskatClient":

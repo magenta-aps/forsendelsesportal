@@ -99,7 +99,7 @@ class TemplateTestMixin:
         )
         cls.template4: Template = Template.objects.create(
             name="Forskudsopgørelse",
-            type=DocumentType.ADVANCE_TAX_REGISTRATON,
+            type=DocumentType.ADVANCE_TAX_REGISTRATION,
             template_file=File(
                 BytesIO("Forskudsopgørelse".encode("utf-8")), name="template.odt"
             ),

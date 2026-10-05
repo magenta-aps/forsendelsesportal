@@ -21,6 +21,7 @@ from forsendelsesportal.exceptions import (
     EskatMultipleObjectsReturned,
     NotFoundException,
 )
+from forsendelsesportal.models import DocumentType
 from forsendelsesportal.tests.base import EskatTestMixin, TestCase
 
 
@@ -215,13 +216,17 @@ class TestTaxCard(EskatTestMixin, BaseTestCase):
             patch.object(Session, "get", side_effect=self.taxcard_testdata),
             EskatClient.from_settings() as eskat_client,
         ):
-            data = eskat_client.fetch("0000000001", year=2026, type="taxcard")
+            data = eskat_client.fetch(
+                "0000000001", year=2026, type=DocumentType.TAX_CARD
+            )
             self.assertIsInstance(data, EskatTaxCard)
 
     @override_settings(ESKAT_LOAD_DUMMY=True)
     def test_fetch_2(self):
         with (EskatClient.from_settings() as eskat_client,):
-            data = eskat_client.fetch("0000000001", year=2026, type="taxcard")
+            data = eskat_client.fetch(
+                "0000000001", year=2026, type=DocumentType.TAX_CARD
+            )
             self.assertIsInstance(data, EskatTaxCard)
 
     @override_settings(ESKAT_LOAD_DUMMY=False)
@@ -340,13 +345,17 @@ class TestTaxAdvance(EskatTestMixin, BaseTestCase):
             patch.object(Session, "get", side_effect=self.taxadvance_testdata),
             EskatClient.from_settings() as eskat_client,
         ):
-            data = eskat_client.fetch("0000000001", year=2026, type="taxadvance")
+            data = eskat_client.fetch(
+                "0000000001", year=2026, type=DocumentType.ADVANCE_TAX_REGISTRATION
+            )
             self.assertIsInstance(data, EskatTaxAdvance)
 
     @override_settings(ESKAT_LOAD_DUMMY=True)
     def test_fetch_2(self):
         with (EskatClient.from_settings() as eskat_client,):
-            data = eskat_client.fetch("0000000001", year=2026, type="taxadvance")
+            data = eskat_client.fetch(
+                "0000000001", year=2026, type=DocumentType.ADVANCE_TAX_REGISTRATION
+            )
             self.assertIsInstance(data, EskatTaxAdvance)
 
     @override_settings(ESKAT_LOAD_DUMMY=False)

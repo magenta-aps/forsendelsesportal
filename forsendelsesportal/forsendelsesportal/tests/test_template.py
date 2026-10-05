@@ -321,8 +321,8 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
         }
         with (
             patch.object(Template, "render") as mock_render,
-            patch.object(DafoClient, "fetch", return_value=[mock_data]),
-            patch.object(EskatClient, "fetch", return_value=[mock_data]),
+            patch.object(DafoClient, "fetch", return_value=mock_data),
+            patch.object(EskatClient, "fetch", return_value=mock_data),
         ):
             temp_dir = TemporaryDirectory()
             temp_path = Path(temp_dir.name)

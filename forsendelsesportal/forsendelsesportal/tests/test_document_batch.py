@@ -1,18 +1,33 @@
-from pathlib import Path
+import json
+import pickle
+from datetime import datetime
+from pathlib import Path, PosixPath
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from urllib.parse import urlencode
 
+import django_rq
 from bs4 import BeautifulSoup
+from django.conf import settings
+from django.test import override_settings
 from django.urls import reverse
+from django_rq.connection_utils import get_connection
+from rq import SimpleWorker
 
+from forsendelsesportal.clients import DafoClient, EskatClient
+from forsendelsesportal.exceptions import NotFoundException
 from forsendelsesportal.models import (
     Document,
     DocumentBatch,
     DocumentType,
+    FillBatchJob,
+    ForsJob,
+    JobResult,
     Template,
 )
+from forsendelsesportal.odt import ODTUtil
 from forsendelsesportal.tests.base import (
+    DafoTestMixin,
     DocumentBatchTestMixin,
     DocumentTestMixin,
     TemplateTestMixin,
@@ -21,6 +36,8 @@ from forsendelsesportal.tests.base import (
 )
 from forsendelsesportal.views import (
     DocumentBatchCreateView,
+    DocumentBatchDetailView,
+    DocumentBatchIdMapView,
     DocumentBatchListView,
 )
 
@@ -191,16 +208,430 @@ class DocumentBatchCreateViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
         )
 
     def test_submit(self):
-        batch_count_before = DocumentBatch.objects.count()
-        view, response = self.view_post(
-            self.admin_user,
-            {
-                "template": self.template1.pk,
-                "tax_year": 2026,
-                "recipient_ids": "0000000001,0000000002",
+        with patch.object(FillBatchJob, "run") as mock_run:
+            batch_count_before = DocumentBatch.objects.count()
+            self.view_post(
+                self.admin_user,
+                {
+                    "template": self.template1.pk,
+                    "tax_year": 2026,
+                    "recipient_ids": "0000000001,0000000002",
+                },
+            )
+            self.assertEqual(DocumentBatch.objects.count() - batch_count_before, 1)
+            batch = DocumentBatch.objects.order_by("-pk").first()
+            self.assertEqual(batch.template, self.template1)
+            self.assertEqual(batch.template_version, self.template1.version_count)
+            mock_run.assert_called()
+
+
+class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.job: FillBatchJob = FillBatchJob.objects.create(
+            batch=cls.documentbatch1,
+            tax_year=2026,
+            recipient_id_list="0000000001,0000000002",
+        )
+
+    def tearDown(self):
+        get_connection("default").flushall()
+
+    def test_get_eskat_info(self):
+
+        with override_settings(
+            ESKAT_LOAD_DUMMY=True, FIXTURES_FOLDER=TestCase.resources_dir
+        ):
+
+            jobresult = self.job.get_eskat_info("0000000001", 2026)
+            self.assertIsInstance(jobresult, JobResult)
+            self.assertIsNone(jobresult.exception)
+            self.assertEqual(jobresult.completed_ids, ["0000000001"])
+            self.assertEqual(
+                jobresult.job_result_data,
+                EskatClient.from_settings()
+                .get_taxcard(cpr="0000000001", year=2026)
+                .to_dict(),
+            )
+
+            jobresult = self.job.get_eskat_info("9999999999", 2026)
+            self.assertIsInstance(jobresult, JobResult)
+            self.assertIsNotNone(jobresult.exception)
+            self.assertIsInstance(jobresult.exception, NotFoundException)
+            self.assertEqual(
+                str(jobresult.exception),
+                "Recipient id 9999999999 was not found at eSkat",
+            )
+            self.assertEqual(jobresult.failed_ids, ["9999999999"])
+
+    def test_get_dafo_info(self):
+
+        with override_settings(
+            PITU={**BatchCreateJobTest.pitu_test_settings, "load_dummy": True},
+            FIXTURES_FOLDER=TestCase.resources_dir,
+        ):
+
+            jobresult = self.job.get_dafo_info("0000000001")
+            self.assertIsInstance(jobresult, JobResult)
+            self.assertIsNone(jobresult.exception)
+            self.assertEqual(jobresult.completed_ids, ["0000000001"])
+            self.assertEqual(
+                jobresult.job_result_data,
+                DafoClient.from_settings().get_person(cpr="0000000001").to_dict(),
+            )
+
+            jobresult = self.job.get_dafo_info("9999999999")
+            self.assertIsInstance(jobresult, JobResult)
+            self.assertIsNotNone(jobresult.exception)
+            self.assertIsInstance(jobresult.exception, NotFoundException)
+            self.assertEqual(
+                str(jobresult.exception),
+                "Recipient id 9999999999 was not found at Datafordeler",
+            )
+            self.assertEqual(jobresult.failed_ids, ["9999999999"])
+
+    def test_render_odt_missing_input_data(self):
+        odt_data = ODTUtil.load_to_memory(self.template1.full_path())
+        odt_key = "shared:odt:test"
+        redis_conn = get_connection("default")
+        redis_conn.set(odt_key, pickle.dumps(odt_data), ex=60 * 60)
+        with (
+            TemporaryDirectory() as tmp_dir,
+            patch(
+                "forsendelsesportal.models.get_current_job", return_value=MagicMock()
+            ) as mock_get_current_job,
+            patch.object(ODTUtil, "render_single") as mock_render_single,
+        ):
+            dependency1 = MagicMock()
+            dependency1.return_value.return_value = JobResult(
+                job_result_data={"foo": "bar"}
+            )
+            dependency2 = None
+            dependency3 = MagicMock()
+            dependency3.return_value.return_value = JobResult(job_result_data=None)
+            dependency3.meta = {"job_type": "TestJob"}
+            mock_get_current_job.return_value.fetch_dependencies.return_value = [
+                dependency1,
+                dependency2,
+                dependency3,
+            ]
+            result = self.job.render_odt(odt_key, "0000000001", Path(tmp_dir))
+            self.assertIsInstance(result, JobResult)
+            self.assertEqual(result.completed_ids, [])
+            self.assertEqual(result.failed_ids, ["0000000001"])
+            self.assertIsNotNone(result.exception)
+            self.assertEqual(
+                str(result.exception),
+                "Missing input data from TestJob in ODT rendering",
+            )
+            mock_render_single.assert_not_called()
+
+    def test_render_odt_success(self):
+        odt_data = ODTUtil.load_to_memory(self.template1.full_path())
+        odt_key = "shared:odt:test"
+        redis_conn = get_connection("default")
+        redis_conn.set(odt_key, pickle.dumps(odt_data), ex=60 * 60)
+        with (
+            TemporaryDirectory() as tmp_dir,
+            patch(
+                "forsendelsesportal.models.get_current_job", return_value=MagicMock()
+            ) as mock_get_current_job,
+            patch.object(ODTUtil, "render_single") as mock_render_single,
+        ):
+            dependency = MagicMock()
+            dependency.return_value.return_value = JobResult(
+                job_result_data={"foo": "bar"}
+            )
+            mock_get_current_job.return_value.fetch_dependencies.return_value = [
+                dependency
+            ]
+            result = self.job.render_odt(odt_key, "0000000001", Path(tmp_dir))
+            self.assertIsInstance(result, JobResult)
+            self.assertEqual(result.completed_ids, ["0000000001"])
+            self.assertIs(type(result.job_result_data), dict)
+            self.assertEqual(result.job_result_data["recipient_id"], "0000000001")
+            self.assertIs(type(result.job_result_data["out_filename"]), PosixPath)
+            self.assertEqual(
+                result.job_result_data["out_filename"].name,
+                (Path(tmp_dir) / "0000000001.odt").name,
+            )
+            mock_render_single.assert_called()
+
+    def test_render_pdf_missing_input_data(self):
+        with (
+            patch(
+                "forsendelsesportal.models.get_current_job", return_value=MagicMock()
+            ) as mock_get_current_job,
+            patch.object(ODTUtil, "to_pdf") as mock_to_pdf,
+        ):
+            dependency1 = None
+            dependency2 = MagicMock()
+            dependency2.return_value.return_value = JobResult(
+                exception=NotFoundException("0000000001", "Datafordeler"),
+                failed_ids=["0000000001"],
+            )
+            mock_get_current_job.return_value.fetch_dependencies.return_value = [
+                dependency1,
+                dependency2,
+            ]
+
+            pdf_dir = TemporaryDirectory()
+            pdf_path = Path(pdf_dir.name)
+            pdf_file_path = pdf_path / "0000000001.pdf"
+            pdf_file_path.write_bytes(b"Dummy data")
+
+            mock_to_pdf.return_value = (pdf_dir, {"0000000001": pdf_file_path})
+
+            result = self.job.render_pdf(self.documentbatch1.pk, 1, 2026)
+
+            self.assertIsInstance(result, JobResult)
+            self.assertEqual(result.failed_ids, ["0000000001"])
+            self.assertEqual(result.completed_ids, [])
+            created_document: Document = Document.objects.order_by("-pk").first()
+            self.assertIsNotNone(created_document)
+            self.assertEqual(
+                result.job_result_data, {"0000000001": created_document.pk}
+            )
+            self.assertEqual(created_document.batch, self.documentbatch1)
+            self.assertEqual(created_document.recipient_id, "0000000001")
+            self.assertEqual(created_document.tax_year, 2026)
+            self.assertTrue(created_document.error)
+            document_pdf_path = (
+                Path(settings.MEDIA_ROOT) / created_document.document.name
+            )
+            self.assertEqual(
+                document_pdf_path.read_bytes(),
+                b"forsendelsesportal.exceptions.NotFoundException: "
+                b"Recipient id 0000000001 was not found at Datafordeler\n",
+            )
+
+    def test_render_pdf_success(self):
+        with (
+            patch(
+                "forsendelsesportal.models.get_current_job", return_value=MagicMock()
+            ) as mock_get_current_job,
+            patch.object(ODTUtil, "to_pdf") as mock_to_pdf,
+        ):
+            time = datetime(2026, 1, 10, 12, 15, 0)
+            dependency = MagicMock()
+            dependency.return_value.return_value = JobResult(
+                job_result_data={
+                    "recipient_id": "0000000001",
+                    "out_filename": "/tmp/0000000001.odt",
+                    "registration_date": time,
+                },
+            )
+            mock_get_current_job.return_value.fetch_dependencies.return_value = [
+                dependency
+            ]
+
+            pdf_dir = TemporaryDirectory()
+            pdf_path = Path(pdf_dir.name)
+            pdf_file_path = pdf_path / "0000000001.pdf"
+            pdf_file_path.write_bytes(b"Dummy data")
+
+            mock_to_pdf.return_value = (pdf_dir, {"0000000001": pdf_file_path})
+
+            result = self.job.render_pdf(self.documentbatch1.pk, 1, 2026)
+
+            self.assertIsInstance(result, JobResult)
+            self.assertEqual(result.completed_ids, ["0000000001"])
+            self.assertEqual(result.failed_ids, [])
+            self.assertIs(type(result.job_result_data), dict)
+            created_document: Document = Document.objects.order_by("-pk").first()
+            self.assertIsNotNone(created_document)
+            self.assertEqual(
+                result.job_result_data, {"0000000001": created_document.pk}
+            )
+            self.assertEqual(created_document.batch, self.documentbatch1)
+            self.assertEqual(created_document.recipient_id, "0000000001")
+            self.assertEqual(created_document.tax_year, 2026)
+            self.assertFalse(created_document.error)
+            document_pdf_path = (
+                Path(settings.MEDIA_ROOT) / created_document.document.name
+            )
+            self.assertEqual(document_pdf_path.read_bytes(), b"Dummy data")
+
+    def test_cleanup(self):
+        dir = Path(TemporaryDirectory().name)
+        dir.mkdir(exist_ok=True)
+        subdir = dir / "foo"
+        subdir.mkdir(exist_ok=True)
+        subdirfile = dir / "foo" / "bar"
+        subdirfile.touch(exist_ok=True)
+        self.job.cleanup(self.documentbatch1.pk, dir)
+        self.assertFalse(subdirfile.exists())
+        self.assertFalse(subdir.exists())
+        self.assertFalse(dir.exists())
+        job: FillBatchJob = FillBatchJob.objects.get(batch=self.documentbatch1)
+        self.assertTrue(job.complete)
+
+    def test_cleanup_only_tmpdir(self):
+        dir = Path(TemporaryDirectory(dir="/app", delete=True).name)
+        dir.mkdir(exist_ok=True)
+        subdir = dir / "foo"
+        subdir.mkdir(exist_ok=True)
+        subdirfile = dir / "foo" / "bar"
+        subdirfile.touch(exist_ok=True)
+        self.job.cleanup(self.documentbatch1.pk, dir)
+        self.assertTrue(subdirfile.exists())
+        self.assertTrue(subdir.exists())
+        self.assertTrue(dir.exists())
+        job: FillBatchJob = FillBatchJob.objects.get(batch=self.documentbatch1)
+        self.assertTrue(job.complete)
+
+    def test_recipient_ids(self):
+        with self.assertRaises(ValueError) as ctx:
+            self.job.recipient_ids = ["0000000001,0000000002"]
+        self.assertEqual(str(ctx.exception), "recipient_id may not contain comma")
+        self.job.recipient_ids = ["0000000001", "0000000002"]
+
+    def test_full_run(self):
+        with (
+            override_settings(
+                ESKAT_LOAD_DUMMY=True,
+                FIXTURES_FOLDER=TestCase.resources_dir,
+                PITU={**BatchCreateJobTest.pitu_test_settings, "load_dummy": True},
+            ),
+            patch.object(ODTUtil, "render_single"),
+            patch.object(ODTUtil, "to_pdf") as mock_to_pdf,
+        ):
+            pdf_dir = TemporaryDirectory()
+            pdf_path = Path(pdf_dir.name)
+            m = {}
+            for i in range(1, 3):
+                id = str(i).zfill(10)
+                pdf_file_path = pdf_path / f"{id}.pdf"
+                pdf_file_path.write_bytes(b"Dummy data")
+                m[id] = pdf_file_path
+
+            mock_to_pdf.return_value = (pdf_dir, m)
+
+            ForsJob.queue = django_rq.get_queue("low", commit_mode="auto")
+            self.job.run()
+            worker = SimpleWorker(
+                [self.job.queue], connection=self.job.queue.connection
+            )
+            worker.work(burst=True)
+            self.job.refresh_from_db()
+            self.assertTrue(self.job.complete)
+            self.assertTrue(Document.objects.filter(recipient_id="0000000001").exists())
+
+    def test_full_run_10(self):
+        with (
+            override_settings(
+                ESKAT_LOAD_DUMMY=True,
+                FIXTURES_FOLDER=TestCase.resources_dir,
+                PITU={**BatchCreateJobTest.pitu_test_settings, "load_dummy": True},
+            ),
+            patch.object(ODTUtil, "render_single"),
+            patch.object(ODTUtil, "to_pdf") as mock_to_pdf,
+        ):
+            self.job.recipient_ids = [str(i).zfill(10) for i in range(1, 11)]
+            pdf_dir = TemporaryDirectory()
+            pdf_path = Path(pdf_dir.name)
+            m = {}
+            for i in range(1, 11):
+                id = str(i).zfill(10)
+                pdf_file_path = pdf_path / f"{id}.pdf"
+                pdf_file_path.write_bytes(b"Dummy data")
+                m[id] = pdf_file_path
+
+            mock_to_pdf.return_value = (pdf_dir, m)
+
+            ForsJob.queue = django_rq.get_queue("low", commit_mode="auto")
+            self.job.run()
+            worker = SimpleWorker(
+                [self.job.queue], connection=self.job.queue.connection
+            )
+            worker.work(burst=True)
+            self.job.refresh_from_db()
+            self.assertTrue(self.job.complete)
+
+    def test_log_exception(self):
+        with patch.object(FillBatchJob.logger, "exception") as mock_log:
+            ForsJob.queue = django_rq.get_queue("low", commit_mode="auto")
+            self.job.run()
+            worker = SimpleWorker(
+                [self.job.queue], connection=self.job.queue.connection
+            )
+            worker.work(burst=True)
+            mock_log.assert_called()
+
+
+class BatchDetailViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
+    view_class = DocumentBatchDetailView
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        id = cls.documentbatch1.pk
+        cls.job: FillBatchJob = FillBatchJob.objects.create(
+            batch=cls.documentbatch1,
+            tax_year=2026,
+            recipient_id_list="0000000001,0000000002",
+            progress_data={
+                f"rq:ctx:{id}:failed": 1,
+                f"rq:ctx:{id}:pending": 0,
+                f"rq:ctx:{id}:completed": 1,
+                f"rq:ctx:{id}:odt:failed": 1,
+                f"rq:ctx:{id}:pdf:failed": 1,
+                f"rq:ctx:{id}:dafo:failed": 1,
+                f"rq:ctx:{id}:odt:pending": 1,
+                f"rq:ctx:{id}:pdf:pending": 1,
+                f"rq:ctx:{id}:dafo:pending": 0,
+                f"rq:ctx:{id}:eskat:failed": 1,
+                f"rq:ctx:{id}:eskat:pending": 0,
+                f"rq:ctx:{id}:odt:completed": 0,
+                f"rq:ctx:{id}:pdf:completed": 0,
+                f"rq:ctx:{id}:cleanup:failed": 0,
+                f"rq:ctx:{id}:dafo:completed": 1,
+                f"rq:ctx:{id}:cleanup:pending": 0,
+                f"rq:ctx:{id}:eskat:completed": 1,
+                f"rq:ctx:{id}:cleanup:completed": 0,
             },
         )
-        self.assertEqual(DocumentBatch.objects.count() - batch_count_before, 1)
-        batch = DocumentBatch.objects.order_by("-pk").first()
-        self.assertEqual(batch.template, self.template1)
-        self.assertEqual(batch.template_version, self.template1.version_count)
+
+    def view_get(self, user):
+        params = {"pk": self.documentbatch1.pk}
+        return self.request_get(
+            user, reverse("forsendelsesportal:batch_view", kwargs=params), kwargs=params
+        )
+
+    def test_context_data(self):
+        view, response = self.view_get(self.admin_user)
+        context = response.context_data
+        self.assertEqual(context["object"], self.documentbatch1)
+        self.assertEqual(context["documentbatch"], self.documentbatch1)
+        self.assertEqual(context["create_job_data"]["batch_pk"], self.documentbatch1.pk)
+        self.assertEqual(
+            context["create_job_data"]["set_key"], f"rq:ctx:{self.documentbatch1.pk}"
+        )
+        self.assertEqual(
+            context["create_job_data"]["progress_data"], self.job.progress_data
+        )
+        self.assertEqual(
+            context["create_job_data"]["completed_document_ids"],
+            {self.document1.recipient_id: self.document1.pk},
+        )
+
+
+class DocumentBatchIdMapViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
+    view_class = DocumentBatchIdMapView
+
+    def view_get(self, user):
+        params = {"pk": self.documentbatch1.pk}
+        return self.request_get(
+            user,
+            reverse("forsendelsesportal:batch_id_map", kwargs=params),
+            kwargs=params,
+        )
+
+    def test_get(self):
+        view, response = self.view_get(self.admin_user)
+        self.assertEqual(
+            json.loads(response.getvalue()),
+            {self.document1.recipient_id: self.document1.pk},
+        )

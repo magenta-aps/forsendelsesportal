@@ -4,6 +4,7 @@ import zipfile
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import List, Tuple
 from unittest.mock import patch
 
 from lxml import etree
@@ -289,13 +290,48 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
             return etree.fromstring(zip_in.read("content.xml"))
 
     def test_render_incorrect_template(self):
-        with self.assertRaises(Exception) as ctx:
+        with self.assertRaises(IncorrectODTException) as ctx:
             ODTUtil.render_template(
                 self.resources_dir / "templates" / "template.failing.odt",
                 {
                     "test1": {"name": "Lars", "smart": False},
                     "test2": {"name": "Peter", "smart": True},
                 },
+            )
+        self.assertEqual(
+            str(ctx.exception),
+            "ODT file does not contain content.xml in its zip structure",
+        )
+
+    def test_render_incorrect_template_single(self):
+        with (
+            self.assertRaises(IncorrectODTException) as ctx,
+            zipfile.ZipFile(
+                self.resources_dir / "templates" / "template.failing.odt", "r"
+            ) as zip_in,
+        ):
+            # Get other files, store in list
+            file_buffer: List[Tuple[zipfile.ZipInfo, bytes]] = []
+            for item in zip_in.infolist():
+                file_buffer.append((item, zip_in.read(item.filename)))
+
+            ODTUtil.render_single(
+                file_buffer,
+                {
+                    "test1": {"name": "Lars", "smart": False},
+                    "test2": {"name": "Peter", "smart": True},
+                },
+                Path("/tmp/out.odt"),
+            )
+        self.assertEqual(
+            str(ctx.exception),
+            "Missing content.xml from input data",
+        )
+
+    def test_load_incorrect_template_to_memory(self):
+        with self.assertRaises(IncorrectODTException) as ctx:
+            ODTUtil.load_to_memory(
+                self.resources_dir / "templates" / "template.failing.odt"
             )
         self.assertEqual(
             str(ctx.exception),

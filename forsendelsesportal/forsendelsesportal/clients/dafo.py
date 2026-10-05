@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MPL-2.0
 import json
 from pathlib import Path
-from typing import List, Type
+from typing import List, Type, cast
 
 from django.conf import settings
 from requests.exceptions import HTTPError
@@ -18,6 +18,19 @@ class DafoClient(PituClient):
 
     def get_person(self, cpr: str | int) -> DafoPerson:
         cpr_str: str = str(cpr).zfill(10)
+        if self.load_dummy:
+            try:
+                return cast(
+                    DafoPerson,
+                    next(
+                        filter(
+                            lambda x: type(x) is DafoPerson,
+                            self.load_dummy_data(cpr_str),
+                        )
+                    ),
+                )
+            except StopIteration:
+                raise NotFoundException(cpr_str, "Datafordeler")
         try:
             response_dict = self.get(
                 service=self.options["cpr_service"],
@@ -33,6 +46,19 @@ class DafoClient(PituClient):
 
     def get_company(self, cvr: int | str) -> DafoCompany:
         cvr_str: str = str(cvr).zfill(8)
+        if self.load_dummy:
+            try:
+                return cast(
+                    DafoCompany,
+                    next(
+                        filter(
+                            lambda x: type(x) is DafoCompany,
+                            self.load_dummy_data(cvr_str),
+                        )
+                    ),
+                )
+            except StopIteration:
+                raise NotFoundException(cvr_str, "Datafordeler")
         try:
             response_dict = self.get(
                 service=self.options["cvr_service"],
@@ -75,9 +101,6 @@ class DafoClient(PituClient):
 
     def fetch(self, id: str, **kwargs) -> DafoResponse:
         validate_recipient_id(id)
-        if settings.PITU_LOAD_DUMMY:  # type: ignore[misc]
-            items = self.load_dummy_data(id)
-            return items[0]
         length = len(id)
         if length == 8:
             return self.get_company(id)

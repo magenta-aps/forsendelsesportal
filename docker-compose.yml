@@ -46,10 +46,12 @@ services:
       - FIXTURES_FOLDER=/data
       - LOAD_FIXTURES=true
       - TEST=false
+      - REDIS_HOST=forsendelsesportal-redis
     command: [ "true" ]
     networks:
       - default
       - database
+      - worker
 
   forsendelsesportal-web:
     user: "75210:1000"  # Override in docker-compose.override.yml if your local user is different
@@ -76,13 +78,15 @@ services:
       - tmp:/tmp:rw
     environment:
       - ECHO_INTERFACE=http://localhost:8160
+      - REDIS_HOST=forsendelsesportal-redis
     networks:
       - default
       - database
       - mail
+      - worker
     ports:
       - "0.0.0.0:8160:8000"
-    command: gunicorn -b 0.0.0.0:8000 project.wsgi:application --timeout 120 --reload -w 1 --access-logfile - --error-logfile - --capture-output # reload on code changes
+    command: gunicorn -b 0.0.0.0:8000 project.asgi:application -k uvicorn.workers.UvicornWorker --timeout 120 --reload -w 1 --access-logfile - --error-logfile - --capture-output # reload on code changes
     
   forsendelsesportal-db:
     # Do not set `user` here
@@ -124,6 +128,7 @@ services:
       - default
       - database
       - mail
+      - worker
 
 
   forsendelsesportal-mailhog:
@@ -145,6 +150,44 @@ services:
       - /etc/hosts:/hosts:rw
     command: [ "bash", "/hosts.sh" ]
 
+
+  forsendelsesportal-worker:
+    user: "75210:1000"  # Override in docker-compose.override.yml if your local user is different
+    container_name: forsendelsesportal-worker
+    image: forsendelsesportal:latest
+    read_only: true
+    env_file:
+      - ./dev-environment/forsendelsesportal.env
+    depends_on:
+      forsendelsesportal-init:
+        condition: service_completed_successfully
+    volumes:
+      - ./forsendelsesportal/:/app
+      - ./log/forsendelsesportal.log:/log/forsendelsesportal.log:rw
+      - ./dev-environment/cert:/ssl:ro
+      - ./mypy.ini:/mypy.ini:ro
+      - ./fixtures/:/data:ro
+      - file-data:/storage:rw
+      - test-data:/tmp/storage-test:rw
+      - cache-dconf:/home/forsendelsesportal/.cache/dconf:rw
+      - cache-fontconfig:/home/forsendelsesportal/.cache/fontconfig:rw
+      - config-libreoffice:/home/forsendelsesportal/.config/libreoffice:rw
+      - tmp:/tmp:rw
+    environment:
+      - REDIS_HOST=forsendelsesportal-redis
+    networks:
+      - default
+      - database
+      - mail
+      - worker
+    command: python manage.py rqworker default
+
+  forsendelsesportal-redis:
+    container_name: forsendelsesportal-redis
+    image: redis:6.0
+    networks:
+      - worker
+
 volumes:
   postgres-data:
   postgres-var:
@@ -161,3 +204,4 @@ networks:
   database:
     internal: true
   mail:
+  worker:

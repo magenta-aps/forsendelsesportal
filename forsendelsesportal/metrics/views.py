@@ -65,7 +65,7 @@ def health_check_eskat(request) -> HttpResponse:
 def health_check_dafo(request) -> HttpResponse:
     try:
         client = DafoClient.from_settings()
-        client.get_company("19785386")
+        client.get_company(settings.PITU["healthcheck_cvr"])  # type: ignore[misc]
         return HttpResponse("OK")
     except RequestException:
         logger.exception("Datafordeler health check failed")

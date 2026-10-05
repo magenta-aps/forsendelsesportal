@@ -21,4 +21,6 @@ include(
     "eskat.py",
     "eboks.py",
     "pitu.py",
+    "rq.py",
+    "channels.py",
 )

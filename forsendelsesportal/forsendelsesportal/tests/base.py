@@ -4,7 +4,10 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any, Dict, Tuple
 
-from django.contrib.auth.models import Group
+from channels.auth import AuthMiddlewareStack
+from channels.routing import URLRouter
+from channels.testing import WebsocketCommunicator
+from django.contrib.auth.models import AbstractUser, AnonymousUser, Group
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import File
 from django.core.management import call_command
@@ -29,6 +32,7 @@ from forsendelsesportal.models import (
     DocumentType,
     Template,
 )
+from forsendelsesportal.routing import websocket_urlpatterns
 
 TEST_STORAGE = "/tmp/storage-test"
 
@@ -64,17 +68,12 @@ class TemplateTestMixin:
     ) -> Template:
         if versions < 1:
             raise ValueError()
-        files = [
-            File(BytesIO(f"{content_base}_{i}".encode("utf-8")), name="template.odt")
-            for i in range(1, versions + 1)
-        ]
-        template = Template.objects.create(
+        template: Template = Template(
             name=name,
             type=DocumentType.TAX_CARD,
-            template_file=files[0],
         )
-        for file in files[1:]:
-            template.template_file = file
+        for i in range(versions):
+            template.set_template_file(cls.resources_dir / "templates" / "template.odt")
             template.save()
         return template
 
@@ -283,6 +282,18 @@ class EskatTestMixin:
 
 class DafoTestMixin:
 
+    pitu_test_settings = {
+        "certificate": "test_cert",
+        "private_key": "test_key",
+        "root_ca": "test_ca",
+        "client_header": "test_header",
+        "base_url": "test_url",
+        "cpr_service": "PITU:TEST:CPR",
+        "cpr_path": "{cpr}",
+        "cvr_service": "PITU:TEST:CVR",
+        "cvr_path": "{cvr}",
+    }
+
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
@@ -296,3 +307,16 @@ class DafoTestMixin:
 
     def get_person(self, cpr: str):
         return DafoPerson.from_dict(self.dafo_person_data[cpr])
+
+
+class WebsocketTestMixin:
+
+    async def get_communicator(
+        self, user: AbstractUser | AnonymousUser, path: str
+    ) -> WebsocketCommunicator:
+        # This is the same definition as in `forsendelsesportal.project.asgi`,
+        # but without the `AllowedHostsOriginValidator`, etc.
+        application = AuthMiddlewareStack(URLRouter(websocket_urlpatterns))
+        communicator = WebsocketCommunicator(application, path)
+        communicator.scope["user"] = user
+        return communicator

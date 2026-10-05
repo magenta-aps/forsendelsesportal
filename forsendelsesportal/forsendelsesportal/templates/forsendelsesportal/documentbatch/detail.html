@@ -1,0 +1,59 @@
+{% extends "common/page.html" %}
+{% load i18n %}
+
+{% load django_bootstrap5 %}
+{% load render_table from django_tables2 %}
+{% load static %}
+
+{% block extra_headers %}
+{{ create_job_data|json_script:"create_job_data" }}
+<script src="{% static 'forsendelsesportal/batch/detail.js' %}" nonce="{{request.csp_nonce}}" defer></script>
+{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'forsendelsesportal:batch_list' %}">{% translate "Dokumentbundter" %}</a></li>
+<li class="breadcrumb-item">{{ object.pk }}</li>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-3">
+        <div class="d-flex flex-column">
+            <div class="mb-3 bordered">
+
+
+                {% translate "Dokumentoprettelse" as total_label %}
+
+                <div id="progress_total" class="progress-container collapse-control" data-bs-toggle="collapse" data-bs-target="#progress-collapse">
+                {% include "forsendelsesportal/documentbatch/progress.html" with label=total_label identifier="total" show_counters=0  %}
+                </div>
+
+                <div id="progress-collapse" class="collapse">{# Wrap the remaining items in a collapsible div #}
+                    {% for identifier,label in progress_bars %}
+                        <div id="progress_{{identifier}}" class="progress-container">
+                        {% include "forsendelsesportal/documentbatch/progress.html" with label=label identifier=identifier show_counters=1 %}
+                        </div>
+                    {% endfor %}
+                </div>
+
+            </div>
+            <div class="mb-3">
+                <input id="recipient-search" type="text" class="form-control" placeholder="Søg modtager"/>
+            </div>
+
+            <ul id="recipient_id_list" class="list-group list-group-flush mb-3 list-group-bordered overflow-y-auto flex-grow-1 vertical-grower">
+            </ul>
+            {% bootstrap_button 'Begynd afsendelse' %}
+        </div>
+
+
+    </div>
+
+    <div class="col-9">
+        <iframe id="document-view" name="document-view" class="w-100 vertical-filler d-none" src="" data-base="{% url 'forsendelsesportal:document_download' pk=0 %}?download=0"></iframe>
+        <div id="document-view-placeholder" class="w-100 vertical-filler"><span class="align-middle">{% translate "Vælg en modtager for at se en forhåndsvisning her." %}</span></div>
+        <div id="document-view-loading" class="w-100 vertical-filler d-none"><span class="align-middle">{% translate "Arbejder..." %}</span></div>
+    </div>
+</div>
+
+{% endblock %}

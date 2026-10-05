@@ -1,0 +1,13 @@
+<div class="progress-label">
+    <label class="progress-label-left">{{label}}</label>
+    <label class="progress-label-right" data-progress-tooltip-for="{{identifier}}" data-bs-toggle="tooltip" data-bs-title=" ">
+        {% if show_counters %}
+        <span data-progress-counter-for="{{identifier}}" data-progress-type="failed" class="text-danger">0</span> /
+        <span data-progress-counter-for="{{identifier}}" data-progress-type="completed" class="text-success">0</span> /
+        <span data-progress-counter-for="{{identifier}}" data-progress-type="total" class="text-black">0</span>
+        {% endif %}
+    </label>
+</div>
+<div class="progress" role="progressbar">
+    <div class="progress-bar" data-progress-bar-for="{{identifier}}"></div>
+</div>

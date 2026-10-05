@@ -604,11 +604,11 @@ body:has(.vertical-filler), html:has(.vertical-filler) {
   border-radius: var(--bs-border-radius);
 }
 
-.list-group-bordered {
+.bordered {
   border-width: var(--bs-border-width);
   border-style: solid;
   border-color: var(--bs-border-color);
-  border-radius: var(--bs-list-group-border-radius);
+  border-radius: var(--bs-border-radius);
 }
 
 .list-group-flush {
@@ -617,5 +617,55 @@ body:has(.vertical-filler), html:has(.vertical-filler) {
     &:last-child {
       border-radius: 0;
     }
+  }
+}
+
+.progress {
+  margin: 0.5rem;
+  --bs-progress-height: 0.5rem;
+  .progress-bar {
+    width: 0%;
+  }
+}
+
+.progress-container {
+  margin-top: 0.5rem;
+
+  &.collapse-control, &.collapse-control * {
+    cursor: pointer;
+  }
+
+  .progress-label {
+    font-size: 13px;
+    display: flex;
+    margin: 0 0.5rem 0 0.5rem;
+    justify-content: space-between;
+
+    .text-danger {
+      color: red !important;
+    }
+
+    .text-success {
+      color: $primary !important;
+    }
+
+    .text-black {
+      color: $black !important;
+    }
+  }
+
+  .progress {
+    .progress-bar {
+      &.bg-danger {
+        background-color: red !important;
+      }
+    }
+  }
+}
+
+#progress-collapse {
+  margin-top: 0.5rem;
+  .progress-container:first-child {
+    margin-top: 0;
   }
 }

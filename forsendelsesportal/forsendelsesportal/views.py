@@ -1,5 +1,4 @@
 import logging
-import traceback
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -18,12 +17,14 @@ from django.http.response import (
 )
 from django.shortcuts import redirect
 from django.template import defaultfilters
-from django.urls import reverse, reverse_lazy
+from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.http import urlencode
+from django.utils.translation import gettext_lazy as _
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.generic import CreateView, FormView, TemplateView, UpdateView
 from django.views.generic.detail import BaseDetailView, DetailView, SingleObjectMixin
+from django.views.generic.list import BaseListView
 from django_filters.views import FilterView
 from django_tables2 import SingleTableMixin, SingleTableView
 from login.view_mixins import LoginRequiredMixin
@@ -47,6 +48,7 @@ from forsendelsesportal.models import (
     DocumentStatus,
     DocumentType,
     EboksMessage,
+    FillBatchJob,
     Template,
 )
 from forsendelsesportal.tables import (
@@ -341,14 +343,71 @@ class DocumentBatchCreateView(LoginRequiredMixin, PermissionRequiredMixin, Creat
         "forsendelsesportal.add_documentbatch",
     ]
 
-    success_url = reverse_lazy("forsendelsesportal:batch_list")
-
     def form_valid(self, form):
         self.object: DocumentBatch = form.save(commit=False)
         self.object.template_version = self.object.template.version_count
         self.object.save()
-        # TODO: Sæt gang i dokumentoprettelse
-        return redirect(self.get_success_url())
+        job = FillBatchJob(
+            batch=self.object,
+            recipient_ids=form.recipient_id_list,
+            tax_year=form.cleaned_data["tax_year"],
+        )
+        job.save()
+        job.run()
+        return redirect(
+            reverse("forsendelsesportal:batch_view", kwargs={"pk": self.object.pk})
+        )
+
+
+class DocumentBatchDetailView(LoginRequiredMixin, PermissionRequiredMixin, DetailView):
+    model = DocumentBatch
+    template_name = "forsendelsesportal/documentbatch/detail.html"
+    permission_required = [
+        "forsendelsesportal.add_documentbatch",
+    ]
+
+    def get_context_data(self, **kwargs):
+        create_job: FillBatchJob = self.object.fillbatchjob
+        batch: DocumentBatch = self.object
+        return super().get_context_data(
+            **{
+                **kwargs,
+                "create_job_data": {
+                    "batch_pk": batch.pk,
+                    "set_key": create_job.set_key,
+                    "progress_data": create_job.progress_data,
+                    "completed_document_ids": {
+                        item["recipient_id"]: item["pk"]
+                        for item in self.object.document_set.values(
+                            "pk", "recipient_id"
+                        )
+                    },
+                    "id_map_base_url": reverse(
+                        "forsendelsesportal:batch_id_map", kwargs={"pk": batch.pk}
+                    ),
+                },
+                "progress_bars": [
+                    ("eskat", "eSkat"),
+                    ("dafo", "Datafordeler"),
+                    ("odt", _("Brevfletning")),
+                    ("pdf", _("PDF-rendering")),
+                    ("cleanup", _("Oprydning")),
+                ],
+            }
+        )
+
+
+class DocumentBatchIdMapView(BaseListView):
+    def get_queryset(self):
+        return Document.objects.filter(batch=self.kwargs["pk"])
+
+    def render_to_response(self, context):
+        return JsonResponse(
+            {
+                item["recipient_id"]: item["pk"]
+                for item in context["object_list"].values("pk", "recipient_id")
+            }
+        )
 
 
 ################################################################################
@@ -397,7 +456,10 @@ class DocumentDownloadView(LoginRequiredMixin, PermissionRequiredMixin, BaseDeta
                 return HttpResponseBadRequest("Invalid version number")
             file = File(open(filepath, "rb"))
         as_attachment: bool = self.request.GET.get("download", "true") in ("true", "1")
-        filename = f"{self.object.pk}_{version}.pdf"
+        if self.object.error:
+            filename = f"{self.object.pk}_{version}.txt"
+        else:
+            filename = f"{self.object.pk}_{version}.pdf"
         logger.info(
             f"User '{self.request.user.username}' downloaded document "
             f"{self.object.pk} version {version} "
@@ -493,7 +555,6 @@ class DocumentCreateSingleView(
                 reverse("forsendelsesportal:document_view", kwargs={"pk": document_id})
             )
         except Exception as e:
-            traceback.print_exception(e)
             logger.info(
                 f"User '{self.request.user.username}' tried to generate document "
                 f"from base data (type={template_type}, recipient_id={recipient_id}, "

@@ -141,12 +141,17 @@ class EskatClient(DataClient):
 
     def get_taxcard(self, year: int, cpr: str) -> EskatTaxCard:
         if self.load_dummy:
-            return cast(
-                EskatTaxCard,
-                next(
-                    filter(lambda x: type(x) is EskatTaxCard, self.load_dummy_data(cpr))
-                ),
-            )
+            try:
+                return cast(
+                    EskatTaxCard,
+                    next(
+                        filter(
+                            lambda x: type(x) is EskatTaxCard, self.load_dummy_data(cpr)
+                        )
+                    ),
+                )
+            except StopIteration:
+                raise NotFoundException(cpr, "eSkat")
         else:
             response = self.get(f"/api/taxcard/get/{cpr}/{year}")
             items: List[dict] = response["data"]
@@ -165,14 +170,18 @@ class EskatClient(DataClient):
 
     def get_taxadvance(self, year: int, cpr: str) -> EskatTaxAdvance:
         if self.load_dummy:
-            return cast(
-                EskatTaxAdvance,
-                next(
-                    filter(
-                        lambda x: type(x) is EskatTaxAdvance, self.load_dummy_data(cpr)
-                    )
-                ),
-            )
+            try:
+                return cast(
+                    EskatTaxAdvance,
+                    next(
+                        filter(
+                            lambda x: type(x) is EskatTaxAdvance,
+                            self.load_dummy_data(cpr),
+                        )
+                    ),
+                )
+            except StopIteration:
+                raise NotFoundException(cpr, "eSkat")
         else:
             response = self.get(f"/api/taxadvance/get/{cpr}/{year}")
             items: List[dict] = response["data"]

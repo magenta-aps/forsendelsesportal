@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MPL-2.0
 from unittest.mock import MagicMock, patch
 
+from django.conf import settings
 from django.test import TestCase, override_settings
 from requests import HTTPError, Response
 from requests.exceptions import ConnectTimeout, ReadTimeout, SSLError, TooManyRedirects
@@ -65,22 +66,40 @@ class MetricsTest(TestCase):
                 self.assertEqual(resp.content, b"ERROR")
 
     def test_health_check_dafo(self):
-        with patch.object(
-            DafoClient,
-            "get",
-            return_value={
-                "cvrNummer": "12345678",
-                "navn": "Test",
-                "adresse": "Testvej 1",
-                "postnummer": 1234,
-            },
+        with (
+            patch.object(
+                DafoClient,
+                "get",
+                return_value={
+                    "cvrNummer": "12345678",
+                    "navn": "Test",
+                    "adresse": "Testvej 1",
+                    "postnummer": 1234,
+                },
+            ),
+            override_settings(
+                PITU={
+                    **settings.PITU,
+                    "healthcheck_cvr": "12345678",
+                    "load_dummy": False,
+                }
+            ),
         ):
             resp = self.client.get("/metrics/health/dafo")
             self.assertEqual(resp.status_code, 200)
             self.assertEqual(resp.content, b"OK")
 
     def test_health_check_dafo_exception(self):
-        with patch.object(DafoClient, "get") as mock_get:
+        with (
+            patch.object(DafoClient, "get") as mock_get,
+            override_settings(
+                PITU={
+                    **settings.PITU,
+                    "healthcheck_cvr": "12345678",
+                    "load_dummy": False,
+                }
+            ),
+        ):
             for exception_class in (
                 HTTPError,
                 SSLError,

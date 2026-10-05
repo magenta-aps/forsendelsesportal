@@ -20,7 +20,7 @@ file_input.addEventListener("change", () => {
         const file = file_input.files[0];
         reader = new FileReader();
         reader.addEventListener("load", () => {
-            const lines = reader.result.split("\n");
+            const lines = reader.result.split("\n").slice(0, 10);
 
             lines_input.value = lines.join(",");
 
@@ -57,3 +57,12 @@ file_input.addEventListener("change", () => {
         reader.readAsText(file);
     }
 });
+
+for (let element of document.querySelectorAll("[data-required-message]")) {
+    element.addEventListener("invalid", function () {
+        this.setCustomValidity(this.getAttribute("data-required-message"));
+    });
+    element.addEventListener("change", function () {
+        this.setCustomValidity("");
+    });
+}

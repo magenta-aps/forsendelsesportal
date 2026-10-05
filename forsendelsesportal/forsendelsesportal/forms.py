@@ -1,7 +1,14 @@
-from typing import Dict
+from typing import Dict, List
 
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.forms import CharField, FileField, Form, ModelChoiceField, ModelForm
+from django.forms import (
+    CharField,
+    FileField,
+    Form,
+    ModelChoiceField,
+    ModelForm,
+    NumberInput,
+)
 from django.forms.fields import (
     DecimalField,
     Field,
@@ -89,9 +96,23 @@ class BatchJobCreateForm(ModelForm):
         fields = ["template"]
         labels = {"template": _("Skabelon")}
         field_classes = {"template": TemplateChoiceField}
+        widgets = {
+            "template": Select(
+                attrs={"data-required-message": _("Vælg en dokumenttype fra listen")}
+            )
+        }
 
     tax_year = IntegerField(
         label=_("Skatteår"),
         validators=(MinValueValidator(2025), MaxValueValidator(3000)),
+        widget=NumberInput(attrs={"data-required-message": _("Vælg et skatteår")}),
     )
     recipient_ids = CharField(widget=HiddenInput)
+
+    @property
+    def recipient_id_list(self) -> List[str]:
+        return list(
+            filter(
+                lambda id: len(id) > 0, self.cleaned_data["recipient_ids"].split(",")
+            )
+        )

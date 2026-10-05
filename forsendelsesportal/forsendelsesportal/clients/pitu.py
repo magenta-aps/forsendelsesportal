@@ -20,6 +20,7 @@ class PituClient(DataClient):
         base_url=None,
         root_ca=True,
         timeout=60,
+        load_dummy=False,
         **kwargs,
     ):
         self.client_header = client_header
@@ -32,6 +33,7 @@ class PituClient(DataClient):
         self.session.verify = self.root_ca
         self.session.headers.update({"Uxp-Client": client_header})
         self.options = kwargs
+        self.load_dummy = load_dummy
 
     def __enter__(self):
         return self

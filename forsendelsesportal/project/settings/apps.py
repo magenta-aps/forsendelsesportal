@@ -5,6 +5,7 @@
 from project.settings.base import TESTING
 
 INSTALLED_APPS = [
+    "daphne",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -26,6 +27,7 @@ INSTALLED_APPS = [
     "forsendelsesportal",
     "ninja",
     "ninja_extra",
+    "django_rq",
 ]
 if not TESTING:
     INSTALLED_APPS = [

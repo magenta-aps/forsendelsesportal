@@ -21,6 +21,7 @@ from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
+from django.views import View
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.generic import CreateView, FormView, TemplateView, UpdateView
 from django.views.generic.detail import BaseDetailView, DetailView, SingleObjectMixin
@@ -48,6 +49,7 @@ from forsendelsesportal.models import (
     DocumentStatus,
     DocumentType,
     EboksMessage,
+    EboksSendJob,
     FillBatchJob,
     Template,
 )
@@ -402,7 +404,11 @@ class DocumentBatchDetailView(LoginRequiredMixin, PermissionRequiredMixin, Detai
                         "odt": count,
                         "pdf": count,
                         "cleanup": 1,
+                        "eboks": count,
                     },
+                    "eboks_url": reverse(
+                        "forsendelsesportal:batch_eboks", kwargs={"pk": batch.pk}
+                    ),
                 },
                 "progress_bars": [
                     ("eskat", "eSkat"),
@@ -426,6 +432,26 @@ class DocumentBatchIdMapView(BaseListView):
                 for item in context["object_list"].values("pk", "recipient_id")
             }
         )
+
+
+class DocumentBatchEboksSendView(SingleObjectMixin, View):
+    model = DocumentBatch
+
+    def post(self, request, *args, **kwargs):
+        batch = self.get_object()
+        creation_job: FillBatchJob = batch.fillbatchjob
+        if EboksSendJob.objects.filter(batch=batch, complete=False).exists():
+            return JsonResponse(
+                {"error": "Running eboks job for this batch already exists"}
+            )
+        job: EboksSendJob = EboksSendJob(
+            batch=batch,
+            creation_job=creation_job,
+            recipient_ids=creation_job.recipient_ids,
+        )
+        job.save()
+        job.run()
+        return JsonResponse({"message": "Job started"})
 
 
 ################################################################################

@@ -175,6 +175,7 @@ Lint Javascript:
     PITU_LOAD_DUMMY: true
     POSTGRES_INITDB_ARGS: '--locale-provider=icu --icu-locale=da-DK'
     REDIS_HOST: redis
+    FIXTURES_FOLDER: /app/forsendelsesportal/tests/resources
 
   image: ${IMAGE_SHA}
   before_script:
@@ -190,7 +191,7 @@ Unittest:
   script:
     - cd /app
     - echo "CI_PROJECT_DIR = ${CI_PROJECT_DIR}"
-    - coverage run manage.py test --parallel
+    - coverage run manage.py test
     - coverage combine
     - coverage report --show-missing --fail-under=100
     - coverage xml

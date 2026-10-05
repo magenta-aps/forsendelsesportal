@@ -8,6 +8,7 @@ from django.urls import URLPattern, URLResolver, path
 from forsendelsesportal.views import (
     DocumentBatchCreateView,
     DocumentBatchDetailView,
+    DocumentBatchEboksSendView,
     DocumentBatchIdMapView,
     DocumentBatchListView,
     DocumentCreateSingleView,
@@ -76,6 +77,11 @@ urlpatterns: List[URLResolver | URLPattern] = [
         "documentbatch/<int:pk>/id_map",
         DocumentBatchIdMapView.as_view(),
         name="batch_id_map",
+    ),
+    path(
+        "documentbatch/<int:pk>/eboks",
+        DocumentBatchEboksSendView.as_view(),
+        name="batch_eboks",
     ),
     path(
         "document/<int:pk>",

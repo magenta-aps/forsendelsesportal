@@ -13,6 +13,7 @@ import django_rq
 from bs4 import BeautifulSoup
 from django.conf import settings
 from django.core.management import call_command
+from django.http import JsonResponse
 from django.test import override_settings
 from django.urls import reverse
 from django_rq.connection_utils import get_connection
@@ -24,6 +25,7 @@ from forsendelsesportal.models import (
     Document,
     DocumentBatch,
     DocumentType,
+    EboksSendJob,
     FillBatchJob,
     ForsJob,
     JobResult,
@@ -41,6 +43,7 @@ from forsendelsesportal.tests.base import (
 from forsendelsesportal.views import (
     DocumentBatchCreateView,
     DocumentBatchDetailView,
+    DocumentBatchEboksSendView,
     DocumentBatchIdMapView,
     DocumentBatchListView,
 )
@@ -576,7 +579,10 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
             self.assertTrue(self.job.complete)
 
     def test_log_exception(self):
-        with patch.object(FillBatchJob.logger, "exception") as mock_log:
+        with (
+            patch.object(FillBatchJob.logger, "exception") as mock_log,
+            override_settings(FIXTURES_FOLDER=TestCase.resources_dir),
+        ):
             ForsJob.queue = django_rq.get_queue("low", commit_mode="auto")
             self.job.run()
             worker = SimpleWorker(
@@ -671,3 +677,41 @@ class DocumentBatchIdMapViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
             json.loads(response.getvalue()),
             {self.document1.recipient_id: self.document1.pk},
         )
+
+
+class DocumentBatchEboksSendViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
+    view_class = DocumentBatchEboksSendView
+
+    def view_post(self, user, data):
+        params = {"pk": self.documentbatch1.pk}
+        return self.request_post(
+            user,
+            reverse("forsendelsesportal:batch_eboks", kwargs=params),
+            data,
+            **params,
+        )
+
+    def test_already_running(self):
+        EboksSendJob.objects.create(
+            batch=self.documentbatch1,
+            complete=False,
+            creation_job=FillBatchJob.objects.create(
+                batch=self.documentbatch1, tax_year=2026
+            ),
+        )
+        view, response = self.view_post(self.admin_user, None)
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response, JsonResponse)
+        self.assertEqual(
+            response.getvalue(),
+            b'{"error": "Running eboks job for this batch already exists"}',
+        )
+
+    def test_run(self):
+        with patch.object(EboksSendJob, "run") as mock_run:
+            FillBatchJob.objects.create(batch=self.documentbatch1, tax_year=2026)
+            view, response = self.view_post(self.admin_user, None)
+            self.assertEqual(response.status_code, 200)
+            self.assertIsInstance(response, JsonResponse)
+            self.assertEqual(response.getvalue(), b'{"message": "Job started"}')
+            mock_run.assert_called()

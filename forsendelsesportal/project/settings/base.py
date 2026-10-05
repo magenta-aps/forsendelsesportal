@@ -46,6 +46,7 @@ LOWER_PAYMENT_LIMIT = os.environ.get("LOWER_PAYMENT_LIMIT", 600)
 ROOT_URLCONF = "project.urls"
 
 WSGI_APPLICATION = "forsendelsesportal.wsgi.application"
+ASGI_APPLICATION = "forsendelsesportal.asgi.application"
 
 CRISPY_TEMPLATE_PACK = "uni_form"
 

@@ -94,7 +94,7 @@ class DafoTest(TestCase):
             ),
         )
 
-    @override_settings(PITU_LOAD_DUMMY=False)
+    @override_settings(PITU={**pitu_test_settings, "load_dummy": False})
     def test_fetch_person(self):
         self.response_mock.json.return_value = {
             "cprNummer": "0101011234",
@@ -127,9 +127,10 @@ class DafoTest(TestCase):
             ),
         )
 
-    @override_settings(PITU_LOAD_DUMMY=True)
+    @override_settings(PITU={**pitu_test_settings, "load_dummy": True})
     def test_fetch_dummy_person(self):
         with self.dafo_client as client:
+            client.load_dummy = True
             person: DafoPerson = client.fetch("0000000002")
         self.assertIsNotNone(person)
         self.assertEqual(
@@ -161,7 +162,8 @@ class DafoTest(TestCase):
         with self.assertRaises(NotFoundException) as ctx:
             self.dafo_client.get_person("0101011234")
         self.assertEqual(
-            str(ctx.exception), "Recipient id 0101011234 was not found at Datafordeler"
+            ctx.exception.message,
+            "Recipient id 0101011234 was not found at Datafordeler",
         )
 
     def test_person_http_500(self):
@@ -214,7 +216,7 @@ class DafoTest(TestCase):
         with self.assertRaises(NotFoundException) as ctx:
             self.dafo_client.get_company("12345678")
         self.assertEqual(
-            str(ctx.exception), "Recipient id 12345678 was not found at Datafordeler"
+            ctx.exception.message, "Recipient id 12345678 was not found at Datafordeler"
         )
 
     def test_company_http_500(self):
@@ -225,7 +227,7 @@ class DafoTest(TestCase):
         with self.assertRaises(HTTPError):
             self.dafo_client.get_company("12345678")
 
-    @override_settings(PITU_LOAD_DUMMY=False)
+    @override_settings(PITU={**pitu_test_settings, "load_dummy": False})
     def test_fetch_company(self):
         self.response_mock.json.return_value = {
             "cvrNummer": "12345678",
@@ -245,6 +247,33 @@ class DafoTest(TestCase):
             company,
             DafoCompany(
                 cvr="12345678",
+                name="TestFirma",
+                address="Testvej 42",
+                municipality_code=123,
+                municipality_name="Test",
+                post_code=1234,
+                city="Testby",
+                country_code="XX",
+            ),
+        )
+
+    @override_settings(PITU={**pitu_test_settings, "load_dummy": True})
+    def test_fetch_company_dummy(self):
+        with DafoClient.from_settings() as client:
+            with self.assertRaises(NotFoundException) as ctx:
+                company: DafoCompany = client.fetch("99999999")
+            self.assertEqual(
+                str(ctx.exception),
+                "Recipient id 99999999 was not found at Datafordeler",
+            )
+
+            company = client.fetch("10000001")
+        self.assertFalse(self.dafo_client.session.get.called)
+        self.assertIsNotNone(company)
+        self.assertEqual(
+            company,
+            DafoCompany(
+                cvr="10000001",
                 name="TestFirma",
                 address="Testvej 42",
                 municipality_code=123,

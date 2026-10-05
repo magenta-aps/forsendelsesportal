@@ -38,7 +38,13 @@ class TemplateModelTest(TemplateTestMixin, TestCase):
     def test_full_path(self):
         self.assertTrue(
             str(self.template1.full_path()).startswith(
-                "/tmp/storage-test/message_templates/TC/template",
+                "/tmp/storage-test/message_templates/TC/",
+            ),
+            str(self.template1.full_path()),
+        )
+        self.assertTrue(
+            str(self.template1.full_path()).endswith(
+                ".odt",
             ),
             str(self.template1.full_path()),
         )
@@ -170,7 +176,7 @@ class TemplateDownloadViewTest(
             with self.template1.template_file.open() as fp:
                 known_contents = fp.read()
 
-            downloaded_contents = next(response.streaming_content)
+            downloaded_contents = response.getvalue()
             self.assertEqual(downloaded_contents, known_contents)
 
             mock_log.assert_called_with(
@@ -199,7 +205,7 @@ class TemplateDownloadViewTest(
                 / self.template1.history.order_by("history_date")[0].template_file
             )
             known_contents = template_path.read_bytes()
-            downloaded_contents = next(response.streaming_content)
+            downloaded_contents = response.getvalue()
             self.assertEqual(downloaded_contents, known_contents)
             mock_log.assert_called_with(
                 f"User 'admin' downloaded template {self.template1.pk} "

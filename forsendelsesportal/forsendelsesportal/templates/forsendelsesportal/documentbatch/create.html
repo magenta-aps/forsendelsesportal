@@ -5,7 +5,7 @@
 {% load static %}
 
 {% block extra_headers %}
-<script src="{% static 'forsendelsesportal/js/batch-create.js' %}" nonce="{{request.csp_nonce}}" defer></script>
+<script src="{% static 'forsendelsesportal/batch/create.js' %}" nonce="{{request.csp_nonce}}" defer></script>
 {% endblock %}
 
 {% block breadcrumb %}
@@ -21,12 +21,12 @@
                 {% csrf_token %}
                 {% bootstrap_form form layout="horizontal" %}
                 <div class="row mb-3">
-                    <label class="col-sm-2 col-form-label" for="id_csv_file">{% translate "Csv-fil" %}</label>
+                    <label class="col-sm-2 form-label" for="id_csv_file">{% translate "Csv-fil" %}</label>
                     <div class="col-sm-10">
                         <input type="file" class="form-control" required="" id="id_csv_file" accept=".csv,text/csv">
                     </div>
                 </div>
-                <ul id="recipient_id_list" class="list-group list-group-flush mb-3 list-group-bordered overflow-y-auto flex-grow-1 vertical-grower">
+                <ul id="recipient_id_list" class="list-group list-group-flush mb-3 bordered overflow-y-auto flex-grow-1 vertical-grower">
                 </ul>
                 {% bootstrap_button 'Opret dokumenter' %}
             </div>

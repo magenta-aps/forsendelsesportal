@@ -152,6 +152,7 @@ Lint Javascript:
   services:
     - name: postgres:18
       alias: forsendelsesportal-db
+    - name: redis:6.0
   variables:
     # Simulate development environment while running tests so we use mockup data
     DJANGO_SECRET_KEY: dev-environment-key
@@ -173,6 +174,7 @@ Lint Javascript:
     ESKAT_LOAD_DUMMY: true
     PITU_LOAD_DUMMY: true
     POSTGRES_INITDB_ARGS: '--locale-provider=icu --icu-locale=da-DK'
+    REDIS_HOST: redis
 
   image: ${IMAGE_SHA}
   before_script:

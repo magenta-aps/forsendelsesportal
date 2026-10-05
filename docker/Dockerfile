@@ -69,4 +69,4 @@ RUN set -a && \
     python manage.py compress --verbosity=1 --force && \
     rm forsendelsesportal.env
 
-CMD ["gunicorn","-b","0.0.0.0:8000","project.wsgi:application","-w","4","--timeout","120","--error-logfile","-","--capture-output"]
+CMD ["gunicorn","-b","0.0.0.0:8000","project.asgi:application","-w","4","-k","uvicorn.workers.UvicornWorker","--timeout","120","--error-logfile","-","--capture-output"]

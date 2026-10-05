@@ -10,6 +10,8 @@
 {% endblock %}
 
 {% block content %}
+<a href="{% url 'forsendelsesportal:batch_create' %}" class="btn btn-primary">{% translate "Opret ny" %}</a>
+<hr/>
 {% if filter %}
 <form action="" method="get" class="form form-inline mb-3">
     {% bootstrap_form filter.form %}

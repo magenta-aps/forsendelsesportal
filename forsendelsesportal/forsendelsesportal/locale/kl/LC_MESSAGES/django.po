@@ -34,6 +34,14 @@ msgstr ""
 msgid "Skabelon"
 msgstr ""
 
+#: forsendelsesportal/forms.py
+msgid "Vælg en dokumenttype fra listen"
+msgstr ""
+
+#: forsendelsesportal/forms.py
+msgid "Vælg et skatteår"
+msgstr ""
+
 #: forsendelsesportal/models.py
 msgid "Årsopgørelse"
 msgstr ""
@@ -160,6 +168,7 @@ msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/document/create_single.html
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/create.html
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/list.html
 msgid "Dokumentbundter"
 msgstr ""
@@ -260,7 +269,20 @@ msgid "Udfyld formularen og vælg en modtager for at se en forhåndsvisning her.
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/create.html
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
 msgid "Arbejder..."
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Dokumentoprettelse"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Vælg en modtager for at se en forhåndsvisning her."
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/list.html
+msgid "Opret ny"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/operations.html
@@ -347,4 +369,16 @@ msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/template/render.html
 msgid "Udfyld formularen for at se en renderet skabelon"
+msgstr ""
+
+#: forsendelsesportal/views.py
+msgid "Brevfletning"
+msgstr ""
+
+#: forsendelsesportal/views.py
+msgid "PDF-rendering"
+msgstr ""
+
+#: forsendelsesportal/views.py
+msgid "Oprydning"
 msgstr ""

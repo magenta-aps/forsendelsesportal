@@ -275,7 +275,7 @@ class TestTaxCard(EskatTestMixin, BaseTestCase):
         ):
             eskat_client.get_taxcard(cpr="0000000001", year=2026)
         self.assertEqual(
-            str(ctx.exception),
+            ctx.exception.message,
             "Recipient id 0000000001 was not found at eSkat",
         )
 
@@ -338,6 +338,18 @@ class TestTaxAdvance(EskatTestMixin, BaseTestCase):
             data = self.get_tax_advance(2026, cpr="0000000002")
             self.assertEqual(data.cpr, "0000000002")
             self.assertEqual(data.tax_year, 2026)
+
+    @override_settings(ESKAT_LOAD_DUMMY=True)
+    def test_get_none_dummy(self):
+        with (
+            EskatClient.from_settings() as eskat_client,
+            self.assertRaises(NotFoundException) as ctx,
+        ):
+            eskat_client.get_taxadvance(cpr="0000000003", year=2026)
+        self.assertEqual(
+            ctx.exception.message,
+            "Recipient id 0000000003 was not found at eSkat",
+        )
 
     @override_settings(ESKAT_LOAD_DUMMY=False)
     def test_fetch(self):
@@ -404,6 +416,6 @@ class TestTaxAdvance(EskatTestMixin, BaseTestCase):
         ):
             eskat_client.get_taxadvance(cpr="0000000001", year=2026)
         self.assertEqual(
-            str(ctx.exception),
+            ctx.exception.message,
             "Recipient id 0000000001 was not found at eSkat",
         )

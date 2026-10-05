@@ -1,0 +1,10 @@
+{
+  "cvrNummer": "10000001",
+  "navn": "TestFirma",
+  "adresse": "Testvej 42",
+  "myndighedskode": 123,
+  "kommune": "TEST",
+  "postnummer": 1234,
+  "bynavn": "Testby",
+  "landekode": "XX"
+}

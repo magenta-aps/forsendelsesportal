@@ -12,7 +12,6 @@ PITU = {
     "cpr_path": os.environ.get("PITU_CPR_PATH", "{cpr}"),
     "cvr_service": os.environ.get("PITU_CVR_SERVICE"),
     "cvr_path": os.environ.get("PITU_CVR_PATH", "{cvr}"),
+    "load_dummy": strtobool(os.environ.get("PITU_LOAD_DUMMY", False)),
+    "healthcheck_cvr": os.environ.get("PITU_HEALTH_CHECK_CVR", "12345678"),
 }
-
-
-PITU_LOAD_DUMMY = strtobool(os.environ.get("PITU_LOAD_DUMMY", False))

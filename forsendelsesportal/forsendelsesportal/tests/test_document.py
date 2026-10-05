@@ -1,9 +1,9 @@
 import shutil
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from unittest.mock import MagicMock, patch
 from urllib.parse import urlencode
 
@@ -177,6 +177,44 @@ class DocumentModelTest(DocumentTestMixin, TestCase):
         self.document1.save_status(DocumentStatus.SENT)
         self.assertTrue(self.document1.this_version_sent)
         self.assertTrue(document2.prior_version_sent)
+
+    def test_create_brand_new(self):
+        new_content = b"Other data"
+        with TemporaryDirectory() as tmp_dir:
+            file_path = Path(tmp_dir) / "tmp_file"
+            file_path.write_bytes(new_content)
+            document = Document.create(
+                self.documentbatch1,
+                self.template1.pk,
+                "0000000002",
+                2026,
+                datetime(2026, 10, 1, 12, 15, 0, tzinfo=timezone.utc),
+                file_path,
+                None,
+                False,
+            )
+            self.assertEqual(document.batch, self.documentbatch1)
+            self.assertEqual(document.version, 1)
+            self.assertEqual(document.recipient_id, "0000000002")
+
+    def test_create_new_version_of_existing(self):
+        new_content = b"Other data"
+        with TemporaryDirectory() as tmp_dir:
+            file_path = Path(tmp_dir) / "tmp_file"
+            file_path.write_bytes(new_content)
+            document = Document.create(
+                self.documentbatch1.pk,
+                None,
+                self.document1.recipient_id,
+                2026,
+                datetime(2026, 10, 1, 12, 15, 0, tzinfo=timezone.utc),
+                file_path,
+                None,
+                False,
+            )
+            self.assertEqual(document.batch, self.documentbatch1)
+            self.assertEqual(document.version, self.document1.version + 1)
+            self.assertEqual(document.recipient_id, self.document1.recipient_id)
 
 
 class DocumentListTest(ViewTestMixin, DocumentTestMixin, TestCase):
@@ -385,6 +423,33 @@ class DocumentDownloadViewTest(
         )
         self.assertIsInstance(response, HttpResponseBadRequest)
         self.assertEqual(response.content, b"Invalid version number")
+
+    def test_error_message(self):
+        self.document1.error = True
+        errorfile_path = Path(NamedTemporaryFile().name)
+        errorfile_path.write_bytes(b"This is an error message")
+        self.document1.set_errorfile(errorfile_path)
+        self.document1.save()
+
+        with patch("forsendelsesportal.views.logger.info") as mock_log:
+            view, response = self.request_get(
+                self.admin_user,
+                reverse(
+                    "forsendelsesportal:document_download",
+                    kwargs={"pk": self.document1.pk},
+                ),
+                None,
+                {"pk": self.document1.pk},
+            )
+            self.assertIsInstance(response, FileResponse)
+            data: bytes = response.getvalue()
+            self.assertEqual(data, b"This is an error message")
+
+            mock_log.assert_called_with(
+                f"User 'admin' downloaded document {self.document1.pk} version "
+                f"{self.document1.version} (file {settings.MEDIA_ROOT}/"
+                f"{self.document1.document.name})"
+            )
 
     def view_get(self, user):
         params = {"pk": self.document1.pk}

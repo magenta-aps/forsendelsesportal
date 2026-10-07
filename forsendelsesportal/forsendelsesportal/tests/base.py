@@ -123,12 +123,12 @@ class DocumentBatchTestMixin(TemplateTestMixin):
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
-        cls.documentbatch1 = DocumentBatch.objects.create(
+        cls.documentbatch1: DocumentBatch = DocumentBatch.objects.create(
             sent_date=None,
             template=cls.template1,
             template_version=cls.template1.version_count,
         )
-        cls.documentbatch4 = DocumentBatch.objects.create(
+        cls.documentbatch4: DocumentBatch = DocumentBatch.objects.create(
             sent_date=None,
             template=cls.template4,
             template_version=cls.template4.version_count,

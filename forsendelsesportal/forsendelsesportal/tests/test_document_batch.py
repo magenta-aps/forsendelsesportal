@@ -248,7 +248,9 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
             ESKAT_LOAD_DUMMY=True, FIXTURES_FOLDER=TestCase.resources_dir
         ):
 
-            jobresult = self.job.get_eskat_info("0000000001", 2026)
+            jobresult = self.job.get_eskat_info(
+                "0000000001", 2026, self.documentbatch1.template.type
+            )
             self.assertIsInstance(jobresult, JobResult)
             self.assertIsNone(jobresult.exception)
             self.assertEqual(jobresult.completed_ids, ["0000000001"])
@@ -259,7 +261,9 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
                 .to_dict(),
             )
 
-            jobresult = self.job.get_eskat_info("9999999999", 2026)
+            jobresult = self.job.get_eskat_info(
+                "9999999999", 2026, self.documentbatch1.template.type
+            )
             self.assertIsInstance(jobresult, JobResult)
             self.assertIsNotNone(jobresult.exception)
             self.assertIsInstance(jobresult.exception, NotFoundException)

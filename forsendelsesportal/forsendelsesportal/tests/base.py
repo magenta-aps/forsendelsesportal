@@ -24,7 +24,13 @@ from django.test import override_settings
 from django.views.generic import TemplateView
 from login.models import User
 
-from forsendelsesportal.data import DafoPerson, EskatTaxAdvance, EskatTaxCard
+from forsendelsesportal.clients import EskatClient
+from forsendelsesportal.data import (
+    DafoPerson,
+    EskatAdvanceTaxRegistration,
+    EskatAdvanceTaxRegistrationCvrItem,
+    EskatTaxCard,
+)
 from forsendelsesportal.models import (
     Document,
     DocumentBatch,
@@ -238,20 +244,22 @@ class EskatTestMixin:
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
+        cls.eskat_client = EskatClient.from_settings()
         cls.taxcard_data = []
-        cls.taxadvance_data = []
+        cls.advance_tax_data = []
+        cls.advance_tax_cvr_data = []
         eskat_path = cls.resources_dir / "eskat"
         for subfolder_path in eskat_path.iterdir():
-            filepath = subfolder_path / "taxcard.json"
-            if filepath.is_file():
-                with filepath.open("r") as fp:
-                    response = json.load(fp)
-                cls.taxcard_data.extend(response["data"])
-            filepath = subfolder_path / "taxadvance.json"
-            if filepath.is_file():
-                with filepath.open("r") as fp:
-                    response = json.load(fp)
-                cls.taxadvance_data.extend(response["data"])
+            for filename, destination in (
+                ("taxcard.json", cls.taxcard_data),
+                ("taxadvance.json", cls.advance_tax_data),
+                ("taxadvancecvr.json", cls.advance_tax_cvr_data),
+            ):
+                filepath = subfolder_path / filename
+                if filepath.is_file():
+                    with filepath.open("r") as fp:
+                        response = json.load(fp)
+                    destination.extend(response["data"])
 
     def get_taxreport(self, cpr: str, tax_year: int) -> EskatTaxCard | None:
         try:
@@ -266,16 +274,24 @@ class EskatTestMixin:
         except StopIteration:
             return None
 
-    def get_taxadvance(self, cpr: str, tax_year: int) -> EskatTaxAdvance | None:
+    def get_advance_tax_registration(
+        self, cpr: str, tax_year: int
+    ) -> EskatAdvanceTaxRegistration | None:
         try:
-            return EskatTaxAdvance.from_dict(
+            tax_advance = EskatAdvanceTaxRegistration.from_dict(
                 next(
                     filter(
                         lambda x: x["cprnumber"] == cpr and x["taxYear"] == tax_year,
-                        self.taxadvance_data,
+                        self.advance_tax_data,
                     )
                 )
             )
+            tax_advance._cvr_relations = [
+                EskatAdvanceTaxRegistrationCvrItem.from_dict(item)
+                for item in self.advance_tax_cvr_data
+                if item["cprnumber"] == cpr
+            ]
+            return tax_advance
         except StopIteration:
             return None
 

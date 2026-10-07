@@ -65,6 +65,10 @@ class EskatTaxScope(Enum):
 
 
 class EskatResponse(DataClass):
+    pass
+
+
+class EskatTaxResponse(EskatResponse):
     cpr: str = Alias(load="cprnumber")
     cpr_dashed: str = Alias(load="cprnumberdashed")
     tax_year: int = Alias(load="taxYear")
@@ -81,19 +85,8 @@ class EskatResponse(DataClass):
     def tax_year_minus_2(self) -> int:
         return self.tax_year - 2
 
-    # @staticmethod
-    # def get_latest_registration_date(
-    #     reports: "Iterable[EskatResponse]",
-    # ) -> datetime | None:
-    #     return max(
-    #         filter(
-    #             None,
-    #             [getattr(report, "registration_date", None) for report in reports],
-    #         )
-    #     )
 
-
-class EskatTaxCard(EskatResponse):
+class EskatTaxCard(EskatTaxResponse):
 
     personal_deduction: Decimal = Alias(load="personalDeduction")
     used_deduct_before_valid_date: Decimal = Alias(load="useddeductbeforevaliddate")
@@ -189,7 +182,13 @@ class EskatTaxCard(EskatResponse):
         return None
 
 
-class EskatTaxAdvance(EskatResponse):
+class EskatAdvanceTaxRegistrationCvrItem(EskatResponse):
+    cvr: str = Alias(load="cvrnumber")
+    cpr: str = Alias(load="cprnumber")
+    cvr_name: str = Alias(load="cvrname")
+
+
+class EskatAdvanceTaxRegistration(EskatTaxResponse):
     full_name: str = Alias(load="fullname")
     full_address: str = Alias(load="fulladress")
     postcode: str = Alias(load="postcode")
@@ -242,6 +241,16 @@ class EskatTaxAdvance(EskatResponse):
     extraordinary_deduction: Decimal = Alias(load="extraordinarydeduction")
     share_business_amount: Decimal = Alias(load="sharebusinessamount")
 
+    _cvr_relations: List[EskatAdvanceTaxRegistrationCvrItem] | None = None
+
+    @property
+    def cvr_relations(self) -> List[EskatAdvanceTaxRegistrationCvrItem]:
+        return self._cvr_relations or []
+
+    @property
+    def company_list(self) -> str:
+        return ", ".join([f"{item.cvr} {item.cvr_name}" for item in self.cvr_relations])
+
     @property
     def valid_date(self):
         return self._valid_date.replace(tzinfo=get_current_timezone())
@@ -250,16 +259,23 @@ class EskatTaxAdvance(EskatResponse):
     def registration_date(self):
         return self._registration_date.replace(tzinfo=get_current_timezone())
 
+    @property
+    def turnover(self) -> Decimal:
+        zero = Decimal(0)
+        return (self.business_turnover or zero) + (self.catchsale_market_income or zero)
+
     @classmethod
     def get_extra_keys(cls) -> List[str]:
         return super().get_extra_keys() + [
             "valid_date",
             "registration_date",
+            "turnover",
+            "company_list",
         ]
 
     @classmethod
     def get_omit_keys(cls) -> List[str]:
-        return ["_valid_date", "_registration_date"]
+        return ["_valid_date", "_registration_date", "_cvr_relations"]
 
 
 class DafoResponse(DataClass):

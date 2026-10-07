@@ -184,7 +184,7 @@ services:
 
   forsendelsesportal-redis:
     container_name: forsendelsesportal-redis
-    image: redis:6.2
+    image: redis:8.10
     networks:
       - worker
 

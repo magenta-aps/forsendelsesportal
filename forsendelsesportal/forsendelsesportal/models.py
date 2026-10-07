@@ -778,7 +778,6 @@ class ForsJob(models.Model):
 
         assert ForsJob.channel_layer is not None
         async_to_sync(ForsJob.channel_layer.group_send)(f"batch_{batch_pk}", data)
-        # TODO: store msg in redis for retrieval on client connect?
 
         if job.meta.get("db_store_progress"):
             job_class.objects.filter(pk=job_pk).update(progress_data=smembers_count)
@@ -909,6 +908,7 @@ class FillBatchJob(ForsJob):
                 },
                 recipient_id=recipient_id,
                 year=self.tax_year,
+                document_type=self.batch.template.type,
             )
             jobs.append(eskat_job)
             self.register_job(eskat_job)
@@ -1047,10 +1047,12 @@ class FillBatchJob(ForsJob):
         # * Er det relevant at gemme fejlbeskeder, jobstatus, antal gennemførte osv?
 
     @staticmethod
-    def get_eskat_info(recipient_id: str, year: int) -> JobResult:
+    def get_eskat_info(recipient_id: str, year: int, document_type: str) -> JobResult:
         with EskatClient.from_settings() as eskat_client:
             try:
-                data = eskat_client.get_taxcard(cpr=recipient_id, year=year).to_dict()
+                data = eskat_client.fetch(
+                    id=recipient_id, year=year, type=DocumentType(document_type)
+                ).to_dict()
             except NotFoundException as e:
                 return JobResult(
                     exception=e,

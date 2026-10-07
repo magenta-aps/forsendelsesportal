@@ -293,7 +293,7 @@ class DocumentAPI:
                 )
 
             elif template.type == DocumentType.ADVANCE_TAX_REGISTRATION:
-                eskat_data = eskat_client.get_taxadvance(
+                eskat_data = eskat_client.get_advance_tax_registration(
                     year=payload.tax_year, cpr=payload.recipient_id
                 )
 

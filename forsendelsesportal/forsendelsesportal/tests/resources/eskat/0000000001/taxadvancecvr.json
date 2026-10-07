@@ -1,0 +1,19 @@
+{
+  "data": [
+    {
+      "cprnumber": "0000000001",
+      "cvrnumber": "12345678",
+      "cvrname": "TestVirksomhed1"
+    },
+    {
+      "cprnumber": "0000000001",
+      "cvrnumber": "12345679",
+      "cvrname": "TestVirksomhed2"
+    }
+  ],
+  "message": "https://localhost:44311/api/taxadvancecvr/get/0000000001 | cpr: 0000000001",
+  "chunk": 1,
+  "chunkSize": 1,
+  "totalChunks": 1,
+  "totalRecordsInChunks": 1
+}

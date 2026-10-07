@@ -11,8 +11,9 @@ from requests_ntlm import HttpNtlmAuth
 
 from forsendelsesportal.data import (
     DataClient,
+    EskatAdvanceTaxRegistration,
+    EskatAdvanceTaxRegistrationCvrItem,
     EskatResponse,
-    EskatTaxAdvance,
     EskatTaxCard,
 )
 from forsendelsesportal.exceptions import (
@@ -57,7 +58,7 @@ class EskatClient(DataClient):
         if type == DocumentType.TAX_CARD:
             return self.get_taxcard(year, id)
         if type == DocumentType.ADVANCE_TAX_REGISTRATION:
-            return self.get_taxadvance(year, id)
+            return self.get_advance_tax_registration(year, id)
         raise ValueError(
             f"type must be {DocumentType.TAX_CARD} or "
             f"{DocumentType.ADVANCE_TAX_REGISTRATION}"
@@ -83,7 +84,8 @@ class EskatClient(DataClient):
 
     data_class_map: Dict[str, Type[EskatResponse]] = {
         "taxcard": EskatTaxCard,
-        "taxadvance": EskatTaxAdvance,
+        "taxadvance": EskatAdvanceTaxRegistration,
+        "taxadvancecvr": EskatAdvanceTaxRegistrationCvrItem,
     }
 
     @staticmethod
@@ -168,18 +170,28 @@ class EskatClient(DataClient):
     def get_tax_scopes(self) -> List[str]:
         return self.get("/api/taxinformation/get/taxscopes")["data"]
 
-    def get_taxadvance(self, year: int, cpr: str) -> EskatTaxAdvance:
+    def get_advance_tax_registration(
+        self, year: int, cpr: str
+    ) -> EskatAdvanceTaxRegistration:
+        advance_tax_registration: EskatAdvanceTaxRegistration
         if self.load_dummy:
             try:
-                return cast(
-                    EskatTaxAdvance,
+                advance_tax_registration = cast(
+                    EskatAdvanceTaxRegistration,
                     next(
                         filter(
-                            lambda x: type(x) is EskatTaxAdvance,
+                            lambda x: type(x) is EskatAdvanceTaxRegistration,
                             self.load_dummy_data(cpr),
                         )
                     ),
                 )
+                advance_tax_registration._cvr_relations = [
+                    cast(EskatAdvanceTaxRegistrationCvrItem, x)
+                    for x in filter(
+                        lambda x: type(x) is EskatAdvanceTaxRegistrationCvrItem,
+                        self.load_dummy_data(cpr),
+                    )
+                ]
             except StopIteration:
                 raise NotFoundException(cpr, "eSkat")
         else:
@@ -187,10 +199,18 @@ class EskatClient(DataClient):
             items: List[dict] = response["data"]
             if len(items) > 1:
                 raise EskatMultipleObjectsReturned(
-                    "Multiple TaxAdvances returned from eSkat for this "
+                    "Multiple AdvanceTaxRegistrations returned from eSkat for this "
                     "recipient and taxyear, needs one unambiguous."
                 )
             elif len(items) == 1:
-                return EskatTaxAdvance.from_dict(items[0])
+                advance_tax_registration = EskatAdvanceTaxRegistration.from_dict(
+                    items[0]
+                )
+                response = self.get(f"/api/taxadvancecvr/getbycpr/{cpr}")
+                items = response["data"]
+                advance_tax_registration._cvr_relations = [
+                    EskatAdvanceTaxRegistrationCvrItem.from_dict(item) for item in items
+                ]
             else:
                 raise NotFoundException(cpr, "eSkat")
+        return advance_tax_registration

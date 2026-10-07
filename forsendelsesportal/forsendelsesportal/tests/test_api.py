@@ -705,14 +705,16 @@ class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestC
             "Eskat data fetch is not implemented for document type IL",
         )
 
-    def test_create_new_taxadvance(self):
+    def test_create_new_advance_registration(self):
         now = timezone.now()
-        taxadvance = self.get_taxadvance("0000000002", 2026)
+        advance_tax_registration = self.get_advance_tax_registration("0000000002", 2026)
         person = self.get_person("0000000002")
         with (
             patch.object(
-                EskatClient, "get_taxadvance", return_value=taxadvance
-            ) as mock_get_taxadvance,
+                EskatClient,
+                "get_advance_tax_registration",
+                return_value=advance_tax_registration,
+            ) as mock_get_advance_tax_registration,
             patch.object(
                 DafoClient, "get_person", return_value=person
             ) as mock_get_person,
@@ -740,12 +742,12 @@ class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestC
             self.assertIsInstance(response, Status)
             self.assertEqual(response.status_code, 200, response.value)
             self.assertIsInstance(response.value, DocumentStatusSchema)
-            mock_get_taxadvance.assert_called()
+            mock_get_advance_tax_registration.assert_called()
             mock_get_person.assert_called()
             mock_render.assert_called_with(
                 {
                     "0000000002": {
-                        **taxadvance.to_dict(),
+                        **advance_tax_registration.to_dict(),
                         **person.to_dict(),
                         "generated_date": date.today(),
                     }

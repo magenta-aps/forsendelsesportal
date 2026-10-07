@@ -4,6 +4,7 @@
 
 import json
 import re
+from decimal import Decimal
 from io import TextIOBase
 from math import ceil
 from threading import current_thread
@@ -16,7 +17,7 @@ from django.test import override_settings
 from requests import HTTPError, Response, Session
 
 from forsendelsesportal.clients.eskat import EskatClient
-from forsendelsesportal.data import EskatTaxAdvance, EskatTaxCard
+from forsendelsesportal.data import EskatAdvanceTaxRegistration, EskatTaxCard
 from forsendelsesportal.exceptions import (
     EskatMultipleObjectsReturned,
     NotFoundException,
@@ -157,7 +158,7 @@ class BaseTestCase(TestCase):
     ESKAT_VERIFY=False,
     FIXTURES_FOLDER=TestCase.resources_dir,
 )
-class TestTaxCard(EskatTestMixin, BaseTestCase):
+class TaxCardTest(EskatTestMixin, BaseTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -167,7 +168,7 @@ class TestTaxCard(EskatTestMixin, BaseTestCase):
     def taxcard_testdata(self, url):
         match = re.match(
             r"https://eskattest/eTaxCommonDataApi/api/taxcard/get"
-            r"/(?P<type>chunks/all|all|\d+)"
+            r"/(?P<type>\d+)"
             r"(?:/(?P<year>\d+))?"
             r"(?:\?(?P<params>.*))?",
             url,
@@ -294,43 +295,62 @@ class TestTaxCard(EskatTestMixin, BaseTestCase):
     ESKAT_VERIFY=False,
     FIXTURES_FOLDER=TestCase.resources_dir,
 )
-class TestTaxAdvance(EskatTestMixin, BaseTestCase):
+class AdvanceTaxRegistrationTest(EskatTestMixin, BaseTestCase):
 
-    @classmethod
-    def setUpTestData(cls):
-        super().setUpTestData()
-        cls.eskat_client = EskatClient.from_settings()
-
-    def taxadvance_testdata(self, url):
+    def advance_tax_testdata(self, url):
         match = re.match(
             r"https://eskattest/eTaxCommonDataApi/api/taxadvance/get"
-            r"/(?P<type>chunks/all|all|\d+)"
+            r"/(?P<type>\d+)"
             r"(?:/(?P<year>\d+))?"
             r"(?:\?(?P<params>.*))?",
             url,
         )
-        t = match.group("type")
-        year = cast_int(match.group("year"))
-        items = self.filter_data(self.taxadvance_data, year, t)
-        total_items = len(items)
+        if match:
+            t = match.group("type")
+            year = cast_int(match.group("year"))
+            items = self.filter_data(self.advance_tax_data, year, t)
+            total_items = len(items)
 
-        return make_response(
-            200,
-            {
-                "data": items,
-                "message": "string",
-                "chunk": 1,
-                "chunkSize": 1,
-                "totalChunks": 1,
-                "totalRecordsInChunks": total_items,
-            },
+            return make_response(
+                200,
+                {
+                    "data": items,
+                    "message": "string",
+                    "chunk": 1,
+                    "chunkSize": 1,
+                    "totalChunks": 1,
+                    "totalRecordsInChunks": total_items,
+                },
+            )
+
+        match = re.match(
+            r"https://eskattest/eTaxCommonDataApi/api/taxadvancecvr/getbycpr"
+            r"/(?P<type>\d+)",
+            url,
         )
+        if match:
+            t = match.group("type")
+            items = self.filter_data(self.advance_tax_cvr_data, None, t)
+            total_items = len(items)
 
-    def get_tax_advance(self, year=2024, cpr=None) -> EskatTaxAdvance:
-        return self.eskat_client.get_taxadvance(year, cpr)
+            return make_response(
+                200,
+                {
+                    "data": items,
+                    "message": "string",
+                    "chunk": 1,
+                    "chunkSize": 1,
+                    "totalChunks": 1,
+                    "totalRecordsInChunks": total_items,
+                },
+            )
+        raise ValueError(f"Incorrect id {type}")
+
+    def get_tax_advance(self, year=2024, cpr=None) -> EskatAdvanceTaxRegistration:
+        return self.eskat_client.get_advance_tax_registration(year, cpr)
 
     def test_get_annual_income_by_cpr_year(self):
-        with patch.object(Session, "get", side_effect=self.taxadvance_testdata):
+        with patch.object(Session, "get", side_effect=self.advance_tax_testdata):
             data = self.get_tax_advance(2026, cpr="0000000001")
             self.assertEqual(data.cpr, "0000000001")
             self.assertEqual(data.tax_year, 2026)
@@ -345,7 +365,7 @@ class TestTaxAdvance(EskatTestMixin, BaseTestCase):
             EskatClient.from_settings() as eskat_client,
             self.assertRaises(NotFoundException) as ctx,
         ):
-            eskat_client.get_taxadvance(cpr="0000000003", year=2026)
+            eskat_client.get_advance_tax_registration(cpr="0000000003", year=2026)
         self.assertEqual(
             ctx.exception.message,
             "Recipient id 0000000003 was not found at eSkat",
@@ -354,13 +374,13 @@ class TestTaxAdvance(EskatTestMixin, BaseTestCase):
     @override_settings(ESKAT_LOAD_DUMMY=False)
     def test_fetch(self):
         with (
-            patch.object(Session, "get", side_effect=self.taxadvance_testdata),
+            patch.object(Session, "get", side_effect=self.advance_tax_testdata),
             EskatClient.from_settings() as eskat_client,
         ):
             data = eskat_client.fetch(
                 "0000000001", year=2026, type=DocumentType.ADVANCE_TAX_REGISTRATION
             )
-            self.assertIsInstance(data, EskatTaxAdvance)
+            self.assertIsInstance(data, EskatAdvanceTaxRegistration)
 
     @override_settings(ESKAT_LOAD_DUMMY=True)
     def test_fetch_2(self):
@@ -368,15 +388,17 @@ class TestTaxAdvance(EskatTestMixin, BaseTestCase):
             data = eskat_client.fetch(
                 "0000000001", year=2026, type=DocumentType.ADVANCE_TAX_REGISTRATION
             )
-            self.assertIsInstance(data, EskatTaxAdvance)
+            self.assertIsInstance(data, EskatAdvanceTaxRegistration)
 
     @override_settings(ESKAT_LOAD_DUMMY=False)
     def test_get_multiple(self):
-        taxadvance_data = self.filter_data(self.taxadvance_data, 2026, "0000000001")[0]
+        advance_tax_data = self.filter_data(self.advance_tax_data, 2026, "0000000001")[
+            0
+        ]
         response = make_response(
             200,
             {
-                "data": [taxadvance_data, taxadvance_data],
+                "data": [advance_tax_data, advance_tax_data],
                 "message": "string",
                 "chunk": 1,
                 "chunkSize": 2,
@@ -389,10 +411,10 @@ class TestTaxAdvance(EskatTestMixin, BaseTestCase):
             EskatClient.from_settings() as eskat_client,
             self.assertRaises(EskatMultipleObjectsReturned) as ctx,
         ):
-            eskat_client.get_taxadvance(cpr="0000000001", year=2026)
+            eskat_client.get_advance_tax_registration(cpr="0000000001", year=2026)
         self.assertEqual(
             str(ctx.exception),
-            "Multiple TaxAdvances returned from eSkat for this "
+            "Multiple AdvanceTaxRegistrations returned from eSkat for this "
             "recipient and taxyear, needs one unambiguous.",
         )
 
@@ -414,8 +436,42 @@ class TestTaxAdvance(EskatTestMixin, BaseTestCase):
             EskatClient.from_settings() as eskat_client,
             self.assertRaises(NotFoundException) as ctx,
         ):
-            eskat_client.get_taxadvance(cpr="0000000001", year=2026)
+            eskat_client.get_advance_tax_registration(cpr="0000000001", year=2026)
         self.assertEqual(
             ctx.exception.message,
             "Recipient id 0000000001 was not found at eSkat",
         )
+
+    def test_turnover(self):
+        advance_tax_registration = self.get_advance_tax_registration("0000000001", 2026)
+        self.assertEqual(advance_tax_registration.turnover, Decimal("20000.00"))
+
+    def test_get_relations(self):
+        with patch.object(Session, "get", side_effect=self.advance_tax_testdata):
+            data = self.get_advance_tax_registration(cpr="0000000001", tax_year=2026)
+            self.assertEqual(len(data.cvr_relations), 2)
+            self.assertEqual(data.cvr_relations[0].cpr, "0000000001")
+            self.assertEqual(data.cvr_relations[0].cvr, "12345678")
+            self.assertEqual(data.cvr_relations[0].cvr_name, "TestVirksomhed1")
+            self.assertEqual(data.cvr_relations[1].cpr, "0000000001")
+            self.assertEqual(data.cvr_relations[1].cvr, "12345679")
+            self.assertEqual(data.cvr_relations[1].cvr_name, "TestVirksomhed2")
+
+            data = self.get_advance_tax_registration(cpr="0000000002", tax_year=2026)
+            self.assertEqual(len(data.cvr_relations), 0)
+
+    @override_settings(ESKAT_LOAD_DUMMY=True)
+    def test_company_list(self):
+        with (patch.object(Session, "get", side_effect=self.advance_tax_testdata),):
+            advance_tax_registration = self.get_advance_tax_registration(
+                "0000000001", 2026
+            )
+            self.assertEqual(
+                advance_tax_registration.company_list,
+                "12345678 TestVirksomhed1, 12345679 TestVirksomhed2",
+            )
+            data = advance_tax_registration.to_dict()
+            self.assertEqual(
+                data["company_list"],
+                "12345678 TestVirksomhed1, 12345679 TestVirksomhed2",
+            )

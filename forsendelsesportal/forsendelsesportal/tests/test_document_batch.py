@@ -3,12 +3,15 @@ import pickle
 from datetime import datetime
 from pathlib import Path, PosixPath
 from tempfile import TemporaryDirectory
+from typing import Dict
 from unittest.mock import MagicMock, patch
 from urllib.parse import urlencode
+from uuid import uuid4
 
 import django_rq
 from bs4 import BeautifulSoup
 from django.conf import settings
+from django.core.management import call_command
 from django.test import override_settings
 from django.urls import reverse
 from django_rq.connection_utils import get_connection
@@ -461,12 +464,17 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
         subdir.mkdir(exist_ok=True)
         subdirfile = dir / "foo" / "bar"
         subdirfile.touch(exist_ok=True)
-        self.job.cleanup(self.documentbatch1.pk, dir)
+        odt_key = f"shared:odt:{uuid4().hex}"
+        connection = ForsJob.queue.connection
+        connection.set(odt_key, b"test", ex=10 * 60 * 60)
+
+        self.job.cleanup(self.documentbatch1.pk, dir, odt_key)
         self.assertFalse(subdirfile.exists())
         self.assertFalse(subdir.exists())
         self.assertFalse(dir.exists())
         job: FillBatchJob = FillBatchJob.objects.get(batch=self.documentbatch1)
         self.assertTrue(job.complete)
+        self.assertIsNone(connection.get(odt_key))
 
     def test_cleanup_only_tmpdir(self):
         dir = Path(TemporaryDirectory(dir="/app", delete=True).name)
@@ -475,7 +483,7 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
         subdir.mkdir(exist_ok=True)
         subdirfile = dir / "foo" / "bar"
         subdirfile.touch(exist_ok=True)
-        self.job.cleanup(self.documentbatch1.pk, dir)
+        self.job.cleanup(self.documentbatch1.pk, dir, odt_key=None)
         self.assertTrue(subdirfile.exists())
         self.assertTrue(subdir.exists())
         self.assertTrue(dir.exists())
@@ -519,6 +527,17 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
             self.assertTrue(self.job.complete)
             self.assertTrue(Document.objects.filter(recipient_id="0000000001").exists())
 
+            # Check at vi har ryddet op efter os
+            set_keys = [
+                f"{self.job.set_key}:{suffix}"
+                for suffix in FillBatchJob.set_key_suffixes
+            ]
+            smembers_count: Dict[str, int] = {
+                key: ForsJob.queue.connection.scard(key) for key in set_keys
+            }
+            for value in smembers_count.values():
+                self.assertEqual(value, 0, smembers_count)
+
     def test_full_run_10(self):
         with (
             override_settings(
@@ -559,6 +578,17 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
             )
             worker.work(burst=True)
             mock_log.assert_called()
+
+    def test_cleanup_command(self):
+        connection = ForsJob.queue.connection
+        key = self.job.set_key + ":" + FillBatchJob.TYPE_DAFO + ":" + "completed"
+        connection.sadd(
+            self.job.set_key + ":" + FillBatchJob.TYPE_DAFO + ":" + "completed", 1
+        )
+        self.assertEqual(connection.smembers(key), {b"1"})
+        with override_settings(REDIS_CLEANUP_SECONDS=0):
+            call_command("job_cleanup")
+            self.assertEqual(len(connection.smembers(key)), 0)
 
 
 class BatchDetailViewTest(DocumentTestMixin, ViewTestMixin, TestCase):

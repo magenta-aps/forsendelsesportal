@@ -702,21 +702,33 @@ class ForsJob(models.Model):
 
     channel_layer = get_channel_layer()
     queue: Queue = django_rq.get_queue("default")
+    created = models.DateTimeField(
+        auto_now_add=True,
+    )
+    updated = models.DateTimeField(
+        auto_now=True,
+    )
 
     @staticmethod
     def register_job(job: Job):
         set_key: str = job.meta["set_key"]
         items: List[str] = job.meta["items"]
-        job_type = job.meta["job_type"]
+        job_type: str = job.meta["job_type"]
         in_total: bool = job.meta["in_total"]
+        pipe = ForsJob.queue.connection.pipeline()
         for item in items:
-            # queue.connection.sadd(set_key, item)
             if in_total:
-                ForsJob.queue.connection.sadd(f"{set_key}:{JobStatus.PENDING}", item)
+                pipe.sadd(f"{set_key}:{JobStatus.PENDING}", item)
             if job_type is not None:  # pragma: no branch
-                ForsJob.queue.connection.sadd(
-                    f"{set_key}:{job_type}:{JobStatus.PENDING}", item
-                )
+                pipe.sadd(f"{set_key}:{job_type}:{JobStatus.PENDING}", item)
+        pipe.execute()
+
+    @staticmethod
+    def clear_set(set_key: str, suffixes: List[str]):
+        pipe = ForsJob.queue.connection.pipeline()
+        for suffix in suffixes:
+            pipe.delete(f"{set_key}:{suffix}")
+        pipe.execute()
 
     @staticmethod
     def change_status(job, connection, job_class, result: JobResult):
@@ -780,6 +792,17 @@ class ForsJob(models.Model):
         JobStatus.COMPLETED,
         JobStatus.FAILED,
     ]
+
+    @staticmethod
+    def post_cleanup(job_class, set_key: str):
+        ForsJob.clear_set(
+            set_key,
+            job_class.set_key_suffixes,
+        )
+        return JobResult(completed_ids=["<all>"])
+
+    def clear_redis(self):
+        ForsJob.post_cleanup(self.__class__, self.set_key)
 
 
 class FillBatchJob(ForsJob):
@@ -1005,9 +1028,19 @@ class FillBatchJob(ForsJob):
             },
             batch_pk=self.batch.pk,
             dir=odt_dir,
+            odt_key=odt_key,
         )
-
         self.register_job(cleanup_job)
+
+        # Opryd redis-data om jobstatus
+        queue.enqueue(
+            FillBatchJob.post_cleanup,
+            job_id=f"{self.job_prefix}-post-cleanup-{uuid4().hex}",
+            depends_on=Dependency(jobs=[cleanup_job], allow_failure=True),
+            # Ingen on_success; den ville lægge flere data i redis
+            set_key=self.set_key,
+        )
+        # Do not register
 
         # TODO: Gem relevant data i DB.
         #  Det er data som vi vil vise i UI hvis man kommer ind dagen efter
@@ -1149,7 +1182,7 @@ class FillBatchJob(ForsJob):
         )
 
     @staticmethod
-    def cleanup(batch_pk: int, dir: Path) -> JobResult:
+    def cleanup(batch_pk: int, dir: Path, odt_key: str | None) -> JobResult:
         if str(dir.parent) == tempfile.gettempdir():
             for root, dirs, files in dir.walk(top_down=False):
                 for name in files:
@@ -1157,8 +1190,15 @@ class FillBatchJob(ForsJob):
                 for name in dirs:
                     (root / name).rmdir()
             dir.rmdir()
+        if odt_key is not None:
+            redis_conn = get_connection("default")
+            redis_conn.delete(odt_key)
         FillBatchJob.objects.filter(batch_id=batch_pk).update(complete=True)
         return JobResult(completed_ids=["<all>"])
+
+    @staticmethod
+    def post_cleanup(set_key: str):  # type: ignore[override]
+        ForsJob.post_cleanup(FillBatchJob, set_key)
 
 
 FillBatchJob.set_key_suffixes = [str(x) for x in ForsJob.set_key_suffixes] + [

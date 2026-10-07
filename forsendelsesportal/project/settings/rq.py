@@ -8,3 +8,4 @@ REDIS = {
 }
 
 RQ_QUEUES = {"default": REDIS, "high": REDIS, "low": REDIS}
+REDIS_CLEANUP_SECONDS = os.environ.get("REDIS_CLEANUP_SECONDS", 2 * 24 * 60 * 60)

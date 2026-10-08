@@ -53,11 +53,11 @@ class PituClient(DataClient):
     ) -> Any:
         if params is None:  # pragma: no branch
             params = {}
-        r = self.session.get(
+        response = self.session.get(
             self.base_url + path,
             params=params,
             timeout=self.timeout,
             headers={"Uxp-Service": service},
         )
-        r.raise_for_status()
-        return r.json()
+        response.raise_for_status()
+        return response.json()

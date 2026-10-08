@@ -8,7 +8,7 @@ from requests import HTTPError
 
 from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.data import DafoCompany, DafoPerson
-from forsendelsesportal.exceptions import NotFoundException
+from forsendelsesportal.exceptions import FetchFailedException, NotFoundException
 from forsendelsesportal.tests.base import TestCase
 
 pitu_test_settings = {
@@ -171,7 +171,7 @@ class DafoTest(TestCase):
         self.response_mock.raise_for_status.side_effect = HTTPError(
             response=self.response_mock
         )
-        with self.assertRaises(HTTPError):
+        with self.assertRaises(FetchFailedException):
             self.dafo_client.get_person("0101011234")
 
     def test_get_company_info(self):
@@ -224,7 +224,7 @@ class DafoTest(TestCase):
         self.response_mock.raise_for_status.side_effect = HTTPError(
             response=self.response_mock
         )
-        with self.assertRaises(HTTPError):
+        with self.assertRaises(FetchFailedException):
             self.dafo_client.get_company("12345678")
 
     @override_settings(PITU={**pitu_test_settings, "load_dummy": False})

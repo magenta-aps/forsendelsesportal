@@ -6,7 +6,7 @@ from typing import Any, Dict, Iterable, List, Type, cast
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
-from requests import Response, Session
+from requests import HTTPError, Response, Session
 from requests_ntlm import HttpNtlmAuth
 
 from forsendelsesportal.data import (
@@ -18,6 +18,7 @@ from forsendelsesportal.data import (
 )
 from forsendelsesportal.exceptions import (
     EskatMultipleObjectsReturned,
+    FetchFailedException,
     NotFoundException,
 )
 
@@ -129,6 +130,18 @@ class EskatClient(DataClient):
         response.raise_for_status()
         return response.json()
 
+    def raise_from_http_error(self, cpr, tax_year, http_error):
+        request = getattr(http_error, "request") or getattr(
+            http_error.response, "request"
+        )
+        if http_error.response.status_code == 404:
+            raise NotFoundException("eSkat", cpr, tax_year) from http_error
+        raise FetchFailedException(
+            f"Got HTTP error {http_error.response.status_code} "
+            f"when trying to fetch from eSkat.\n"
+            f"URL: {request.url}"
+        ) from http_error
+
     @staticmethod
     def unpack(responses: Iterable[Dict[str, Any]]) -> Iterable[Dict[str, Any]]:
         for response in responses:
@@ -153,9 +166,12 @@ class EskatClient(DataClient):
                     ),
                 )
             except StopIteration:
-                raise NotFoundException(cpr, "eSkat")
+                raise NotFoundException("eSkat", cpr)
         else:
-            response = self.get(f"/api/taxcard/get/{cpr}/{year}")
+            try:
+                response = self.get(f"/api/taxcard/get/{cpr}/{year}")
+            except HTTPError as e:
+                self.raise_from_http_error(cpr, year, e)
             items: List[dict] = response["data"]
             if len(items) > 1:
                 raise EskatMultipleObjectsReturned(
@@ -165,7 +181,7 @@ class EskatClient(DataClient):
             elif len(items) == 1:
                 return EskatTaxCard.from_dict(items[0])
             else:
-                raise NotFoundException(cpr, "eSkat")
+                raise NotFoundException("eSkat", cpr)
 
     def get_tax_scopes(self) -> List[str]:
         return self.get("/api/taxinformation/get/taxscopes")["data"]
@@ -193,9 +209,12 @@ class EskatClient(DataClient):
                     )
                 ]
             except StopIteration:
-                raise NotFoundException(cpr, "eSkat")
+                raise NotFoundException("eSkat", cpr)
         else:
-            response = self.get(f"/api/taxadvance/get/{cpr}/{year}")
+            try:
+                response = self.get(f"/api/taxadvance/get/{cpr}/{year}")
+            except HTTPError as e:
+                self.raise_from_http_error(cpr, year, e)
             items: List[dict] = response["data"]
             if len(items) > 1:
                 raise EskatMultipleObjectsReturned(
@@ -206,11 +225,14 @@ class EskatClient(DataClient):
                 advance_tax_registration = EskatAdvanceTaxRegistration.from_dict(
                     items[0]
                 )
-                response = self.get(f"/api/taxadvancecvr/getbycpr/{cpr}")
+                try:
+                    response = self.get(f"/api/taxadvancecvr/getbycpr/{cpr}")
+                except HTTPError as e:
+                    self.raise_from_http_error(cpr, year, e)
                 items = response["data"]
                 advance_tax_registration._cvr_relations = [
                     EskatAdvanceTaxRegistrationCvrItem.from_dict(item) for item in items
                 ]
             else:
-                raise NotFoundException(cpr, "eSkat")
+                raise NotFoundException("eSkat", cpr)
         return advance_tax_registration

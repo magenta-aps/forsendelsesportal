@@ -18,7 +18,7 @@
       "personalDeduction": "10000.00",
       "useddeductbeforevaliddate": "10000.00",
       "businessShareResult": "10000.00",
-      "olddebt": "10000.00",
+      "olddebt": null,
       "oldDebtPlusInterest": "10000.00",
       "grossWithoutCatchsale": "10000.00",
       "grossWithCatchsale": "10000.00",

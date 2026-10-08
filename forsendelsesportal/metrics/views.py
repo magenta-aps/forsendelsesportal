@@ -13,6 +13,7 @@ from requests import RequestException
 from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eboks import EboksClient
 from forsendelsesportal.clients.eskat import EskatClient
+from forsendelsesportal.exceptions import MessageException
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +58,7 @@ def health_check_eskat(request) -> HttpResponse:
         client = EskatClient.from_settings()
         client.get_tax_scopes()
         return HttpResponse("OK")
-    except RequestException:
+    except (RequestException, MessageException):
         logger.exception("Eskat health check failed")
         return HttpResponse("ERROR", status=500)
 
@@ -67,7 +68,7 @@ def health_check_dafo(request) -> HttpResponse:
         client = DafoClient.from_settings()
         client.get_company(settings.PITU["healthcheck_cvr"])  # type: ignore[misc]
         return HttpResponse("OK")
-    except RequestException:
+    except (RequestException, MessageException):
         logger.exception("Datafordeler health check failed")
         return HttpResponse("ERROR", status=500)
 

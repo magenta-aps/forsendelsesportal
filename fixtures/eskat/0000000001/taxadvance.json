@@ -22,7 +22,7 @@
       "oldDebtPlusInterest": "10000.00",
       "grossWithoutCatchsale": "10000.00",
       "grossWithCatchsale": "10000.00",
-      "capitalincome": "10000.00",
+      "capitalincome": null,
       "educationsupportincome": "10000.00",
       "carefeeincome": "10000.00",
       "otherbincome": "10000.00",

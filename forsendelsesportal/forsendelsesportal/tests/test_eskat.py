@@ -9,29 +9,32 @@ from io import TextIOBase
 from math import ceil
 from threading import current_thread
 from typing import Any, List
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs
 
+from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.test import override_settings
-from requests import HTTPError, Response, Session
+from requests import HTTPError, Request, Response, Session
 
 from forsendelsesportal.clients.eskat import EskatClient
 from forsendelsesportal.data import EskatAdvanceTaxRegistration, EskatTaxCard
 from forsendelsesportal.exceptions import (
     EskatMultipleObjectsReturned,
+    FetchFailedException,
     NotFoundException,
 )
 from forsendelsesportal.models import DocumentType
 from forsendelsesportal.tests.base import EskatTestMixin, TestCase
 
 
-def make_response(status_code: int, content: str | dict):
+def make_response(status_code: int, content: str | dict, url="https://localhost"):
     if isinstance(content, dict):
         content = json.dumps(content)
     response = Response()
     response.status_code = status_code
     response._content = content.encode("utf-8")
+    response.request = Request("GET", url).prepare()
     return response
 
 
@@ -110,17 +113,6 @@ class EskatTest(TestCase):
                 "https://eskattest/eTaxCommonDataApi/api/test",
             )
             self.assertEqual(response, {"data": "foobar"})
-
-    def test_get_401(self):
-        client = EskatClient.from_settings()
-        with patch.object(
-            Session,
-            "get",
-            return_value=make_response(401, "You shall not pass"),
-        ):
-            with self.assertRaises(HTTPError) as error:
-                client.get("/api/test")
-                self.assertEqual(error.exception.response.status_code, 401)
 
 
 class BaseTestCase(TestCase):
@@ -229,6 +221,61 @@ class TaxCardTest(EskatTestMixin, BaseTestCase):
                 "0000000001", year=2026, type=DocumentType.TAX_CARD
             )
             self.assertIsInstance(data, EskatTaxCard)
+
+    @override_settings(ESKAT_LOAD_DUMMY=False)
+    def test_fetch_http_error(self):
+        request_mock = MagicMock()
+        request_mock.url = settings.ESKAT_BASE_URL + "/api/taxcard/get/0000000001/2026"
+        response_mock = make_response(401, "You shall not pass")
+        with (
+            patch.object(
+                Session,
+                "get",
+                side_effect=HTTPError(request=request_mock, response=response_mock),
+            ),
+            EskatClient.from_settings() as eskat_client,
+            self.assertRaises(FetchFailedException) as ctx,
+        ):
+            eskat_client.fetch("0000000001", year=2026, type=DocumentType.TAX_CARD)
+        self.assertEqual(
+            str(ctx.exception),
+            "Got HTTP error 401 when trying to fetch from eSkat.\n"
+            "URL: https://eskattest/eTaxCommonDataApi/api/taxcard/get/0000000001/2026",
+        )
+
+        response_mock = make_response(500, "Someone messed up")
+        with (
+            patch.object(
+                Session,
+                "get",
+                side_effect=HTTPError(request=request_mock, response=response_mock),
+            ),
+            EskatClient.from_settings() as eskat_client,
+            self.assertRaises(FetchFailedException) as ctx,
+        ):
+            eskat_client.fetch("0000000001", year=2026, type=DocumentType.TAX_CARD)
+        self.assertEqual(
+            str(ctx.exception),
+            "Got HTTP error 500 when trying to fetch from eSkat.\n"
+            "URL: https://eskattest/eTaxCommonDataApi/api/taxcard"
+            "/get/0000000001/2026",
+        )
+
+        response_mock = make_response(404, "Not found")
+        with (
+            patch.object(
+                Session,
+                "get",
+                side_effect=HTTPError(request=request_mock, response=response_mock),
+            ),
+            EskatClient.from_settings() as eskat_client,
+            self.assertRaises(NotFoundException) as ctx,
+        ):
+            eskat_client.fetch("0000000001", year=2026, type=DocumentType.TAX_CARD)
+        self.assertEqual(
+            str(ctx.exception),
+            "Recipient id 0000000001 (tax_year=2026) was not found at eSkat",
+        )
 
     @override_settings(ESKAT_LOAD_DUMMY=False)
     def test_get_multiple(self):
@@ -391,6 +438,70 @@ class AdvanceTaxRegistrationTest(EskatTestMixin, BaseTestCase):
             self.assertIsInstance(data, EskatAdvanceTaxRegistration)
 
     @override_settings(ESKAT_LOAD_DUMMY=False)
+    def test_fetch_http_error(self):
+        request_mock = MagicMock()
+        request_mock.url = (
+            settings.ESKAT_BASE_URL + "/api/taxadvance/get/0000000001/2026"
+        )
+        response_mock = make_response(401, "You shall not pass")
+        with (
+            patch.object(
+                Session,
+                "get",
+                side_effect=HTTPError(request=request_mock, response=response_mock),
+            ),
+            EskatClient.from_settings() as eskat_client,
+            self.assertRaises(FetchFailedException) as ctx,
+        ):
+            eskat_client.fetch(
+                "0000000001", year=2026, type=DocumentType.ADVANCE_TAX_REGISTRATION
+            )
+        self.assertEqual(
+            str(ctx.exception),
+            "Got HTTP error 401 when trying to fetch from eSkat.\n"
+            "URL: https://eskattest/eTaxCommonDataApi/api/taxadvance"
+            "/get/0000000001/2026",
+        )
+
+        response_mock = make_response(500, "Someone messed up")
+        with (
+            patch.object(
+                Session,
+                "get",
+                side_effect=HTTPError(request=request_mock, response=response_mock),
+            ),
+            EskatClient.from_settings() as eskat_client,
+            self.assertRaises(FetchFailedException) as ctx,
+        ):
+            eskat_client.fetch(
+                "0000000001", year=2026, type=DocumentType.ADVANCE_TAX_REGISTRATION
+            )
+        self.assertEqual(
+            str(ctx.exception),
+            "Got HTTP error 500 when trying to fetch from eSkat.\n"
+            "URL: https://eskattest/eTaxCommonDataApi/api/taxadvance"
+            "/get/0000000001/2026",
+        )
+
+        response_mock = make_response(404, "Not found")
+        with (
+            patch.object(
+                Session,
+                "get",
+                side_effect=HTTPError(request=request_mock, response=response_mock),
+            ),
+            EskatClient.from_settings() as eskat_client,
+            self.assertRaises(NotFoundException) as ctx,
+        ):
+            eskat_client.fetch(
+                "0000000001", year=2026, type=DocumentType.ADVANCE_TAX_REGISTRATION
+            )
+        self.assertEqual(
+            str(ctx.exception),
+            "Recipient id 0000000001 (tax_year=2026) was not found at eSkat",
+        )
+
+    @override_settings(ESKAT_LOAD_DUMMY=False)
     def test_get_multiple(self):
         advance_tax_data = self.filter_data(self.advance_tax_data, 2026, "0000000001")[
             0
@@ -475,3 +586,48 @@ class AdvanceTaxRegistrationTest(EskatTestMixin, BaseTestCase):
                 data["company_list"],
                 "12345678 TestVirksomhed1, 12345679 TestVirksomhed2",
             )
+
+    @override_settings(ESKAT_LOAD_DUMMY=False)
+    def test_get_relations_http_error(self):
+        request_mock = MagicMock()
+        request_mock.url = (
+            settings.ESKAT_BASE_URL + "/api/taxadvancecvr/get/0000000001/2026"
+        )
+        with (
+            patch.object(
+                Session,
+                "get",
+                side_effect=[
+                    make_response(
+                        200,
+                        {
+                            "data": self.filter_data(
+                                self.advance_tax_data, 2026, "0000000001"
+                            ),
+                            "message": "string",
+                            "chunk": 1,
+                            "chunkSize": 1,
+                            "totalChunks": 1,
+                            "totalRecordsInChunks": 1,
+                        },
+                    ),
+                    make_response(
+                        401,
+                        "No access",
+                        "https://eskattest/eTaxCommonDataApi/api/taxadvancecvr"
+                        "/get/0000000001/2026",
+                    ),
+                ],
+            ),
+            EskatClient.from_settings() as eskat_client,
+            self.assertRaises(FetchFailedException) as ctx,
+        ):
+            eskat_client.fetch(
+                "0000000001", year=2026, type=DocumentType.ADVANCE_TAX_REGISTRATION
+            )
+        self.assertEqual(
+            str(ctx.exception),
+            "Got HTTP error 401 when trying to fetch from eSkat.\n"
+            "URL: https://eskattest/eTaxCommonDataApi/api/taxadvancecvr"
+            "/get/0000000001/2026",
+        )

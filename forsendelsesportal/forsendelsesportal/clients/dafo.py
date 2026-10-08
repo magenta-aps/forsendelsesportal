@@ -10,11 +10,20 @@ from requests.exceptions import HTTPError
 
 from forsendelsesportal.clients.pitu import PituClient
 from forsendelsesportal.data import DafoCompany, DafoPerson, DafoResponse
-from forsendelsesportal.exceptions import NotFoundException
+from forsendelsesportal.exceptions import FetchFailedException, NotFoundException
 from forsendelsesportal.validation import validate_recipient_id
 
 
 class DafoClient(PituClient):
+
+    def raise_from_http_error(self, cpr_cvr, http_error):
+        if http_error.response.status_code == 404:
+            raise NotFoundException("Datafordeler", cpr_cvr) from http_error
+        raise FetchFailedException(
+            f"Got HTTP error {http_error.response.status_code} "
+            f"when trying to fetch from eSkat.\n"
+            f"URL: {http_error.request.url}"
+        ) from http_error
 
     def get_person(self, cpr: str | int) -> DafoPerson:
         cpr_str: str = str(cpr).zfill(10)
@@ -30,19 +39,17 @@ class DafoClient(PituClient):
                     ),
                 )
             except StopIteration:
-                raise NotFoundException(cpr_str, "Datafordeler")
+                raise NotFoundException("Datafordeler", cpr_str)
         try:
             response_dict = self.get(
                 service=self.options["cpr_service"],
                 path=self.options["cpr_path"].format(cpr=cpr_str),
             )
-            if type(response_dict) is not dict:
-                raise ValueError("Returned value from Dafo is not a dict")
-            return DafoPerson.from_dict(response_dict)
         except HTTPError as e:
-            if e.response.status_code == 404:
-                raise NotFoundException(cpr_str, "Datafordeler")
-            raise  # TODO: Catch other status codes?
+            self.raise_from_http_error(cpr_str, e)
+        if type(response_dict) is not dict:
+            raise ValueError("Returned value from Dafo is not a dict")
+        return DafoPerson.from_dict(response_dict)
 
     def get_company(self, cvr: int | str) -> DafoCompany:
         cvr_str: str = str(cvr).zfill(8)
@@ -58,19 +65,17 @@ class DafoClient(PituClient):
                     ),
                 )
             except StopIteration:
-                raise NotFoundException(cvr_str, "Datafordeler")
+                raise NotFoundException("Datafordeler", cvr_str)
         try:
             response_dict = self.get(
                 service=self.options["cvr_service"],
                 path=self.options["cvr_path"].format(cvr=cvr_str),
             )
-            if type(response_dict) is not dict:
-                raise ValueError("Returned value from Dafo is not a dict")
-            return DafoCompany.from_dict(response_dict)
         except HTTPError as e:
-            if e.response is not None and e.response.status_code == 404:
-                raise NotFoundException(cvr_str, "Datafordeler")
-            raise
+            self.raise_from_http_error(cvr_str, e)
+        if type(response_dict) is not dict:
+            raise ValueError("Returned value from Dafo is not a dict")
+        return DafoCompany.from_dict(response_dict)
 
     @staticmethod
     def get_dummy_data_folder() -> Path:  # pragma: no cover

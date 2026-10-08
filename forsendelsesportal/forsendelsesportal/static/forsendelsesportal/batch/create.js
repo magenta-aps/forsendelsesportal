@@ -24,6 +24,9 @@ file_input.addEventListener("change", () => {
 
             lines_input.value = lines.join(",");
 
+            while (lines_display.lastChild) {
+                lines_display.removeChild(lines_display.lastChild);
+            }
             for (let line of lines) {
                 if (line.length > 0 && recipient_check.test(line)) {
                     let line_display = document.createElement("button");

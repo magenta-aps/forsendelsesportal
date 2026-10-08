@@ -1,5 +1,7 @@
 const create_job_data = JSON.parse(document.getElementById("create_job_data").textContent);
 const protocol = window.location.protocol === "https:" ? "wss" : "ws";
+let currently_selected_value;
+
 
 const job_types = [];
 for (let element of document.querySelectorAll("[data-progress-bar-for]")) {
@@ -9,7 +11,12 @@ for (let element of document.querySelectorAll("[data-progress-bar-for]")) {
 
 const progress_state = {};
 const completed_document_ids = create_job_data["completed_document_ids"] || {};
-// TODO: nogle id's kan være opstået mellem page-load og første websocket-besked
+setLines(
+    create_job_data["recipient_ids"].split(",")
+);
+reRenderList(0);
+
+// nogle id's kan være opstået mellem page-load og første websocket-besked
 // Hent alle ids med ajax fra et view
 fetch(create_job_data["id_map_base_url"]).then((response) => {
     response.json().then((data) => {
@@ -148,17 +155,35 @@ jobSocket.addEventListener("message", (e) => {
 });
 
 
-const search_field = document.getElementById("recipient-search");
-search_field.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-        const searched_id = search_field.value;
-        document_id = completed_document_ids[searched_id] || failed_document_ids[searched_id];
-        if (document_id !== undefined) {
-            let url = renderer_base.replace("0", document_id);
-            renderer.src = url;
+function createListItem(value) {
+    let line_display = document.createElement("button");
+    line_display.setAttribute("type", "button");
+    line_display.setAttribute("data-id", value);
+    line_display.classList.add("list-group-item", "list-group-item-action");
+    line_display.textContent = value;
+    line_display.addEventListener("click", function() {
+
+        let id = this.getAttribute("data-id");
+        currently_selected_value = id;
+        for (let child of this.parentElement.children) {
+            child.classList.remove("active");
+        }
+        this.classList.add("active");
+        const document_id = completed_document_ids[id] || failed_document_ids[id];
+
+        if (document_id) {
+            renderer.src = renderer_base.replace("0", document_id);
             renderer.classList.add("d-none");
             renderer_placeholder.classList.add("d-none");
             renderer_loading.classList.remove("d-none");
         }
-    }
-});
+    });
+    lines_display.append(line_display);
+    return line_display;
+}
+
+function updateListItem(element, value, selected) {
+    element.textContent = value;
+    element.setAttribute("data-id", value);
+    element.classList.toggle("active", selected);
+}

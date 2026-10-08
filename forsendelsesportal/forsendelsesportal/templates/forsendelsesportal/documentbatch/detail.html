@@ -7,6 +7,7 @@
 
 {% block extra_headers %}
 {{ create_job_data|json_script:"create_job_data" }}
+<script src="{% static 'forsendelsesportal/batch/scroll-select.js' %}" nonce="{{request.csp_nonce}}" defer></script>
 <script src="{% static 'forsendelsesportal/batch/detail.js' %}" nonce="{{request.csp_nonce}}" defer></script>
 {% endblock %}
 
@@ -38,10 +39,9 @@
 
             </div>
             <div class="mb-3">
-                <input id="recipient-search" type="text" class="form-control" placeholder="Søg modtager"/>
+                <input id="recipient-search" type="text" class="form-control" placeholder="{% translate 'Søg modtager' %}" disabled/>
             </div>
-
-            <ul id="recipient_id_list" class="list-group list-group-flush mb-3 list-group-bordered overflow-y-auto flex-grow-1 vertical-grower">
+            <ul id="recipient_id_list" class="list-group list-group-flush mb-3 bordered overflow-y-auto flex-grow-1 vertical-grower">
             </ul>
             {% bootstrap_button 'Begynd afsendelse' %}
         </div>

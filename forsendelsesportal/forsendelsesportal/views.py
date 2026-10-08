@@ -376,6 +376,7 @@ class DocumentBatchDetailView(LoginRequiredMixin, PermissionRequiredMixin, Detai
                     "batch_pk": batch.pk,
                     "set_key": create_job.set_key,
                     "progress_data": create_job.progress_data,
+                    "recipient_ids": create_job.recipient_id_list,
                     "completed_document_ids": {
                         item["recipient_id"]: item["pk"]
                         for item in self.object.document_set.values(

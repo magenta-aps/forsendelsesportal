@@ -15,8 +15,11 @@ class EskatMultipleObjectsReturned(MessageException):
 
 
 class NotFoundException(MessageException):
-    def __init__(self, recipient_id: str, remote: str):
-        super().__init__(f"Recipient id {recipient_id} was not found at {remote}")
+    def __init__(self, remote: str, recipient_id: str, tax_year: int | None = None):
+        detail = f"(tax_year={tax_year}) " if tax_year is not None else ""
+        super().__init__(
+            f"Recipient id {recipient_id} {detail}was not found at {remote}"
+        )
         self.recipient_id = recipient_id
         self.remote = remote
 
@@ -30,4 +33,8 @@ class IncorrectODTException(MessageException):
 
 
 class InputDataMissingException(MessageException):
+    pass
+
+
+class FetchFailedException(MessageException):
     pass

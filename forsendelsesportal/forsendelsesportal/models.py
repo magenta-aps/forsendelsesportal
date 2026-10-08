@@ -732,7 +732,7 @@ class ForsJob(models.Model):
 
     @staticmethod
     def change_status(job, connection, job_class, result: JobResult):
-        pipe = ForsJob.queue.connection.pipeline()
+        pipe = connection.pipeline()
         job_id = job.id
         set_key = job.meta["set_key"]
         batch_pk = job.meta["batch_pk"]
@@ -740,7 +740,15 @@ class ForsJob(models.Model):
         job_type = job.meta["job_type"]
         in_total: bool = job.meta["in_total"]
         forward_return_value: bool = job.meta.get("forward_return_value", False)
+        db_store_progress: bool = job.meta.get("db_store_progress", False)
 
+        # Opdatér register med jobstatus ud fra det gennemførte job
+        # Dette er en dict i redis, der mapper keys
+        # (som identificerer en kombination af batch_id, jobstatus og jobtype)
+        # til et set af recipient_ids
+        # På denne måde kan vi se hvilke og hvor mange recipient_ids der
+        # ligger i en given status (f.eks. kan dafo-pull have [1,2,3] i
+        # completed og [4,5] i pending)
         old_status = JobStatus.PENDING
         for ids, new_status in (
             (result.completed_ids, JobStatus.COMPLETED),
@@ -759,16 +767,25 @@ class ForsJob(models.Model):
                     )
         pipe.execute()
 
-        set_keys = [f"{set_key}:{suffix}" for suffix in job_class.set_key_suffixes]
-        smembers_count: Dict[str, int] = {
-            key: ForsJob.queue.connection.scard(key) for key in set_keys
+        # Hent set-størrelser fra redis og læg i job_progress_count
+        # Den er en dict der mapper batch/jobtype/status til antal jobs i kategorien
+        # Dette gøres i en pipe for kun at have én round-trip til redis
+        pipe = connection.pipeline()
+        set_keys: List[str] = [
+            f"{set_key}:{suffix}" for suffix in job_class.set_key_suffixes
+        ]
+        for key in set_keys:
+            pipe.scard(key)
+        pipe_responses = pipe.execute()
+        job_progress_count: Dict[str, int] = {
+            key: pipe_responses[i] for i, key in enumerate(set_keys)
         }
 
         data = {
             "type": "job.message",
             "id": job_id,
             "status": new_status,
-            "progress": smembers_count,
+            "progress": job_progress_count,
             **job.meta,
         }
         if forward_return_value:
@@ -779,8 +796,8 @@ class ForsJob(models.Model):
         assert ForsJob.channel_layer is not None
         async_to_sync(ForsJob.channel_layer.group_send)(f"batch_{batch_pk}", data)
 
-        if job.meta.get("db_store_progress"):
-            job_class.objects.filter(pk=job_pk).update(progress_data=smembers_count)
+        if db_store_progress:
+            job_class.objects.filter(pk=job_pk).update(progress_data=job_progress_count)
 
     @property
     def set_key(self):

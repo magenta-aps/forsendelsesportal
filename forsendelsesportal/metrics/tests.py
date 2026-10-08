@@ -100,14 +100,18 @@ class MetricsTest(TestCase):
                 }
             ),
         ):
-            for exception_class in (
-                HTTPError,
-                SSLError,
-                ConnectTimeout,
-                ReadTimeout,
-                TooManyRedirects,
+            request_mock = MagicMock()
+            request_mock.url = "http://foobar"
+            response_mock = MagicMock()
+            response_mock.status_code = 403
+            for exception in (
+                HTTPError(request=request_mock, response=response_mock),
+                SSLError("Uh-oh!"),
+                ConnectTimeout("Uh-oh!"),
+                ReadTimeout("Uh-oh!"),
+                TooManyRedirects("Uh-oh!"),
             ):
-                mock_get.side_effect = exception_class("Uh-oh!")
+                mock_get.side_effect = exception
                 resp = self.client.get("/metrics/health/dafo")
                 self.assertEqual(resp.status_code, 500)
                 self.assertEqual(resp.content, b"ERROR")

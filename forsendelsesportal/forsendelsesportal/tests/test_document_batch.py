@@ -376,7 +376,7 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
             dependency1 = None
             dependency2 = MagicMock()
             dependency2.return_value.return_value = JobResult(
-                exception=NotFoundException("0000000001", "Datafordeler"),
+                exception=NotFoundException("Datafordeler", "0000000001"),
                 failed_ids=["0000000001"],
             )
             mock_get_current_job.return_value.fetch_dependencies.return_value = [

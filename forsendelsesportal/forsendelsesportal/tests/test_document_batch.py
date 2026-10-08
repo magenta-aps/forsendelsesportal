@@ -1,5 +1,6 @@
 import json
 import pickle
+import shutil
 from datetime import datetime
 from pathlib import Path, PosixPath
 from tempfile import TemporaryDirectory
@@ -482,17 +483,20 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
 
     def test_cleanup_only_tmpdir(self):
         dir = Path(TemporaryDirectory(dir="/app", delete=True).name)
-        dir.mkdir(exist_ok=True)
-        subdir = dir / "foo"
-        subdir.mkdir(exist_ok=True)
-        subdirfile = dir / "foo" / "bar"
-        subdirfile.touch(exist_ok=True)
-        self.job.cleanup(self.documentbatch1.pk, dir, odt_key=None)
-        self.assertTrue(subdirfile.exists())
-        self.assertTrue(subdir.exists())
-        self.assertTrue(dir.exists())
-        job: FillBatchJob = FillBatchJob.objects.get(batch=self.documentbatch1)
-        self.assertTrue(job.complete)
+        try:
+            dir.mkdir(exist_ok=True)
+            subdir = dir / "foo"
+            subdir.mkdir(exist_ok=True)
+            subdirfile = dir / "foo" / "bar"
+            subdirfile.touch(exist_ok=True)
+            self.job.cleanup(self.documentbatch1.pk, dir, odt_key=None)
+            self.assertTrue(subdirfile.exists())
+            self.assertTrue(subdir.exists())
+            self.assertTrue(dir.exists())
+            job: FillBatchJob = FillBatchJob.objects.get(batch=self.documentbatch1)
+            self.assertTrue(job.complete)
+        finally:
+            shutil.rmtree(dir)
 
     def test_recipient_ids(self):
         with self.assertRaises(ValueError) as ctx:

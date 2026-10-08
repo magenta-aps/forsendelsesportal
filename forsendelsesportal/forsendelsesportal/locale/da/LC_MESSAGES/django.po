@@ -266,6 +266,11 @@ msgid "Csv-fil"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/create.html
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Søg modtager"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/create.html
 msgid "Udfyld formularen og vælg en modtager for at se en forhåndsvisning her."
 msgstr ""
 

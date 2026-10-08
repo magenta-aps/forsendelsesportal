@@ -892,7 +892,6 @@ class FillBatchJob(ForsJob):
         FillBatchJob.logger.exception(exc_value)
 
     def run(self):
-
         redis_conn = get_connection("default")
 
         # Read template file, and store unzipped data in redis

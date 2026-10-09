@@ -46,9 +46,9 @@ from forsendelsesportal.util import dict_merge
 
 class DocumentType(models.TextChoices):
     FINAL_SETTLEMENT = "FS", _("Årsopgørelse")
-    TAX_CARD = "TC", _("Skattekort")
+    TAX_CARD = "TC", _("Skattekort - F4")
     INFORMATION_LETTER = "IL", _("Informationsbrev")
-    ADVANCE_TAX_REGISTRATION = "AR", _("Forskudsopgørelse")
+    ADVANCE_TAX_REGISTRATION = "AR", _("Forskudsskema - F1")
     TAX_RETURN = "TR", _("Selvangivelse")
 
 

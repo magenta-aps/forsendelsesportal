@@ -47,7 +47,7 @@ msgid "Årsopgørelse"
 msgstr ""
 
 #: forsendelsesportal/models.py
-msgid "Skattekort"
+msgid "Skattekort - F4"
 msgstr ""
 
 #: forsendelsesportal/models.py
@@ -55,7 +55,7 @@ msgid "Informationsbrev"
 msgstr ""
 
 #: forsendelsesportal/models.py
-msgid "Forskudsopgørelse"
+msgid "Forskudsskema - F1"
 msgstr ""
 
 #: forsendelsesportal/models.py

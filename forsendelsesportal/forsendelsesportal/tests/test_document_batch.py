@@ -212,21 +212,19 @@ class DocumentBatchCreateViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
         )
 
     def test_submit(self):
-        with patch.object(FillBatchJob, "run") as mock_run:
-            batch_count_before = DocumentBatch.objects.count()
-            self.view_post(
-                self.admin_user,
-                {
-                    "template": self.template1.pk,
-                    "tax_year": 2026,
-                    "recipient_ids": "0000000001,0000000002",
-                },
-            )
-            self.assertEqual(DocumentBatch.objects.count() - batch_count_before, 1)
-            batch = DocumentBatch.objects.order_by("-pk").first()
-            self.assertEqual(batch.template, self.template1)
-            self.assertEqual(batch.template_version, self.template1.version_count)
-            mock_run.assert_called()
+        batch_count_before = DocumentBatch.objects.count()
+        self.view_post(
+            self.admin_user,
+            {
+                "template": self.template1.pk,
+                "tax_year": 2026,
+                "recipient_ids": "0000000001,0000000002",
+            },
+        )
+        self.assertEqual(DocumentBatch.objects.count() - batch_count_before, 1)
+        batch = DocumentBatch.objects.order_by("-pk").first()
+        self.assertEqual(batch.template, self.template1)
+        self.assertEqual(batch.template_version, self.template1.version_count)
 
 
 class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):

@@ -63,6 +63,9 @@ for (let job_type of job_types) {
             tooltip: new bootstrap.Tooltip(tooltip_element),
         }
     }
+    const total = create_job_data["total_counts"][job_type];
+    progress_state[job_type].textContent = total;
+    progress_state[job_type].elements.tooltip.setContent({".tooltip-inner": `0 fejlede, 0 gennemført, ud af ${total}`});
 }
 
 
@@ -73,7 +76,7 @@ function setProgress(job_type, pending, completed, failed) {
         job_progress_state.values.pending = pending;
         job_progress_state.values.completed = completed;
         job_progress_state.values.failed = failed;
-        const total = pending + completed + failed;
+        const total = create_job_data["total_counts"][job_type];
 
         job_progress_state.elements.bar.style.width = (100 * (completed + failed) / total) + "%";
         if (job_progress_state.elements.counter["completed"]) {
@@ -96,11 +99,29 @@ function setProgress(job_type, pending, completed, failed) {
 const progress_data = create_job_data["progress_data"];
 if (progress_data) {
     const set_key = create_job_data["set_key"];
+    updateProgress(progress_data, create_job_data["set_key"]);
+}
+
+
+function updateProgress(data, set_key) {
+    let total_pending = 0;
+    let total_completed = 0;
+    let total_failed = 0;
     for (let job_type of job_types) {
-        const prefix = (job_type === "total") ? set_key : (set_key+":"+job_type);
-        setProgress(job_type, progress_data[prefix + ":pending"], progress_data[prefix + ":completed"], progress_data[prefix + ":failed"]);
+        if (job_type !== "total") {
+            const prefix = job_type === "total" ? (set_key) : (set_key + ":" + job_type);
+            const pending = data[prefix + ":pending"];
+            const completed = data[prefix + ":completed"];
+            const failed = data[prefix + ":failed"];
+            setProgress(job_type, pending, completed, failed);
+            total_pending += pending;
+            total_completed += completed;
+            total_failed += failed;
+        }
+        setProgress("total", total_pending, total_completed, total_failed);
     }
 }
+
 
 
 // Update progress with data from websocket
@@ -109,26 +130,8 @@ const jobSocket = new WebSocket(
 );
 jobSocket.addEventListener("message", (e) => {
     const data = JSON.parse(e.data);
-    console.log(data);
-    const progress = data["progress"];
-    let total_pending = 0;
-    let total_completed = 0;
-    let total_failed = 0;
-    for (let job_type of job_types) {
-        const set_key = data["set_key"];
-        if (job_type !== "total") {
-            const prefix = job_type === "total" ? (set_key) : (set_key + ":" + job_type);
-            const pending = progress[prefix + ":pending"];
-            const completed = progress[prefix + ":completed"];
-            const failed = progress[prefix + ":failed"];
-            setProgress(job_type, pending, completed, failed);
-            total_pending += pending;
-            total_completed += completed;
-            total_failed += failed;
-        }
-        setProgress("total", total_pending, total_completed, total_failed);
-    }
 
+    updateProgress(data["progress"], data["set_key"]);
 
     const document_map = data["return_value"];
     if (document_map) {

@@ -58,7 +58,7 @@ from forsendelsesportal.tables import (
     TemplateTable,
     TemplateVersionTable,
 )
-from forsendelsesportal.util import opt_int
+from forsendelsesportal.util import ResponseThen, opt_int
 from forsendelsesportal.view_mixins import GetFormView
 
 logger = logging.getLogger(__name__)
@@ -353,9 +353,17 @@ class DocumentBatchCreateView(LoginRequiredMixin, PermissionRequiredMixin, Creat
             tax_year=form.cleaned_data["tax_year"],
         )
         job.save()
-        job.run()
-        return redirect(
-            reverse("forsendelsesportal:batch_view", kwargs={"pk": self.object.pk})
+        # Vi oplever at selvom job.run() burde returnere hurtigt, lader det til at
+        # vi først kommer tilbage fra den efter en del jobs er kørt.
+        # Der kan gå 10-15 sekunder. Har prøvet forskellige tilgange
+        # (scheduleret kørsel hjalp, men gjorde at dependencies blev ignoreret),
+        # så nu returnerer vi til klienten først, og starter jobregistreringen bagefter
+
+        return ResponseThen(
+            redirect(
+                reverse("forsendelsesportal:batch_view", kwargs={"pk": self.object.pk})
+            ),
+            job.run,
         )
 
 
@@ -369,6 +377,7 @@ class DocumentBatchDetailView(LoginRequiredMixin, PermissionRequiredMixin, Detai
     def get_context_data(self, **kwargs):
         create_job: FillBatchJob = self.object.fillbatchjob
         batch: DocumentBatch = self.object
+        count = len(create_job.recipient_ids)
         return super().get_context_data(
             **{
                 **kwargs,
@@ -386,6 +395,14 @@ class DocumentBatchDetailView(LoginRequiredMixin, PermissionRequiredMixin, Detai
                     "id_map_base_url": reverse(
                         "forsendelsesportal:batch_id_map", kwargs={"pk": batch.pk}
                     ),
+                    "total_counts": {
+                        "total": 4 * count,  # eskat+dafo+odt+pdf
+                        "eskat": count,
+                        "dafo": count,
+                        "odt": count,
+                        "pdf": count,
+                        "cleanup": 1,
+                    },
                 },
                 "progress_bars": [
                     ("eskat", "eSkat"),

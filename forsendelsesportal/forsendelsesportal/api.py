@@ -250,7 +250,7 @@ class DocumentAPI:
         return FileResponse(
             document.document.open("rb"),
             as_attachment=True,
-            filename=f"{document.template.document_type.label}_"
+            filename=f"{document.template.document_type.label.split(' ')[0]}_"
             f"{document.recipient_id}_{document.tax_year}.pdf",
         )
 

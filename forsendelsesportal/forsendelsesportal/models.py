@@ -5,7 +5,7 @@ import shutil
 import tempfile
 import zipfile
 from dataclasses import field
-from datetime import datetime
+from datetime import datetime, timedelta
 from hashlib import sha256
 from pathlib import Path, PurePath
 from tempfile import TemporaryDirectory
@@ -907,10 +907,14 @@ class FillBatchJob(ForsJob):
         odt_job_chunk: Dict[str, Job] = {}
         jobs = []
         queue = ForsJob.queue
+        pipe = redis_conn.pipeline()
+        execution_time = timedelta(seconds=1)
         for recipient_id in self.recipient_ids:
 
-            eskat_job = queue.enqueue(
+            eskat_job = queue.enqueue_in(
+                execution_time,
                 FillBatchJob.get_eskat_info,
+                pipeline=pipe,
                 job_id=f"{self.job_prefix}-eskat-{uuid4().hex}",
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
@@ -929,8 +933,10 @@ class FillBatchJob(ForsJob):
             jobs.append(eskat_job)
             self.register_job(eskat_job)
 
-            dafo_job = queue.enqueue(
+            dafo_job = queue.enqueue_in(
+                execution_time,
                 FillBatchJob.get_dafo_info,
+                pipeline=pipe,
                 job_id=f"{self.job_prefix}-dafo-{uuid4().hex}",
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
@@ -947,8 +953,10 @@ class FillBatchJob(ForsJob):
             jobs.append(dafo_job)
             self.register_job(dafo_job)
 
-            odt_job = queue.enqueue(
+            odt_job = queue.enqueue_in(
+                execution_time,
                 FillBatchJob.render_odt,
+                pipeline=pipe,
                 job_id=f"{self.job_prefix}-odt-{uuid4().hex}",
                 depends_on=Dependency(jobs=[eskat_job, dafo_job], allow_failure=True),
                 on_success=FillBatchJob.on_success,
@@ -972,8 +980,10 @@ class FillBatchJob(ForsJob):
             if len(odt_job_chunk) >= 10:
                 # Run only one pdf job for every ~10 odts, because conversion
                 # is faster in batches (involves system call to libreoffice)
-                pdf_job = queue.enqueue(
+                pdf_job = queue.enqueue_in(
+                    execution_time,
                     FillBatchJob.render_pdf,
+                    pipeline=pipe,
                     job_id=f"{self.job_prefix}-pdf-{uuid4().hex}",
                     depends_on=Dependency(
                         jobs=list(odt_job_chunk.values()), allow_failure=True
@@ -1000,8 +1010,10 @@ class FillBatchJob(ForsJob):
                 self.register_job(pdf_job)
 
         if len(odt_job_chunk) > 0:
-            pdf_job = queue.enqueue(
+            pdf_job = queue.enqueue_in(
+                execution_time,
                 FillBatchJob.render_pdf,
+                pipeline=pipe,
                 job_id=f"{self.job_prefix}-pdf-{uuid4().hex}",
                 depends_on=Dependency(
                     jobs=list(odt_job_chunk.values()), allow_failure=True
@@ -1026,8 +1038,10 @@ class FillBatchJob(ForsJob):
             jobs.append(pdf_job)
             self.register_job(pdf_job)
 
-        cleanup_job = queue.enqueue(
+        cleanup_job = queue.enqueue_in(
+            execution_time,
             FillBatchJob.cleanup,
+            pipeline=pipe,
             job_id=f"{self.job_prefix}-cleanup-{uuid4().hex}",
             # Run even when dependent jobs have failed
             depends_on=Dependency(jobs=jobs, allow_failure=True),
@@ -1049,18 +1063,17 @@ class FillBatchJob(ForsJob):
         self.register_job(cleanup_job)
 
         # Opryd redis-data om jobstatus
-        queue.enqueue(
+        queue.enqueue_in(
+            execution_time,
             FillBatchJob.post_cleanup,
+            pipeline=pipe,
             job_id=f"{self.job_prefix}-post-cleanup-{uuid4().hex}",
             depends_on=Dependency(jobs=[cleanup_job], allow_failure=True),
             # Ingen on_success; den ville lægge flere data i redis
             set_key=self.set_key,
         )
         # Do not register
-
-        # TODO: Gem relevant data i DB.
-        #  Det er data som vi vil vise i UI hvis man kommer ind dagen efter
-        # * Er det relevant at gemme fejlbeskeder, jobstatus, antal gennemførte osv?
+        pipe.execute()
 
     @staticmethod
     def get_eskat_info(recipient_id: str, year: int, document_type: str) -> JobResult:

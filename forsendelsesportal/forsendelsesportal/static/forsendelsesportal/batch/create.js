@@ -22,7 +22,7 @@ file_input.addEventListener("change", () => {
         reader = new FileReader();
         reader.addEventListener("load", () => {
             setLines(
-                reader.result.split("\n").filter(
+                reader.result.split(/\r?\n/).filter(
                     (line) => (line.length > 0 && recipient_check.test(line))
                 )
             );

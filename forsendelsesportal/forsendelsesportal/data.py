@@ -299,11 +299,11 @@ class DafoPerson(DafoResponse):
     cpr: str = Alias(load="cprNummer")
     first_name: str = Alias(load="fornavn")
     last_name: str = Alias(load="efternavn")
-    address: str = Alias(load="adresse")
-    post_code: int = Alias(load="postnummer")
-    city: str = Alias(load="bynavn")
-    municipality_code: int = Alias(load="myndighedskode")
-    municipality_name: str = Alias(load="kommune")
+    address: str | None = Alias(load="adresse")
+    post_code: int | None = Alias(load="postnummer")
+    city: str | None = Alias(load="bynavn")
+    municipality_code: int | None = Alias(load="myndighedskode")
+    municipality_name: str | None = Alias(load="kommune")
     country_code: str = Alias(load="landekode")
 
     @property

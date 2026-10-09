@@ -26,7 +26,7 @@ from django.utils.translation import gettext_lazy as _
 from django_rq import get_connection
 from redis import Redis
 from rq import Queue
-from rq.job import Dependency, Job, get_current_job
+from rq.job import Dependency, Job, Retry, get_current_job
 from simple_history.models import HistoricalRecords
 
 from forsendelsesportal.clients.dafo import DafoClient
@@ -907,6 +907,7 @@ class FillBatchJob(ForsJob):
         odt_job_chunk: Dict[str, Job] = {}
         jobs = []
         queue = ForsJob.queue
+        retry = Retry(5, 2)
         for recipient_id in self.recipient_ids:
 
             eskat_job = queue.enqueue(
@@ -914,6 +915,7 @@ class FillBatchJob(ForsJob):
                 job_id=f"{self.job_prefix}-eskat-{uuid4().hex}",
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
+                retry=retry,
                 meta={
                     "set_key": self.set_key,
                     "job_type": FillBatchJob.TYPE_ESKAT,
@@ -934,6 +936,7 @@ class FillBatchJob(ForsJob):
                 job_id=f"{self.job_prefix}-dafo-{uuid4().hex}",
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
+                retry=retry,
                 meta={
                     "set_key": self.set_key,
                     "job_type": FillBatchJob.TYPE_DAFO,

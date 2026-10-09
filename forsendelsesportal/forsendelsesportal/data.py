@@ -208,7 +208,7 @@ class EskatAdvanceTaxRegistration(EskatTaxResponse):
 
     expect_a_income: bool = Alias(load="expectaincome")
 
-    personal_deduction: Decimal = Alias(load="personalDeduction")
+    personal_deduction: Decimal | None = Alias(load="personalDeduction")
     used_deduct_before_valid_date: Decimal | None = Alias(
         load="useddeductbeforevaliddate"
     )

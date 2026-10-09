@@ -908,12 +908,16 @@ class FillBatchJob(ForsJob):
         jobs = []
         queue = ForsJob.queue
         pipe = redis_conn.pipeline()
-        execution_time = timedelta(seconds=1)
+        execution_time = timedelta(seconds=0)
         for recipient_id in self.recipient_ids:
 
+            # Vi har prøvet at bruge queue.enqueue,
+            # men fandt at vi kom til at vente på eksekveringen
+            # før vi kom videre til at sende response
+            # queue.enqueue_in lader ikke til at have det problem
             eskat_job = queue.enqueue_in(
                 execution_time,
-                FillBatchJob.get_eskat_info,
+                func=FillBatchJob.get_eskat_info,
                 pipeline=pipe,
                 job_id=f"{self.job_prefix}-eskat-{uuid4().hex}",
                 on_success=FillBatchJob.on_success,
@@ -935,7 +939,7 @@ class FillBatchJob(ForsJob):
 
             dafo_job = queue.enqueue_in(
                 execution_time,
-                FillBatchJob.get_dafo_info,
+                func=FillBatchJob.get_dafo_info,
                 pipeline=pipe,
                 job_id=f"{self.job_prefix}-dafo-{uuid4().hex}",
                 on_success=FillBatchJob.on_success,
@@ -954,8 +958,8 @@ class FillBatchJob(ForsJob):
             self.register_job(dafo_job)
 
             odt_job = queue.enqueue_in(
-                execution_time,
-                FillBatchJob.render_odt,
+                time_delta=execution_time,
+                func=FillBatchJob.render_odt,
                 pipeline=pipe,
                 job_id=f"{self.job_prefix}-odt-{uuid4().hex}",
                 depends_on=Dependency(jobs=[eskat_job, dafo_job], allow_failure=True),
@@ -981,8 +985,8 @@ class FillBatchJob(ForsJob):
                 # Run only one pdf job for every ~10 odts, because conversion
                 # is faster in batches (involves system call to libreoffice)
                 pdf_job = queue.enqueue_in(
-                    execution_time,
-                    FillBatchJob.render_pdf,
+                    time_delta=execution_time,
+                    func=FillBatchJob.render_pdf,
                     pipeline=pipe,
                     job_id=f"{self.job_prefix}-pdf-{uuid4().hex}",
                     depends_on=Dependency(
@@ -1011,8 +1015,8 @@ class FillBatchJob(ForsJob):
 
         if len(odt_job_chunk) > 0:
             pdf_job = queue.enqueue_in(
-                execution_time,
-                FillBatchJob.render_pdf,
+                time_delta=execution_time,
+                func=FillBatchJob.render_pdf,
                 pipeline=pipe,
                 job_id=f"{self.job_prefix}-pdf-{uuid4().hex}",
                 depends_on=Dependency(
@@ -1039,8 +1043,8 @@ class FillBatchJob(ForsJob):
             self.register_job(pdf_job)
 
         cleanup_job = queue.enqueue_in(
-            execution_time,
-            FillBatchJob.cleanup,
+            time_delta=execution_time,
+            func=FillBatchJob.cleanup,
             pipeline=pipe,
             job_id=f"{self.job_prefix}-cleanup-{uuid4().hex}",
             # Run even when dependent jobs have failed
@@ -1064,8 +1068,8 @@ class FillBatchJob(ForsJob):
 
         # Opryd redis-data om jobstatus
         queue.enqueue_in(
-            execution_time,
-            FillBatchJob.post_cleanup,
+            time_delta=execution_time,
+            func=FillBatchJob.post_cleanup,
             pipeline=pipe,
             job_id=f"{self.job_prefix}-post-cleanup-{uuid4().hex}",
             depends_on=Dependency(jobs=[cleanup_job], allow_failure=True),

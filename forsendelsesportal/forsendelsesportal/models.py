@@ -958,7 +958,9 @@ class FillBatchJob(ForsJob):
             odt_job = Queue.prepare_data(
                 func=FillBatchJob.render_odt,
                 job_id=f"{self.job_prefix}-odt-{uuid4().hex}",
-                depends_on=Dependency(jobs=[eskat_job, dafo_job], allow_failure=True),
+                depends_on=Dependency(
+                    jobs=[eskat_job.job_id, dafo_job.job_id], allow_failure=True
+                ),
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
                 meta={
@@ -976,7 +978,7 @@ class FillBatchJob(ForsJob):
                 },
             )
             jobs.append(odt_job)
-            odt_job_chunk[recipient_id] = odt_job
+            odt_job_chunk[recipient_id] = odt_job.job_id
             self.register_job(odt_job)
 
             if len(odt_job_chunk) >= 10:
@@ -1071,7 +1073,7 @@ class FillBatchJob(ForsJob):
         post_cleanup_job = Queue.prepare_data(
             func=FillBatchJob.post_cleanup,
             job_id=f"{self.job_prefix}-post-cleanup-{uuid4().hex}",
-            depends_on=Dependency(jobs=[cleanup_job], allow_failure=True),
+            depends_on=Dependency(jobs=[cleanup_job.job_id], allow_failure=True),
             # Ingen on_success; den ville lægge flere data i redis
             kwargs={
                 "set_key": self.set_key,

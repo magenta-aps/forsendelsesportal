@@ -435,9 +435,17 @@ class ODTUtil:
             ]
         )
         pdf_path_map: Dict[str, Path] = {}
+        pdf_path = Path(out_dir.name)
         for key, odt_path in odt_path_map.items():
-            pdf_path = Path(out_dir.name) / (odt_path.name.rsplit(".", 1)[0] + ".pdf")
+            pdf_path = pdf_path / (odt_path.name.rsplit(".", 1)[0] + ".pdf")
             pdf_path_map[key] = pdf_path
+        print(
+            f"pdf_out_dir {out_dir} "
+            f"{'exists' if pdf_path.exists() else 'does not exist'}"
+        )
+        if pdf_path.exists():
+            for file in pdf_path.iterdir():
+                print(f"    {file}")
         return out_dir, pdf_path_map
 
     @staticmethod

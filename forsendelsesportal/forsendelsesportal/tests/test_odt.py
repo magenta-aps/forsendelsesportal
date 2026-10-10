@@ -545,7 +545,8 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
                     "--outdir",
                     out_dir.name,
                     *[str(path) for path in odt_path_map.values()],
-                ]
+                ],
+                capture_output=True,
             )
             self.assertEqual(
                 pdf_path_map,

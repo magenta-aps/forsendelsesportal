@@ -1,7 +1,6 @@
 import logging
 import os
 import pickle
-import random
 import shutil
 import tempfile
 import zipfile
@@ -10,7 +9,6 @@ from datetime import datetime
 from hashlib import sha256
 from pathlib import Path, PurePath
 from tempfile import TemporaryDirectory
-from time import sleep
 from traceback import TracebackException
 from typing import Any, Dict, List, Optional, Tuple, Type, cast
 from uuid import uuid4
@@ -1095,9 +1093,6 @@ class FillBatchJob(ForsJob):
 
     @staticmethod
     def get_eskat_info(recipient_id: str, year: int, document_type: str) -> JobResult:
-        r = random.random() * 0.1
-        print(f"wait {r} seconds")
-        sleep(r)
         with EskatClient.from_settings() as eskat_client:
             try:
                 data = eskat_client.fetch(

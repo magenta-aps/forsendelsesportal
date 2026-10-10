@@ -6,8 +6,8 @@ from copy import deepcopy
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
+from subprocess import CompletedProcess
 from tempfile import TemporaryDirectory
-from time import sleep
 from typing import Any, Dict, List, Tuple
 
 from django.conf import settings
@@ -425,7 +425,7 @@ class ODTUtil:
         out_dir = TemporaryDirectory(dir=settings.MEDIA_ROOT)
         print("convert to pdf:")
         print(f"odt_paths: {odt_path_map.values()} -> {out_dir.name}")
-        subprocess.run(
+        process: CompletedProcess = subprocess.run(
             [
                 "libreoffice",
                 "--headless",
@@ -434,8 +434,13 @@ class ODTUtil:
                 "--outdir",
                 out_dir.name,
                 *[str(path) for path in odt_path_map.values() if path.exists()],
-            ]
+            ],
+            capture_output=True,
         )
+        print(f"stdout: {process.stdout}")
+        print(f"stderr: {process.stderr}")
+        print(f"returncode: {process.returncode}")
+
         pdf_path_map: Dict[str, Path] = {}
         pdf_dir_path = Path(out_dir.name)
         for key, odt_path in odt_path_map.items():
@@ -450,11 +455,7 @@ class ODTUtil:
             for file in files:
                 print(f"    {file}")
             if len(files) == 0:
-                print("    NO FILES, waiting 3 sec")
-                sleep(3)
-                files = list(pdf_dir_path.iterdir())
-                if len(files) == 0:
-                    print("still no files")
+                print("    NO FILES")
         return out_dir, pdf_path_map
 
     @staticmethod

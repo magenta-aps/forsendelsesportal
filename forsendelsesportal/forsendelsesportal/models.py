@@ -1207,7 +1207,7 @@ class FillBatchJob(ForsJob):
         if len(odt_paths) > 0:
             pdf_dir, pdf_path_map = ODTUtil.to_pdf(odt_paths)
             print(
-                f"pdf_out_dir {pdf_dir} "
+                f"B pdf_out_dir {pdf_dir} "
                 f"{'exists' if Path(pdf_dir.name).exists() else 'does not exist'}"
             )
             with pdf_dir:

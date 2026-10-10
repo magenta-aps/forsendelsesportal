@@ -425,21 +425,27 @@ class ODTUtil:
         out_dir = TemporaryDirectory(dir=settings.MEDIA_ROOT)
         print("convert to pdf:")
         print(f"odt_paths: {odt_path_map.values()} -> {out_dir.name}")
-        process: CompletedProcess = subprocess.run(
-            [
-                "libreoffice",
-                "--headless",
-                "--convert-to",
-                f"pdf:writer_pdf_Export:{ODTUtil.pdf_spec}",
-                "--outdir",
-                out_dir.name,
-                *[str(path) for path in odt_path_map.values() if path.exists()],
-            ],
-            capture_output=True,
-        )
-        print(f"stdout: {process.stdout}")
-        print(f"stderr: {process.stderr}")
-        print(f"returncode: {process.returncode}")
+        retries = 5
+        while retries > 0:  # pragma: no branch
+            retries -= 1
+            process: CompletedProcess = subprocess.run(
+                [
+                    "libreoffice",
+                    "--headless",
+                    "--convert-to",
+                    f"pdf:writer_pdf_Export:{ODTUtil.pdf_spec}",
+                    "--outdir",
+                    out_dir.name,
+                    *[str(path) for path in odt_path_map.values() if path.exists()],
+                    "2>&1",
+                ],
+                capture_output=True,
+            )
+            print(f"stdout: {process.stdout}")
+            print(f"stderr: {process.stderr}")
+            print(f"returncode: {process.returncode}")
+            if process.returncode == 0:  # pragma: no branch
+                break
 
         pdf_path_map: Dict[str, Path] = {}
         pdf_dir_path = Path(out_dir.name)

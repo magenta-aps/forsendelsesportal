@@ -535,7 +535,7 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
         odt_path_map = {"Lars": rendered_odt}
         with patch.object(subprocess, "run") as subprocess_mock:
             out_dir, pdf_path_map = ODTUtil.to_pdf(odt_path_map)
-            subprocess_mock.assert_called_once_with(
+            subprocess_mock.assert_called_with(
                 [
                     "libreoffice",
                     "--headless",

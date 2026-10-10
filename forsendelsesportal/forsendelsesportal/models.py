@@ -904,6 +904,7 @@ class FillBatchJob(ForsJob):
 
         # Temp dir that will not be auto-deleted on scope exit
         odt_dir = Path(TemporaryDirectory(delete=False).name)
+        print(f"odt_dir: {odt_dir}")
 
         odt_job_chunk: Dict[str, Job] = {}
         jobs: List[EnqueueData] = []

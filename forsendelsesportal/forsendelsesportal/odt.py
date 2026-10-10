@@ -422,7 +422,8 @@ class ODTUtil:
         odt_path_map: Dict[str, Path],
     ) -> Tuple[TemporaryDirectory, Dict[str, Path]]:
         out_dir = TemporaryDirectory(dir=settings.MEDIA_ROOT)
-
+        print("convert to pdf:")
+        print(f"odt_paths: {odt_path_map.values()} -> {out_dir.name}")
         subprocess.run(
             [
                 "libreoffice",
@@ -431,7 +432,7 @@ class ODTUtil:
                 f"pdf:writer_pdf_Export:{ODTUtil.pdf_spec}",
                 "--outdir",
                 out_dir.name,
-                *[str(path) for path in odt_path_map.values()],
+                *[str(path) for path in odt_path_map.values() if path.exists()],
             ]
         )
         pdf_path_map: Dict[str, Path] = {}
@@ -446,6 +447,8 @@ class ODTUtil:
         if pdf_dir_path.is_dir():  # pragma: no branch
             for file in pdf_dir_path.iterdir():
                 print(f"    {file}")
+            else:
+                print("    NO FILES")
         return out_dir, pdf_path_map
 
     @staticmethod

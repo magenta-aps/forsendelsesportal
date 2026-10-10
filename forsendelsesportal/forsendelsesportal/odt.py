@@ -7,6 +7,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import sleep
 from typing import Any, Dict, List, Tuple
 
 from django.conf import settings
@@ -444,11 +445,16 @@ class ODTUtil:
             f"A pdf_out_dir {pdf_dir_path} "
             f"{'exists' if pdf_dir_path.exists() else 'does not exist'}"
         )
-        if pdf_dir_path.is_dir():  # pragma: no branch
-            for file in pdf_dir_path.iterdir():
+        if pdf_dir_path.is_dir():  # pragma: no cover
+            files = list(pdf_dir_path.iterdir())
+            for file in files:
                 print(f"    {file}")
-            else:
-                print("    NO FILES")
+            if len(files) == 0:
+                print("    NO FILES, waiting 3 sec")
+                sleep(3)
+                files = list(pdf_dir_path.iterdir())
+                if len(files) == 0:
+                    print("still no files")
         return out_dir, pdf_path_map
 
     @staticmethod

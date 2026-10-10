@@ -545,6 +545,7 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
                     "--outdir",
                     out_dir.name,
                     *[str(path) for path in odt_path_map.values()],
+                    "2>&1",
                 ],
                 capture_output=True,
             )

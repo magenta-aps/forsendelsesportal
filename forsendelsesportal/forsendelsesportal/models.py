@@ -1206,11 +1206,10 @@ class FillBatchJob(ForsJob):
 
         if len(odt_paths) > 0:
             pdf_dir, pdf_path_map = ODTUtil.to_pdf(odt_paths)
-            for id, pdf_path in pdf_path_map.items():
-                print(f"Created {pdf_path} for {id}")
             with pdf_dir:
                 for recipient_id in odt_paths.keys():
                     pdf_path: Path = pdf_path_map[recipient_id]
+                    print(f"Created {pdf_path} for {recipient_id}")
                     registration_date = registration_dates[recipient_id]
 
                     new_document = Document.create(

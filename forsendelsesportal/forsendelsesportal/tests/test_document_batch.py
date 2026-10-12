@@ -425,7 +425,7 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
             dependency.return_value.return_value = JobResult(
                 job_result_data={
                     "recipient_id": "0000000001",
-                    "out_filename": "/tmp/0000000001.odt",
+                    "out_filename": Path("/tmp/0000000001.odt"),
                     "registration_date": time,
                 },
             )

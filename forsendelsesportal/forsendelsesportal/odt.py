@@ -6,6 +6,7 @@ from copy import deepcopy
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
+from subprocess import CompletedProcess
 from tempfile import TemporaryDirectory
 from typing import Any, Dict, List, Tuple
 
@@ -422,21 +423,29 @@ class ODTUtil:
         odt_path_map: Dict[str, Path],
     ) -> Tuple[TemporaryDirectory, Dict[str, Path]]:
         out_dir = TemporaryDirectory(dir=settings.MEDIA_ROOT)
+        retries = 5
+        while retries > 0:  # pragma: no branch
+            retries -= 1
+            process: CompletedProcess = subprocess.run(
+                [
+                    "libreoffice",
+                    "--headless",
+                    "--convert-to",
+                    f"pdf:writer_pdf_Export:{ODTUtil.pdf_spec}",
+                    "--outdir",
+                    out_dir.name,
+                    *[str(path) for path in odt_path_map.values() if path.exists()],
+                    "2>&1",
+                ],
+                capture_output=True,
+            )
+            if process.returncode == 0:  # pragma: no branch
+                break
 
-        subprocess.run(
-            [
-                "libreoffice",
-                "--headless",
-                "--convert-to",
-                f"pdf:writer_pdf_Export:{ODTUtil.pdf_spec}",
-                "--outdir",
-                out_dir.name,
-                *[str(path) for path in odt_path_map.values()],
-            ]
-        )
         pdf_path_map: Dict[str, Path] = {}
+        pdf_dir_path = Path(out_dir.name)
         for key, odt_path in odt_path_map.items():
-            pdf_path = Path(out_dir.name) / (odt_path.name.rsplit(".", 1)[0] + ".pdf")
+            pdf_path = pdf_dir_path / (odt_path.name.rsplit(".", 1)[0] + ".pdf")
             pdf_path_map[key] = pdf_path
         return out_dir, pdf_path_map
 

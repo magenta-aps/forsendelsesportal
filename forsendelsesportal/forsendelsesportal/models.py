@@ -1093,16 +1093,27 @@ class FillBatchJob(ForsJob):
 
     @staticmethod
     def get_eskat_info(recipient_id: str, year: int, document_type: str) -> JobResult:
+        data = None
+        latest_exception = None
+
+        print(f"get eskat info for {recipient_id}")
         with EskatClient.from_settings() as eskat_client:
-            try:
-                data = eskat_client.fetch(
-                    id=recipient_id, year=year, type=DocumentType(document_type)
-                ).to_dict()
-            except NotFoundException as e:
-                return JobResult(
-                    exception=e,
-                    failed_ids=[recipient_id],
-                )
+            retries = 10
+            while retries > 0:  # pragma: no branch
+                try:
+                    data = eskat_client.fetch(
+                        id=recipient_id, year=year, type=DocumentType(document_type)
+                    ).to_dict()
+                    break
+                except Exception as e:
+                    retries -= 1
+                    print(f"FAILED ESKAT LOOKUP FOR {recipient_id}")
+                    latest_exception = e
+        if not data:
+            return JobResult(
+                exception=latest_exception,
+                failed_ids=[recipient_id],
+            )
         return JobResult(job_result_data=data, completed_ids=[recipient_id])
 
     @staticmethod
@@ -1132,6 +1143,7 @@ class FillBatchJob(ForsJob):
                     dependency_result is None
                     or dependency_result.job_result_data is None
                 ):
+                    print(f"Failed ODT rendering for {recipient_id}")
                     return JobResult(
                         exception=InputDataMissingException(
                             f"Missing input data from "
@@ -1206,6 +1218,12 @@ class FillBatchJob(ForsJob):
                     registration_dates[recipient_id] = registration_date
 
         if len(odt_paths) > 0:
+            print("pdf input:")
+            for odt_p in odt_paths.values():
+                print(
+                    f"{odt_p}  exists:{odt_p.exists()}  is_file:{odt_p.is_file()}"
+                    f"  size:{odt_p.stat().st_size if odt_p.is_file() else 'unknown'}"
+                )
             pdf_dir, pdf_path_map = ODTUtil.to_pdf(odt_paths)
             print(
                 f"B pdf_out_dir {pdf_dir} "

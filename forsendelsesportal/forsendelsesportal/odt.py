@@ -441,9 +441,10 @@ class ODTUtil:
                 ],
                 capture_output=True,
             )
-            print(f"stdout: {process.stdout}")
-            print(f"stderr: {process.stderr}")
-            print(f"returncode: {process.returncode}")
+            print(
+                f"{odt_path_map.values()}\n  stdout: {process.stdout}\n"
+                f"stderr: {process.stderr}\nreturncode: {process.returncode}"
+            )
             if process.returncode == 0:  # pragma: no branch
                 break
 

@@ -46,10 +46,6 @@ class DataClass(DataclassWizard):
         for key in self.get_omit_keys():
             del data[key]
 
-        for field in dataclasses.fields(self):
-            if field.type == Decimal | None and data.get(field.name) is None:
-                data[field.name] = Decimal("0.00")
-
         return data
 
 
@@ -210,47 +206,79 @@ class EskatAdvanceTaxRegistration(EskatTaxResponse):
 
     personal_deduction: Decimal | None = Alias(load="personalDeduction")
     used_deduct_before_valid_date: Decimal | None = Alias(
-        load="useddeductbeforevaliddate"
+        load="useddeductbeforevaliddate", default=None
     )
-    business_share_result: Decimal | None = Alias(load="businessShareResult")
-    old_debt: Decimal | None = Alias(load="olddebt")
-    old_debt_plus_interest: Decimal | None = Alias(load="oldDebtPlusInterest")
-    gross_without_catchsale: Decimal | None = Alias(load="grossWithoutCatchsale")
-    gross_with_catchsale: Decimal | None = Alias(load="grossWithCatchsale")
-    capital_income: Decimal | None = Alias(load="capitalincome")
-    education_support_income: Decimal | None = Alias(load="educationsupportincome")
-    care_fee_income: Decimal | None = Alias(load="carefeeincome")
-    other_b_income: Decimal | None = Alias(load="otherbincome")
-    capital_deduction: Decimal | None = Alias(load="capitaldeduction")
-    esu_bsu_deduction: Decimal | None = Alias(load="esubsudeduction")
-    esu_deduction: Decimal | None = Alias(load="esudeduction")
-    bsu_deduction: Decimal | None = Alias(load="bsudeduction")
-    union_deduction: Decimal | None = Alias(load="uniondeduction")
-    pension_payment_income: Decimal | None = Alias(load="pensionpaymentincome")
-    care_fee_deduction: Decimal | None = Alias(load="carefeededuction")
-    other_deduction: Decimal | None = Alias(load="otherdeduction")
-    deduction_before_catch: Decimal | None = Alias(load="deductionbeforecatch")
-    assessment_deduction: Decimal | None = Alias(load="assessmentdeduction")
-    total_deduction: Decimal | None = Alias(load="totaldeduction")
-    a_tax_deduction: Decimal | None = Alias(load="ataxdeduction")
-    business_turnover: Decimal | None = Alias(load="businessturnover")
-    catchsale_factory_income: Decimal | None = Alias(load="catchsalefactoryincome")
-    catchsale_market_income: Decimal | None = Alias(load="catchsalemarketincome")
-    goods_consumption: Decimal | None = Alias(load="goodsconsumption")
-    operating_costs_catchsale: Decimal | None = Alias(load="operatingcostscatchsale")
+    business_share_result: Decimal | None = Alias(
+        load="businessShareResult", default=None
+    )
+    old_debt: Decimal | None = Alias(load="olddebt", default=None)
+    old_debt_plus_interest: Decimal | None = Alias(
+        load="oldDebtPlusInterest", default=None
+    )
+    gross_without_catchsale: Decimal | None = Alias(
+        load="grossWithoutCatchsale", default=None
+    )
+    gross_with_catchsale: Decimal | None = Alias(
+        load="grossWithCatchsale", default=None
+    )
+    capital_income: Decimal | None = Alias(load="capitalincome", default=None)
+    education_support_income: Decimal | None = Alias(
+        load="educationsupportincome", default=None
+    )
+    care_fee_income: Decimal | None = Alias(load="carefeeincome", default=None)
+    other_b_income: Decimal | None = Alias(load="otherbincome", default=None)
+    capital_deduction: Decimal | None = Alias(load="capitaldeduction", default=None)
+    esu_bsu_deduction: Decimal | None = Alias(load="esubsudeduction", default=None)
+    esu_deduction: Decimal | None = Alias(load="esudeduction", default=None)
+    bsu_deduction: Decimal | None = Alias(load="bsudeduction", default=None)
+    union_deduction: Decimal | None = Alias(load="uniondeduction", default=None)
+    pension_payment_income: Decimal | None = Alias(
+        load="pensionpaymentincome", default=None
+    )
+    care_fee_deduction: Decimal | None = Alias(load="carefeededuction", default=None)
+    other_deduction: Decimal | None = Alias(load="otherdeduction", default=None)
+    deduction_before_catch: Decimal | None = Alias(
+        load="deductionbeforecatch", default=None
+    )
+    assessment_deduction: Decimal | None = Alias(
+        load="assessmentdeduction", default=None
+    )
+    total_deduction: Decimal | None = Alias(load="totaldeduction", default=None)
+    a_tax_deduction: Decimal | None = Alias(load="ataxdeduction", default=None)
+    business_turnover: Decimal | None = Alias(load="businessturnover", default=None)
+    catchsale_factory_income: Decimal | None = Alias(
+        load="catchsalefactoryincome", default=None
+    )
+    catchsale_market_income: Decimal | None = Alias(
+        load="catchsalemarketincome", default=None
+    )
+    goods_consumption: Decimal | None = Alias(load="goodsconsumption", default=None)
+    operating_costs_catchsale: Decimal | None = Alias(
+        load="operatingcostscatchsale", default=None
+    )
     operating_expenses_own_company: Decimal | None = Alias(
-        load="operatingexpensesowncompany"
+        load="operatingexpensesowncompany", default=None
     )
-    tax_depreciation: Decimal | None = Alias(load="taxdepreciation")
-    business_interests: Decimal | None = Alias(load="businessinterests")
-    business_interest_income: Decimal | None = Alias(load="businessinterestincome")
+    tax_depreciation: Decimal | None = Alias(load="taxdepreciation", default=None)
+    business_interests: Decimal | None = Alias(load="businessinterests", default=None)
+    business_interest_income: Decimal | None = Alias(
+        load="businessinterestincome", default=None
+    )
     business_interest_deduction: Decimal | None = Alias(
-        load="businessinterestdeduction"
+        load="businessinterestdeduction", default=None
     )
-    extraordinary_postings: Decimal | None = Alias(load="extraordinarypostings")
-    extraordinary_income: Decimal | None = Alias(load="extraordinaryincome")
-    extraordinary_deduction: Decimal | None = Alias(load="extraordinarydeduction")
-    share_business_amount: Decimal | None = Alias(load="sharebusinessamount")
+    extraordinary_postings: Decimal | None = Alias(
+        load="extraordinarypostings", default=None
+    )
+    extraordinary_income: Decimal | None = Alias(
+        load="extraordinaryincome", default=None
+    )
+    extraordinary_deduction: Decimal | None = Alias(
+        load="extraordinarydeduction", default=None
+    )
+    share_business_amount: Decimal | None = Alias(
+        load="sharebusinessamount", default=None
+    )
 
     _cvr_relations: List[EskatAdvanceTaxRegistrationCvrItem] | None = None
 
@@ -299,12 +327,12 @@ class DafoPerson(DafoResponse):
     cpr: str = Alias(load="cprNummer")
     first_name: str = Alias(load="fornavn")
     last_name: str = Alias(load="efternavn")
-    address: str = Alias(load="adresse")
-    post_code: int = Alias(load="postnummer")
-    city: str = Alias(load="bynavn")
-    municipality_code: int = Alias(load="myndighedskode")
-    municipality_name: str = Alias(load="kommune")
     country_code: str = Alias(load="landekode")
+    address: str | None = Alias(load="adresse", default=None)
+    post_code: int | None = Alias(load="postnummer", default=None)
+    city: str | None = Alias(load="bynavn", default=None)
+    municipality_code: int | None = Alias(load="myndighedskode", default=None)
+    municipality_name: str | None = Alias(load="kommune", default=None)
 
     @property
     def id(self) -> str:

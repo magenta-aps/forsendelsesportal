@@ -316,6 +316,12 @@ class EskatAdvanceTaxRegistration(EskatTaxResponse):
     def get_omit_keys(cls) -> List[str]:
         return ["_valid_date", "_registration_date", "_cvr_relations"]
 
+    def to_dict(self, base: bool = False, *args, **kwargs):
+        data = super().to_dict(base, *args, **kwargs)
+        if data.get("old_debt") is None:
+            data["old_debt"] = Decimal("0.00")
+        return data
+
 
 class DafoResponse(DataClass):
     @property

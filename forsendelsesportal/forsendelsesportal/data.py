@@ -303,6 +303,10 @@ class EskatAdvanceTaxRegistration(EskatTaxResponse):
         zero = Decimal(0)
         return (self.business_turnover or zero) + (self.catchsale_market_income or zero)
 
+    @property
+    def municipality_name_capitalized(self):
+        return self.municipality_name.capitalize()
+
     @classmethod
     def get_extra_keys(cls) -> List[str]:
         return super().get_extra_keys() + [
@@ -310,6 +314,7 @@ class EskatAdvanceTaxRegistration(EskatTaxResponse):
             "registration_date",
             "turnover",
             "company_list",
+            "municipality_name_capitalized",
         ]
 
     @classmethod

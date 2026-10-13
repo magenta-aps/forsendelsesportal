@@ -9,6 +9,7 @@ from datetime import datetime
 from hashlib import sha256
 from pathlib import Path, PurePath
 from tempfile import TemporaryDirectory
+from time import sleep
 from traceback import TracebackException
 from typing import Any, Dict, List, Optional, Tuple, Type, cast
 from uuid import uuid4
@@ -1092,6 +1093,7 @@ class FillBatchJob(ForsJob):
 
     @staticmethod
     def get_eskat_info(recipient_id: str, year: int, document_type: str) -> JobResult:
+        sleep(0.5)  # Vent lidt, så vi ikke overbelaster eSkat
         data = None
         latest_exception = None
         with EskatClient.from_settings() as eskat_client:
@@ -1129,7 +1131,7 @@ class FillBatchJob(ForsJob):
         connection: Redis = get_connection("default")
         current: Job | None = get_current_job()
         assert current is not None
-        context = {}
+        contexts = []
         for dependency in current.fetch_dependencies():
             if dependency is not None:
                 dependency_result: JobResult = cast(
@@ -1146,7 +1148,8 @@ class FillBatchJob(ForsJob):
                         ),
                         failed_ids=[recipient_id],
                     )
-                context.update(dependency_result.job_result_data)
+                contexts.append(dependency_result.job_result_data)
+        context = dict_merge(*contexts)
         registration_date = context.get("registration_date")
         odt_raw = connection.get(redis_odt_key)
         assert type(odt_raw) is bytes

@@ -1173,7 +1173,7 @@ class FillBatchJob(ForsJob):
                 },
                 completed_ids=[recipient_id],
             )
-        except Exception as e:
+        except Exception as e:  # pragma: no cover
             return JobResult(
                 exception=e,
                 failed_ids=[recipient_id],

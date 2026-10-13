@@ -582,6 +582,7 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
         with (
             patch.object(FillBatchJob.logger, "exception") as mock_log,
             override_settings(FIXTURES_FOLDER=TestCase.resources_dir),
+            patch.object(EskatClient, "from_settings", side_effect=Exception("Test")),
         ):
             ForsJob.queue = django_rq.get_queue("low", commit_mode="auto")
             self.job.run()

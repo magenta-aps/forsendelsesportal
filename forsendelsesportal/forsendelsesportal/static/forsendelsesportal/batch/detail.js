@@ -210,7 +210,6 @@ eboks_button.addEventListener("click", function() {
             "body": data
         }).then((response) => {
             response.json().then((data) => {
-                console.log(data);
             });
         });
     }

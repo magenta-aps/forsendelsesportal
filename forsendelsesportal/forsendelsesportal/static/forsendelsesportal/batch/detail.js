@@ -20,7 +20,6 @@ reRenderList(0);
 // Hent alle ids med ajax fra et view
 fetch(create_job_data["id_map_base_url"]).then((response) => {
     response.json().then((data) => {
-        console.log(data);
         for (let id in data) {
             completed_document_ids[id] = data[id];
         }
@@ -99,15 +98,15 @@ function setProgress(job_type, pending, completed, failed) {
 const progress_data = create_job_data["progress_data"];
 if (progress_data) {
     const set_key = create_job_data["set_key"];
-    updateProgress(progress_data, create_job_data["set_key"]);
+    updateProgress(progress_data, create_job_data["set_key"], ["total", "eskat", "dafo", "odt", "pdf", "cleanup"]);
 }
 
 
-function updateProgress(data, set_key) {
+function updateProgress(data, set_key, job_types_now) {
     let total_pending = 0;
     let total_completed = 0;
     let total_failed = 0;
-    for (let job_type of job_types) {
+    for (let job_type of job_types_now) {
         if (job_type !== "total") {
             const prefix = job_type === "total" ? (set_key) : (set_key + ":" + job_type);
             const pending = data[prefix + ":pending"];
@@ -118,7 +117,9 @@ function updateProgress(data, set_key) {
             total_completed += completed;
             total_failed += failed;
         }
-        setProgress("total", total_pending, total_completed, total_failed);
+        if (job_types_now.includes("total")) {
+            setProgress("total", total_pending, total_completed, total_failed);
+        }
     }
 }
 
@@ -131,7 +132,9 @@ const jobSocket = new WebSocket(
 jobSocket.addEventListener("message", (e) => {
     const data = JSON.parse(e.data);
 
-    updateProgress(data["progress"], data["set_key"]);
+    const job_types_now = data["job_type"] === "eboks" ? ["eboks"] : ["total", "eskat", "dafo", "odt", "pdf", "cleanup"];
+
+    updateProgress(data["progress"], data["set_key"], job_types_now);
 
     const document_map = data["return_value"];
     if (document_map) {
@@ -151,7 +154,6 @@ jobSocket.addEventListener("message", (e) => {
                 }
             }
         }
-        // TODO: Vis disse i en slags liste?
         console.log("completed_document_ids", completed_document_ids);
         console.log("failed_document_ids", failed_document_ids);
     }
@@ -190,3 +192,25 @@ function updateListItem(element, value, selected) {
     element.setAttribute("data-id", value);
     element.classList.toggle("active", selected);
 }
+
+
+const eboks_button = document.getElementById("eboks-send");
+const eboks_progress_container = document.getElementById("eboks-progress");
+eboks_button.addEventListener("click", function() {
+    if (confirm("Er du sikker på at du vil begynde afsendelsen til e-boks?")) {
+        const url = create_job_data["eboks_url"];
+
+        eboks_progress_container.classList.remove("d-none")
+        eboks_button.setAttribute("disabled", "disabled");
+
+        const data = new FormData();
+        data.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value)
+        fetch(url, {
+            "method": "POST",
+            "body": data
+        }).then((response) => {
+            response.json().then((data) => {
+            });
+        });
+    }
+});

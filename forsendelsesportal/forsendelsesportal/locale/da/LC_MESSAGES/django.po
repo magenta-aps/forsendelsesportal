@@ -284,6 +284,10 @@ msgid "Dokumentoprettelse"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Eboks-afsendelse"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
 msgid "Vælg en modtager for at se en forhåndsvisning her."
 msgstr ""
 

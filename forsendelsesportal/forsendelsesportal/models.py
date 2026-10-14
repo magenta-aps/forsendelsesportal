@@ -28,7 +28,6 @@ from django_rq import get_connection
 from redis import Redis
 from rq import Queue
 from rq.job import Dependency, Job, Retry, get_current_job
-from rq.queue import EnqueueData
 from simple_history.models import HistoricalRecords
 
 from forsendelsesportal.clients.dafo import DafoClient
@@ -461,14 +460,15 @@ class Document(models.Model):
         new_document.save()
         return new_document
 
-    def send(self, client: EboksClient | None = None):
+    def send(self, client: EboksClient | None = None) -> "EboksMessage":
         # Send document to eboks, update status
-        message = EboksMessage.objects.create(document=self)
+        message: EboksMessage = EboksMessage.objects.create(document=self)
         self.save_status(DocumentStatus.SENDING)
         try:
             message.send(client)
         finally:
             self.update_from_eboksmessage(message)
+        return message
 
     def update_from_eboksmessage(self, message: "EboksMessage"):
         if self.status == DocumentStatus.SENDING:
@@ -878,7 +878,7 @@ class FillBatchJob(ForsJob):
 
     @property
     def job_prefix(self):
-        return f"batch-{self.batch.pk}"
+        return f"batch-create-{self.batch.pk}"
 
     @staticmethod
     def on_success(job: Job, connection, result: JobResult, *args, **kwargs):
@@ -906,14 +906,17 @@ class FillBatchJob(ForsJob):
         # Temp dir that will not be auto-deleted on scope exit
         odt_dir = Path(TemporaryDirectory(delete=False).name)
 
-        odt_job_chunk: Dict[str, Job] = {}
-        jobs: List[EnqueueData] = []
+        odt_job_chunk: Dict[str, str] = {}
+
+        # Map pdf job ids to lists of recipients
+        pdf_jobs: Dict[str, List[str]] = {}
+        jobs = []
         queue = ForsJob.queue
         retry = Retry(5, 2)
         for recipient_id in self.recipient_ids:
 
-            eskat_job = Queue.prepare_data(
-                func=FillBatchJob.get_eskat_info,
+            eskat_job = queue.enqueue(
+                f=FillBatchJob.get_eskat_info,
                 job_id=f"{self.job_prefix}-eskat-{uuid4().hex}",
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
@@ -935,8 +938,8 @@ class FillBatchJob(ForsJob):
             jobs.append(eskat_job)
             self.register_job(eskat_job)
 
-            dafo_job = Queue.prepare_data(
-                func=FillBatchJob.get_dafo_info,
+            dafo_job = queue.enqueue(
+                f=FillBatchJob.get_dafo_info,
                 job_id=f"{self.job_prefix}-dafo-{uuid4().hex}",
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
@@ -956,11 +959,11 @@ class FillBatchJob(ForsJob):
             jobs.append(dafo_job)
             self.register_job(dafo_job)
 
-            odt_job = Queue.prepare_data(
-                func=FillBatchJob.render_odt,
+            odt_job = queue.enqueue(
+                f=FillBatchJob.render_odt,
                 job_id=f"{self.job_prefix}-odt-{uuid4().hex}",
                 depends_on=Dependency(
-                    jobs=[eskat_job.job_id, dafo_job.job_id], allow_failure=True
+                    jobs=[eskat_job.id, dafo_job.id], allow_failure=True
                 ),
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
@@ -979,14 +982,14 @@ class FillBatchJob(ForsJob):
                 },
             )
             jobs.append(odt_job)
-            odt_job_chunk[recipient_id] = odt_job.job_id
+            odt_job_chunk[recipient_id] = odt_job.id
             self.register_job(odt_job)
 
             if len(odt_job_chunk) >= 10:
                 # Run only one pdf job for every ~10 odts, because conversion
                 # is faster in batches (involves system call to libreoffice)
-                pdf_job = Queue.prepare_data(
-                    func=FillBatchJob.render_pdf,
+                pdf_job = queue.enqueue(
+                    f=FillBatchJob.render_pdf,
                     job_id=f"{self.job_prefix}-pdf-{uuid4().hex}",
                     depends_on=Dependency(
                         jobs=list(odt_job_chunk.values()), allow_failure=True
@@ -1015,8 +1018,8 @@ class FillBatchJob(ForsJob):
                 self.register_job(pdf_job)
 
         if len(odt_job_chunk) > 0:
-            pdf_job = Queue.prepare_data(
-                func=FillBatchJob.render_pdf,
+            pdf_job = queue.enqueue(
+                f=FillBatchJob.render_pdf,
                 job_id=f"{self.job_prefix}-pdf-{uuid4().hex}",
                 depends_on=Dependency(
                     jobs=list(odt_job_chunk.values()), allow_failure=True
@@ -1041,14 +1044,19 @@ class FillBatchJob(ForsJob):
                 },
             )
             jobs.append(pdf_job)
+            # queue.enqueue_many([pdf_job])
             self.register_job(pdf_job)
+            pdf_jobs[pdf_job.id] = list(odt_job_chunk.keys())
 
-        cleanup_job = Queue.prepare_data(
-            func=FillBatchJob.cleanup,
+        pdf_key = f"shared:pdf:{self.pk}"
+        redis_conn.set(pdf_key, pickle.dumps(pdf_jobs), ex=10 * 60 * 60)
+
+        cleanup_job = queue.enqueue(
+            f=FillBatchJob.cleanup,
             job_id=f"{self.job_prefix}-cleanup-{uuid4().hex}",
             # Run even when dependent jobs have failed
             depends_on=Dependency(
-                jobs=[job_data.job_id for job_data in jobs], allow_failure=True
+                jobs=[job_data.id for job_data in jobs], allow_failure=True
             ),
             on_success=FillBatchJob.on_success,
             on_failure=FillBatchJob.on_failure,
@@ -1071,10 +1079,10 @@ class FillBatchJob(ForsJob):
         jobs.append(cleanup_job)
 
         # Opryd redis-data om jobstatus
-        post_cleanup_job = Queue.prepare_data(
-            func=FillBatchJob.post_cleanup,
+        post_cleanup_job = queue.enqueue(
+            f=FillBatchJob.post_cleanup,
             job_id=f"{self.job_prefix}-post-cleanup-{uuid4().hex}",
-            depends_on=Dependency(jobs=[cleanup_job.job_id], allow_failure=True),
+            depends_on=Dependency(jobs=[cleanup_job.id], allow_failure=True),
             # Ingen on_success; den ville lægge flere data i redis
             kwargs={
                 "set_key": self.set_key,
@@ -1083,9 +1091,9 @@ class FillBatchJob(ForsJob):
         jobs.append(post_cleanup_job)
         # Do not register
 
-        pipe = redis_conn.pipeline()
-        queue.enqueue_many(jobs, pipe)
-        pipe.execute()
+        # pipe = redis_conn.pipeline()
+        # queue.enqueue_many(jobs, pipe)
+        # pipe.execute()
 
         # TODO: Gem relevant data i DB.
         #  Det er data som vi vil vise i UI hvis man kommer ind dagen efter
@@ -1128,42 +1136,48 @@ class FillBatchJob(ForsJob):
 
     @staticmethod
     def render_odt(redis_odt_key, recipient_id: str, out_dir: Path) -> JobResult:
-        connection: Redis = get_connection("default")
-        current: Job | None = get_current_job()
-        assert current is not None
-        contexts = []
-        for dependency in current.fetch_dependencies():
-            if dependency is not None:
-                dependency_result: JobResult = cast(
-                    JobResult, dependency.return_value()
-                )
-                if (
-                    dependency_result is None
-                    or dependency_result.job_result_data is None
-                ):
-                    return JobResult(
-                        exception=InputDataMissingException(
-                            f"Missing input data from "
-                            f"{dependency.meta['job_type']} in ODT rendering"
-                        ),
-                        failed_ids=[recipient_id],
+        try:
+            connection: Redis = get_connection("default")
+            current: Job | None = get_current_job()
+            assert current is not None
+            contexts = []
+            for dependency in current.fetch_dependencies():
+                if dependency is not None:
+                    dependency_result: JobResult = cast(
+                        JobResult, dependency.return_value()
                     )
-                contexts.append(dependency_result.job_result_data)
-        context = dict_merge(*contexts)
-        registration_date = context.get("registration_date")
-        odt_raw = connection.get(redis_odt_key)
-        assert type(odt_raw) is bytes
-        odt_data: List[Tuple[zipfile.ZipInfo, bytes]] = pickle.loads(odt_raw)
-        out_filename: Path = out_dir / f"{recipient_id}.odt"
-        ODTUtil.render_single(odt_data, context, out_filename)
-        return JobResult(
-            job_result_data={
-                "recipient_id": recipient_id,
-                "out_filename": out_filename,
-                "registration_date": registration_date,
-            },
-            completed_ids=[recipient_id],
-        )
+                    if (
+                        dependency_result is None
+                        or dependency_result.job_result_data is None
+                    ):
+                        return JobResult(
+                            exception=InputDataMissingException(
+                                f"Missing input data from "
+                                f"{dependency.meta['job_type']} in ODT rendering"
+                            ),
+                            failed_ids=[recipient_id],
+                        )
+                    contexts.append(dependency_result.job_result_data)
+            context = dict_merge(*contexts)
+            registration_date = context.get("registration_date")
+            odt_raw = connection.get(redis_odt_key)
+            assert type(odt_raw) is bytes
+            odt_data: List[Tuple[zipfile.ZipInfo, bytes]] = pickle.loads(odt_raw)
+            out_filename: Path = out_dir / f"{recipient_id}.odt"
+            ODTUtil.render_single(odt_data, context, out_filename)
+            return JobResult(
+                job_result_data={
+                    "recipient_id": recipient_id,
+                    "out_filename": out_filename,
+                    "registration_date": registration_date,
+                },
+                completed_ids=[recipient_id],
+            )
+        except Exception as e:  # pragma: no cover
+            return JobResult(
+                exception=e,
+                failed_ids=[recipient_id],
+            )
 
     @staticmethod
     def render_pdf(batch_pk: int, template_pk: int, tax_year: int) -> JobResult:
@@ -1215,6 +1229,7 @@ class FillBatchJob(ForsJob):
                     registration_dates[recipient_id] = registration_date
 
         if len(odt_paths) > 0:
+
             pdf_dir, pdf_path_map = ODTUtil.to_pdf(odt_paths)
             with pdf_dir:
                 for recipient_id in odt_paths.keys():
@@ -1268,4 +1283,166 @@ FillBatchJob.set_key_suffixes = [str(x) for x in ForsJob.set_key_suffixes] + [
         FillBatchJob.TYPE_PDF,
         FillBatchJob.TYPE_CLEANUP,
     )
+]
+
+
+class EboksSendJob(ForsJob):
+
+    logger = logging.getLogger("EboksSendJob")
+
+    TYPE_EBOKS = "eboks"
+    TYPE_CLEANUP = "cleanup"
+
+    batch = models.ForeignKey(
+        DocumentBatch,
+        null=False,
+        on_delete=models.CASCADE,
+    )
+
+    creation_job = models.ForeignKey(
+        FillBatchJob,
+        null=True,
+        on_delete=models.SET_NULL,
+    )
+
+    recipient_id_list = models.TextField(
+        default="",
+    )
+
+    progress_data = models.JSONField(
+        null=True,
+    )
+
+    complete = models.BooleanField(default=False)
+
+    @property
+    def job_prefix(self):
+        return f"batch-eboks-{self.batch.pk}"
+
+    @property
+    def set_key(self):
+        return f"rq:ctx:{self.batch.pk}"
+
+    @property
+    def recipient_ids(self) -> List[str]:
+        return self.recipient_id_list.split(",")
+
+    @recipient_ids.setter
+    def recipient_ids(self, ids: List[str]):
+        for id in ids:
+            if "," in id:
+                raise ValueError("recipient_id may not contain comma")
+        self.recipient_id_list = ",".join(ids)
+
+    @staticmethod
+    def on_success(job: Job, connection, result: JobResult, *args, **kwargs):
+        ForsJob.change_status(
+            job,
+            connection,
+            EboksSendJob,
+            result,
+        )
+
+    @staticmethod
+    def on_failure(job: Job, connection, exc_type, exc_value, traceback):
+        EboksSendJob.logger.exception(exc_value)
+
+    def run(self):
+        redis_conn = get_connection("default")
+
+        jobs: List[Job] = []
+        queue = ForsJob.queue
+
+        pdf_key = f"shared:pdf:{self.creation_job.pk}"
+        pdf_jobs_raw = pickle.loads(redis_conn.get(pdf_key))
+        pdf_jobs = {
+            recipient_id: job_id
+            for job_id, recipient_ids in pdf_jobs_raw.items()
+            for recipient_id in recipient_ids
+        }
+
+        for recipient_id in self.recipient_ids:
+            eboks_job = queue.enqueue(
+                f=EboksSendJob.send_eboks,
+                job_id=f"{self.job_prefix}-eboks-{uuid4().hex}",
+                on_success=EboksSendJob.on_success,
+                on_failure=EboksSendJob.on_failure,
+                depends_on=[pdf_jobs[recipient_id]],
+                meta={
+                    "set_key": self.set_key,
+                    "job_type": EboksSendJob.TYPE_EBOKS,
+                    "batch_pk": self.batch.pk,
+                    "job_pk": self.pk,
+                    "items": [recipient_id],
+                    "in_total": True,
+                },
+                kwargs={
+                    "batch_pk": self.batch_id,
+                    "recipient_id": recipient_id,
+                },
+            )
+            jobs.append(eboks_job)
+            self.register_job(eboks_job)
+
+        job_ids = [job.id for job in jobs]
+        jobs.append(
+            queue.enqueue(
+                f=EboksSendJob.cleanup,
+                job_id=f"{self.job_prefix}-cleanup-{uuid4().hex}",
+                on_success=EboksSendJob.on_success,
+                on_failure=EboksSendJob.on_failure,
+                depends_on=job_ids,
+                meta={
+                    "set_key": self.set_key,
+                    "job_type": EboksSendJob.TYPE_EBOKS,
+                    "batch_pk": self.batch.pk,
+                    "job_pk": self.pk,
+                    "in_total": True,
+                },
+                kwargs={
+                    "job_pk": self.pk,
+                },
+            )
+        )
+
+    @staticmethod
+    def send_eboks(batch_pk: int, recipient_id: str) -> JobResult:
+        current: Job | None = get_current_job()
+        assert current is not None
+        for dependency in current.fetch_dependencies():
+            if dependency is not None:  # pragma: no branch
+                dependency_result: JobResult = cast(
+                    JobResult, dependency.return_value()
+                )
+                if (
+                    dependency_result is None
+                    or dependency_result.job_result_data is None
+                ):  # pragma: no branch
+                    return JobResult(
+                        exception=InputDataMissingException(
+                            f"Missing input data from "
+                            f"{dependency.meta['job_type']} in Eboks dispatch"
+                        ),
+                        failed_ids=[recipient_id],
+                    )
+        with EboksClient.from_settings() as client:
+            document: Document = Document.objects.get(
+                batch_id=batch_pk, recipient_id=recipient_id, error=False
+            )
+            message: EboksMessage = document.send(client)
+            return JobResult(
+                completed_ids=[document.recipient_id],
+                job_result_data={"message_id": message.message_id},
+            )
+
+    @staticmethod
+    def cleanup(job_pk: int) -> JobResult:
+        EboksSendJob.objects.filter(pk=job_pk).update(complete=True)
+        return JobResult(completed_ids=["<all>"])
+
+
+EboksSendJob.set_key_suffixes = [str(x) for x in ForsJob.set_key_suffixes] + [
+    f"{job_type}:{status}"
+    for status in (JobStatus.PENDING, JobStatus.COMPLETED, JobStatus.FAILED)
+    for job_type in (EboksSendJob.TYPE_EBOKS,)
 ]

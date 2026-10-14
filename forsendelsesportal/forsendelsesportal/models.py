@@ -1121,6 +1121,7 @@ class FillBatchJob(ForsJob):
                     retries -= 1
                     latest_exception = e
         if not data:
+            FillBatchJob.logger.exception(latest_exception)
             return JobResult(
                 exception=latest_exception,
                 failed_ids=[recipient_id],
@@ -1133,6 +1134,7 @@ class FillBatchJob(ForsJob):
             try:
                 data = dafo_client.fetch(id=recipient_id).to_dict()
             except NotFoundException as e:
+                FillBatchJob.logger.exception(e)
                 return JobResult(
                     exception=e,
                     failed_ids=[recipient_id],

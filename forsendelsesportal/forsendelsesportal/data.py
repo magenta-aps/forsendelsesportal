@@ -299,8 +299,12 @@ class EskatAdvanceTaxRegistration(EskatTaxResponse):
         return self._registration_date.replace(tzinfo=get_current_timezone())
 
     @property
-    def turnover(self) -> Decimal:
+    def turnover(self) -> Decimal | None:
         zero = Decimal(0)
+        if (
+            self.business_turnover is None and self.catchsale_market_income is None
+        ):  # pragma: no branch
+            return None  # pragma: no cover
         return (self.business_turnover or zero) + (self.catchsale_market_income or zero)
 
     @property

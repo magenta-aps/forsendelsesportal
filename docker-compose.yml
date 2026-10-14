@@ -139,7 +139,7 @@ services:
     networks:
       - mail
     ports:
-      - "8151:8025"
+      - "8161:8025"
 
 
   forsendelsesportal-hosts-updater:

@@ -2,28 +2,46 @@
 #
 # SPDX-License-Identifier: MPL-2.0
 import json
+import pickle
 import re
 import time
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
 
+import django_rq
 import requests
 from django.conf import settings
+from django.core.files import File
 from django.core.files.temp import NamedTemporaryFile
 from django.core.management import call_command
 from django.test import override_settings
 from django.utils import timezone
+from django_rq import get_connection
 from requests import Response
 from requests.exceptions import ConnectionError
+from rq import SimpleWorker
 
+import forsendelsesportal
 from forsendelsesportal.clients.eboks import (
     EboksClient,
     MessageCollisionException,
     MessageFailureException,
 )
-from forsendelsesportal.models import Document, DocumentStatus, EboksMessage
-from forsendelsesportal.tests.base import DocumentTestMixin, TestCase
+from forsendelsesportal.exceptions import InputDataMissingException
+from forsendelsesportal.models import (
+    Document,
+    DocumentStatus,
+    EboksMessage,
+    EboksSendJob,
+    FillBatchJob,
+    ForsJob,
+    JobResult,
+)
+from forsendelsesportal.tests.base import (
+    DocumentTestMixin,
+    TestCase,
+)
 
 
 class EboksTestMixin:
@@ -522,3 +540,136 @@ class EboksSendMgmtCmdTest(EboksTestMixin, DocumentTestMixin, TestCase):
             out = StringIO()
             call_command("eboks_send", stdout=out)
             self.assertEqual(out.getvalue(), "Failed sending to eBoks: Test error\n")
+
+
+class EboksJobTest(EboksTestMixin, DocumentTestMixin, TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.create_job = FillBatchJob.objects.create(
+            batch=cls.documentbatch1,
+            tax_year=2026,
+            recipient_id_list="0000000001,0000000002",
+        )
+        cls.job: EboksSendJob = EboksSendJob.objects.create(
+            batch=cls.documentbatch1,
+            recipient_id_list="0000000001,0000000002",
+            creation_job=cls.create_job,
+        )
+
+    def setUp(self):
+        connection = get_connection("default")
+        pdf_key = f"shared:pdf:{self.create_job.pk}"
+        connection.set(
+            pdf_key,
+            pickle.dumps({"pdf_job_1": ["0000000001", "0000000002"]}),
+            ex=10 * 60 * 60,
+        )
+
+    def test_recipient_ids(self):
+        with self.assertRaises(ValueError) as ctx:
+            self.job.recipient_ids = ["0000000001,0000000002"]
+        self.assertEqual(str(ctx.exception), "recipient_id may not contain comma")
+        self.job.recipient_ids = ["0000000001", "0000000002"]
+
+    def test_log_exception(self):
+        connection = get_connection("default")
+        pdf_key = f"shared:pdf:{self.create_job.pk}"
+        connection.set(
+            pdf_key,
+            pickle.dumps({"pdf_job_1": ["0000000001", "0000000002"]}),
+            ex=10 * 60 * 60,
+        )
+        with (
+            patch.object(EboksSendJob.logger, "exception") as mock_log,
+            patch.object(
+                forsendelsesportal.models,
+                "get_current_job",
+                side_effect=Exception("Test"),
+            ),
+            patch.object(EboksClient, "from_settings"),
+        ):
+            ForsJob.queue = django_rq.get_queue("low", commit_mode="auto")
+            self.job.run()
+            worker = SimpleWorker(
+                [self.job.queue], connection=self.job.queue.connection
+            )
+            worker.work(burst=True)
+            mock_log.assert_called()
+
+    def test_send_fail_dependency(self):
+        connection = get_connection("default")
+        pdf_key = f"shared:pdf:{self.create_job.pk}"
+        connection.set(
+            pdf_key,
+            pickle.dumps({"pdf_job_1": ["0000000001", "0000000002"]}),
+            ex=10 * 60 * 60,
+        )
+        current_job = MagicMock()
+        dependency = MagicMock()
+        current_job.fetch_dependencies.return_value = [dependency]
+        dependency.return_value.return_value = JobResult(
+            job_result_data=None, exception=Exception("Test")
+        )
+        dependency.meta["job_type"] = FillBatchJob.TYPE_PDF
+        with (
+            patch.object(
+                forsendelsesportal.models, "get_current_job", return_value=current_job
+            ),
+            patch.object(EboksClient, "from_settings"),
+        ):
+            result = EboksSendJob.send_eboks(self.documentbatch1.pk, "0000000001")
+            self.assertIsInstance(result.exception, InputDataMissingException)
+            self.assertEqual(result.failed_ids, ["0000000001"])
+
+    def test_send_success(self):
+        with (
+            patch.object(forsendelsesportal.models, "get_current_job"),
+            patch.object(Document, "send") as mock_send,
+            patch.object(EboksClient, "from_settings"),
+        ):
+            result = EboksSendJob.send_eboks(self.documentbatch1.pk, "0000000001")
+            self.assertEqual(result.completed_ids, ["0000000001"])
+            mock_send.assert_called()
+
+    def test_full_run(self):
+        connection = get_connection("default")
+        pdf_key = f"shared:pdf:{self.create_job.pk}"
+        connection.set(
+            pdf_key,
+            pickle.dumps({"pdf_job_1": ["0000000001", "0000000002"]}),
+            ex=10 * 60 * 60,
+        )
+        current_job = MagicMock()
+        dependency = MagicMock()
+        current_job.fetch_dependencies.return_value = [dependency]
+        dependency.return_value.return_value = JobResult(
+            job_result_data={}, completed_ids=["0000000001"]
+        )
+        dependency.meta["job_type"] = FillBatchJob.TYPE_PDF
+        Document.objects.create(
+            status=DocumentStatus.GENERATED,
+            document=File(BytesIO(b"testdata"), name="test.pdf"),
+            batch=self.documentbatch1,
+            tax_year=2026,
+            recipient_id="0000000002",
+        )
+
+        with (
+            patch.object(
+                forsendelsesportal.models, "get_current_job", return_value=current_job
+            ),
+            patch.object(Document, "send"),
+            patch("forsendelsesportal.clients.eboks.EboksClient.from_settings"),
+            patch("forsendelsesportal.models.EboksClient.from_settings"),
+            patch.object(EboksClient, "from_settings"),
+        ):
+            ForsJob.queue = django_rq.get_queue("low", commit_mode="auto")
+            self.job.run()
+            worker = SimpleWorker(
+                [self.job.queue], connection=self.job.queue.connection
+            )
+            worker.work(burst=True)
+            self.job.refresh_from_db()
+            self.assertTrue(self.job.complete)

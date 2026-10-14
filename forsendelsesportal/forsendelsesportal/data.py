@@ -327,9 +327,9 @@ class EskatAdvanceTaxRegistration(EskatTaxResponse):
 
     def to_dict(self, base: bool = False, *args, **kwargs):
         data = super().to_dict(base, *args, **kwargs)
-        for key, value in data.items():  # pragma: no cover
-            if value == Decimal(0):  # pragma: no branch
-                del data[key]  # pragma: no cover
+        delete_keys = [key for key, value in data.items() if value == Decimal(0)]
+        for key in delete_keys:  # pragma: no cover
+            del data[key]  # pragma: no cover
         if data.get("old_debt") is None:
             data["old_debt"] = Decimal("0.00")
         return data

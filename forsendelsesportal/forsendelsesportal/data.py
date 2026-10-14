@@ -338,6 +338,12 @@ class EskatAdvanceTaxRegistration(EskatTaxResponse):
             data["old_debt"] = Decimal("0.00")
         return data
 
+    @property
+    def address_lines(self) -> str | None:  # pragma: no cover
+        if self.full_address:
+            return "\n".join(re.split(r", (?=\d{4})", self.full_address))
+        return None
+
 
 class DafoResponse(DataClass):
     @property

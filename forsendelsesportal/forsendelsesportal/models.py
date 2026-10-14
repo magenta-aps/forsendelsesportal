@@ -921,6 +921,7 @@ class FillBatchJob(ForsJob):
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
                 retry=retry,
+                result_ttl=3600,
                 meta={
                     "set_key": self.set_key,
                     "job_type": FillBatchJob.TYPE_ESKAT,
@@ -944,6 +945,7 @@ class FillBatchJob(ForsJob):
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
                 retry=retry,
+                result_ttl=3600,
                 meta={
                     "set_key": self.set_key,
                     "job_type": FillBatchJob.TYPE_DAFO,
@@ -967,6 +969,7 @@ class FillBatchJob(ForsJob):
                 ),
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
+                result_ttl=3600,
                 meta={
                     "set_key": self.set_key,
                     "job_type": FillBatchJob.TYPE_ODT,
@@ -996,6 +999,7 @@ class FillBatchJob(ForsJob):
                     ),
                     on_success=FillBatchJob.on_success,
                     on_failure=FillBatchJob.on_failure,
+                    result_ttl=3600,
                     meta={
                         "set_key": self.set_key,
                         "job_type": FillBatchJob.TYPE_PDF,
@@ -1026,6 +1030,7 @@ class FillBatchJob(ForsJob):
                 ),
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
+                result_ttl=3600,
                 meta={
                     "set_key": self.set_key,
                     "job_type": FillBatchJob.TYPE_PDF,

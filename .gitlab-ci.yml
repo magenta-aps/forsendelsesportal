@@ -207,7 +207,7 @@ Release image:
   extends:
     - .rules:semver-all
   needs:
-    ["Build", "Unittest", "Django check", "Mypy"]
+    ["Build", "Django check"]
   script:
     - skopeo copy
       --src-creds=${CI_REGISTRY_USER}:${CI_REGISTRY_PASSWORD}

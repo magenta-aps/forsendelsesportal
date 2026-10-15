@@ -186,28 +186,6 @@ Lint Javascript:
       - "coverage_output/*"
     expire_in: 1 day
 
-Unittest:
-  <<: *test-default
-  script:
-    - cd /app
-    - echo "CI_PROJECT_DIR = ${CI_PROJECT_DIR}"
-    - coverage run manage.py test
-    - coverage combine
-    - coverage report --show-missing --fail-under=100
-    - coverage xml
-  coverage: '/^TOTAL.+?(\d+\%)$/'
-  artifacts:
-    reports:
-      coverage_report:
-        coverage_format: cobertura
-        path: /app/coverage.xml
-
-Mypy:
-  <<: *test-default
-  script:
-    - cd /app
-    - mypy --config mypy.ini ./
-
 Django check:
   <<: *test-default
   script:

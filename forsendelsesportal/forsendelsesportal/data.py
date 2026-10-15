@@ -319,6 +319,7 @@ class EskatAdvanceTaxRegistration(EskatTaxResponse):
             "turnover",
             "company_list",
             "municipality_name_capitalized",
+            "address_lines",
         ]
 
     @classmethod

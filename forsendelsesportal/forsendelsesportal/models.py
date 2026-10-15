@@ -363,11 +363,6 @@ class Document(models.Model):
             id=self.recipient_id, year=self.tax_year, type=self.template.type
         )
 
-        # Always update context, even if eskat data is not newer,
-        # because another data source may trigger a rendering,
-        # and we need the eskat data for that
-        contexts.append(eskat_report.to_dict())
-
         if hasattr(eskat_report, "registration_date") and (
             self.eskat_registration_date is None
             or eskat_report.registration_date > self.eskat_registration_date
@@ -375,6 +370,11 @@ class Document(models.Model):
             # Fetched data is newer
             should_rerender = True
             new_eskat_registration_date = eskat_report.registration_date
+
+        # Always update context, even if eskat data is not newer,
+        # because another data source may trigger a rendering,
+        # and we need the eskat data for that
+        contexts.append(eskat_report.to_dict())
 
         if should_rerender:
             # Query Datafordeler
@@ -921,6 +921,7 @@ class FillBatchJob(ForsJob):
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
                 retry=retry,
+                result_ttl=3600,
                 meta={
                     "set_key": self.set_key,
                     "job_type": FillBatchJob.TYPE_ESKAT,
@@ -944,6 +945,7 @@ class FillBatchJob(ForsJob):
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
                 retry=retry,
+                result_ttl=3600,
                 meta={
                     "set_key": self.set_key,
                     "job_type": FillBatchJob.TYPE_DAFO,
@@ -967,6 +969,7 @@ class FillBatchJob(ForsJob):
                 ),
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
+                result_ttl=3600,
                 meta={
                     "set_key": self.set_key,
                     "job_type": FillBatchJob.TYPE_ODT,
@@ -996,6 +999,7 @@ class FillBatchJob(ForsJob):
                     ),
                     on_success=FillBatchJob.on_success,
                     on_failure=FillBatchJob.on_failure,
+                    result_ttl=3600,
                     meta={
                         "set_key": self.set_key,
                         "job_type": FillBatchJob.TYPE_PDF,
@@ -1026,6 +1030,7 @@ class FillBatchJob(ForsJob):
                 ),
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
+                result_ttl=3600,
                 meta={
                     "set_key": self.set_key,
                     "job_type": FillBatchJob.TYPE_PDF,
@@ -1116,6 +1121,7 @@ class FillBatchJob(ForsJob):
                     retries -= 1
                     latest_exception = e
         if not data:
+            FillBatchJob.logger.exception(latest_exception)
             return JobResult(
                 exception=latest_exception,
                 failed_ids=[recipient_id],
@@ -1128,6 +1134,7 @@ class FillBatchJob(ForsJob):
             try:
                 data = dafo_client.fetch(id=recipient_id).to_dict()
             except NotFoundException as e:
+                FillBatchJob.logger.exception(e)
                 return JobResult(
                     exception=e,
                     failed_ids=[recipient_id],
@@ -1140,7 +1147,7 @@ class FillBatchJob(ForsJob):
             connection: Redis = get_connection("default")
             current: Job | None = get_current_job()
             assert current is not None
-            contexts = []
+            contexts = {}
             for dependency in current.fetch_dependencies():
                 if dependency is not None:
                     dependency_result: JobResult = cast(
@@ -1157,8 +1164,13 @@ class FillBatchJob(ForsJob):
                             ),
                             failed_ids=[recipient_id],
                         )
-                    contexts.append(dependency_result.job_result_data)
-            context = dict_merge(*contexts)
+                    contexts[dependency.meta["job_type"]] = (
+                        dependency_result.job_result_data
+                    )
+            context = dict_merge(
+                contexts.get(FillBatchJob.TYPE_DAFO, {}),
+                contexts[FillBatchJob.TYPE_ESKAT],
+            )
             registration_date = context.get("registration_date")
             odt_raw = connection.get(redis_odt_key)
             assert type(odt_raw) is bytes
@@ -1174,6 +1186,7 @@ class FillBatchJob(ForsJob):
                 completed_ids=[recipient_id],
             )
         except Exception as e:  # pragma: no cover
+            FillBatchJob.logger.exception(e)
             return JobResult(
                 exception=e,
                 failed_ids=[recipient_id],
@@ -1446,3 +1459,101 @@ EboksSendJob.set_key_suffixes = [str(x) for x in ForsJob.set_key_suffixes] + [
     for status in (JobStatus.PENDING, JobStatus.COMPLETED, JobStatus.FAILED)
     for job_type in (EboksSendJob.TYPE_EBOKS,)
 ]
+
+"""
+Vi kommer nok til at anvende det her til lidt omskrivning
+
+import itertools
+import pickle
+from pathlib import *
+from forsendelsesportal.clients.dafo import DafoClient
+from forsendelsesportal.clients.eskat import EskatClient
+from forsendelsesportal.models import *
+from forsendelsesportal.odt import *
+from concurrent.futures.thread import ThreadPoolExecutor
+import subprocess
+
+
+def decimal_serializer(obj):
+    if isinstance(obj, Decimal):
+        return str(obj)
+    if isinstance(obj, datetime):
+    if isinstance(obj, datetime):
+        return obj.isoformat()
+    raise TypeError("Type not serializable")
+
+
+eskatclient = EskatClient.from_settings()
+dafoclient = DafoClient.from_settings()
+odt_data = ODTUtil.load_to_memory(
+    Template.objects.get(type=DocumentType.ADVANCE_TAX_REGISTRATION).full_path()
+)
+
+from forsendelsesportal.exceptions import *
+
+
+def run_for_cpr(cpr):
+    eskat_data = eskatclient.get_advance_tax_registration(2027, cpr).to_dict()
+    dafo_data = {}
+    try:
+        dafo_data = dafoclient.get_person(cpr).to_dict()
+    except NotFoundException:
+        pass
+    ep = Path("/tmp") / "odt" / f"{cpr}.eskat"
+    dp = Path("/tmp") / "odt" / f"{cpr}.dafo"
+    ep.write_bytes(pickle.dumps(eskat_data))
+    dp.write_bytes(pickle.dumps(dafo_data))
+    data = dict_merge(dafo_data, eskat_data)
+    odt_filename: Path = Path("/tmp") / "odt" / f"{cpr}.odt"
+    ODTUtil.render_single(odt_data, data, odt_filename)
+
+
+with ThreadPoolExecutor(max_workers=2) as executor:
+    with open("/tmp/cprs.csv", "r") as fp:
+        futures = []
+        for line in fp.readlines():
+            l = line.strip()
+            if Path(f"/tmp/odt/{l}.odt").exists():
+                continue
+            future = executor.submit(run_for_cpr, l)
+            futures.append(future)
+        for future in futures:
+            future.result()
+
+
+p = Path("/tmp") / "odt"
+odt_files = []
+pdf_files = set()
+for file in p.iterdir():
+    if file.suffix == ".odt":
+        odt_files.append(file.name)
+    if file.suffix == ".pdf":
+        pdf_files.add(file.name)
+
+
+odt_files = [
+    f
+    for f in odt_files
+    if not (Path("/tmp/odt") / (Path(f).stem + ".pdf")).exists()
+]
+print(len(odt_files))
+
+for chunk in itertools.batched(odt_files, 100):
+    retries = 5
+    while retries > 0:  # pragma: no branch
+        retries -= 1
+        process = subprocess.run(
+            [
+                "libreoffice",
+                "--headless",
+                "--convert-to",
+                f"pdf:writer_pdf_Export:{ODTUtil.pdf_spec}",
+                "--outdir",
+                "/tmp/odt",
+                *[f"/tmp/odt/{f}" for f in chunk],
+                "2>&1",
+            ],
+        )
+        if process.returncode == 0:  # pragma: no branch
+            break
+"""

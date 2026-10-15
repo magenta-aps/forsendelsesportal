@@ -557,6 +557,16 @@ class AdvanceTaxRegistrationTest(EskatTestMixin, BaseTestCase):
         advance_tax_registration = self.get_advance_tax_registration("0000000001", 2026)
         self.assertEqual(advance_tax_registration.turnover, Decimal("20000.00"))
 
+        advance_tax_registration.catchsale_market_income = None
+        self.assertEqual(advance_tax_registration.turnover, Decimal("10000.00"))
+
+        advance_tax_registration.catchsale_market_income = Decimal("10000.00")
+        advance_tax_registration.business_turnover = None
+        self.assertEqual(advance_tax_registration.turnover, Decimal("10000.00"))
+
+        advance_tax_registration.catchsale_market_income = None
+        self.assertEqual(advance_tax_registration.turnover, None)
+
     def test_get_relations(self):
         with patch.object(Session, "get", side_effect=self.advance_tax_testdata):
             data = self.get_advance_tax_registration(cpr="0000000001", tax_year=2026)

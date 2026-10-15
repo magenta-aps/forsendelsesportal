@@ -299,8 +299,10 @@ class EskatAdvanceTaxRegistration(EskatTaxResponse):
         return self._registration_date.replace(tzinfo=get_current_timezone())
 
     @property
-    def turnover(self) -> Decimal:
+    def turnover(self) -> Decimal | None:
         zero = Decimal(0)
+        if self.business_turnover is None and self.catchsale_market_income is None:
+            return None
         return (self.business_turnover or zero) + (self.catchsale_market_income or zero)
 
     @property
@@ -315,6 +317,7 @@ class EskatAdvanceTaxRegistration(EskatTaxResponse):
             "turnover",
             "company_list",
             "municipality_name_capitalized",
+            "address_lines",
         ]
 
     @classmethod
@@ -323,9 +326,19 @@ class EskatAdvanceTaxRegistration(EskatTaxResponse):
 
     def to_dict(self, base: bool = False, *args, **kwargs):
         data = super().to_dict(base, *args, **kwargs)
+        data = {
+            key: value if type(value) is not Decimal or value != Decimal(0) else None
+            for key, value in data.items()
+        }
         if data.get("old_debt") is None:
             data["old_debt"] = Decimal("0.00")
         return data
+
+    @property
+    def address_lines(self) -> str | None:  # pragma: no cover
+        if self.full_address:
+            return "\n".join(re.split(r", (?=\d{4})", self.full_address))
+        return None
 
 
 class DafoResponse(DataClass):

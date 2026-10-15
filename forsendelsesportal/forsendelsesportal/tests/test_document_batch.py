@@ -353,6 +353,7 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
             dependency.return_value.return_value = JobResult(
                 job_result_data={"foo": "bar"}
             )
+            dependency.meta = {"job_type": "eskat"}
             mock_get_current_job.return_value.fetch_dependencies.return_value = [
                 dependency
             ]

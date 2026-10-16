@@ -10,7 +10,7 @@ from functools import cached_property
 from hashlib import sha256
 from pathlib import Path, PurePath
 from time import sleep
-from traceback import TracebackException
+from traceback import TracebackException, print_tb
 from typing import Any, Dict, List, Optional, Tuple, Type, cast
 from uuid import uuid4
 
@@ -899,6 +899,8 @@ class FillBatchJob(ForsJob):
 
     @staticmethod
     def on_failure(job: Job, connection, exc_type, exc_value, traceback):
+        print(f"JOB {job.id} FAILED WITH EXCEPTION: {exc_value}")
+        print_tb(traceback)
         FillBatchJob.logger.exception(exc_value)
 
     def run(self):
@@ -1111,7 +1113,19 @@ class FillBatchJob(ForsJob):
         # * Er det relevant at gemme fejlbeskeder, jobstatus, antal gennemførte osv?
 
     @staticmethod
+    def check_has_run():
+        connection: Redis = get_connection("default")
+        current: Job | None = get_current_job()
+        assert current is not None
+        if connection.sismember(
+            f"{current.meta['job_key']}:{current.meta['job_type']}:completed",
+            current.id,
+        ):
+            print(f"JOB {current.id} HAS ALREADY COMPLETED")
+
+    @staticmethod
     def get_eskat_info(recipient_id: str, year: int, document_type: str) -> JobResult:
+        FillBatchJob.check_has_run()
         sleep(0.5)  # Vent lidt, så vi ikke overbelaster eSkat
         data = None
         latest_exception = None
@@ -1136,6 +1150,7 @@ class FillBatchJob(ForsJob):
 
     @staticmethod
     def get_dafo_info(recipient_id: str) -> JobResult:
+        FillBatchJob.check_has_run()
         with DafoClient.from_settings() as dafo_client:
             try:
                 data = dafo_client.fetch(id=recipient_id).to_dict()
@@ -1149,6 +1164,7 @@ class FillBatchJob(ForsJob):
 
     @staticmethod
     def render_odt(redis_odt_key, recipient_id: str, out_dir: Path) -> JobResult:
+        FillBatchJob.check_has_run()
         try:
             connection: Redis = get_connection("default")
             current: Job | None = get_current_job()
@@ -1202,6 +1218,7 @@ class FillBatchJob(ForsJob):
     def render_pdf(
         batch_pk: int, template_pk: int, tax_year: int, out_dir: Path | None = None
     ) -> JobResult:
+        FillBatchJob.check_has_run()
         # Render a chunk of pdfs in one go
         current: Job | None = get_current_job()
         assert current is not None

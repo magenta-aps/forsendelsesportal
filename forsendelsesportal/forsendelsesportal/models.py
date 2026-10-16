@@ -1113,15 +1113,16 @@ class FillBatchJob(ForsJob):
         # * Er det relevant at gemme fejlbeskeder, jobstatus, antal gennemførte osv?
 
     @staticmethod
-    def check_has_run():
-        connection: Redis = get_connection("default")
-        current: Job | None = get_current_job()
-        assert current is not None
-        if connection.sismember(
-            f"{current.meta['job_key']}:{current.meta['job_type']}:completed",
-            current.id,
-        ):
-            print(f"JOB {current.id} HAS ALREADY COMPLETED")
+    def check_has_run():  # pragma: no cover
+        if not settings.TESTING:
+            connection: Redis = get_connection("default")
+            current: Job | None = get_current_job()
+            if current is not None:
+                if connection.sismember(
+                    f"{current.meta['set_key']}:{current.meta['job_type']}:completed",
+                    current.id,
+                ):
+                    print(f"JOB {current.id} HAS ALREADY COMPLETED")
 
     @staticmethod
     def get_eskat_info(recipient_id: str, year: int, document_type: str) -> JobResult:

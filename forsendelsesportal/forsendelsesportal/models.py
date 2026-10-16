@@ -1083,6 +1083,35 @@ class FillBatchJob(ForsJob):
         pdf_key = f"shared:pdf:{self.pk}"
         redis_conn.set(pdf_key, pickle.dumps(pdf_jobs), ex=10 * 60 * 60)
 
+        pdf_job = queue.enqueue(
+            f=FillBatchJob.render_pdf,
+            job_id=f"{self.job_prefix}-pdf-{counters[FillBatchJob.TYPE_PDF]}",
+            on_success=FillBatchJob.on_success,
+            on_failure=FillBatchJob.on_failure,
+            result_ttl=3600,
+            meta={
+                "set_key": self.set_key,
+                "job_type": FillBatchJob.TYPE_PDF,
+                "batch_pk": self.batch.pk,
+                "job_pk": self.pk,
+                "items": list(odt_job_chunk.keys()),
+                "in_total": True,
+                # includes return value from FillBatchJob.render_pdf
+                # in response to websocket
+                "forward_return_value": True,
+            },
+            kwargs={
+                "batch_pk": self.batch.pk,
+                "template_pk": self.template.pk,
+                "tax_year": self.tax_year,
+                "out_dir": self.working_dir,
+            },
+        )
+        print(f"pdf job {pdf_job.id} contains ids [{list(odt_job_chunk.keys())}]")
+        jobs.append(pdf_job)
+        # queue.enqueue_many([pdf_job])
+        self.register_job(pdf_job)
+
         # cleanup_job = queue.enqueue(
         #     f=FillBatchJob.cleanup,
         #     job_id=f"{self.job_prefix}-cleanup-{uuid4().hex}",
@@ -1157,6 +1186,9 @@ class FillBatchJob(ForsJob):
                     if out_dir is not None:  # pragma: no cover
                         out_file = out_dir / f"{recipient_id}.eskat"
                         out_file.write_text(str(data))
+
+                        out_file = out_dir / f"{recipient_id}.eskat.bin"
+                        out_file.write_bytes(pickle.dumps(data))
                     break
                 except Exception as e:
                     retries -= 1
@@ -1248,9 +1280,76 @@ class FillBatchJob(ForsJob):
     ) -> JobResult:
         FillBatchJob.check_has_run()
         # Render a chunk of pdfs in one go
+
         current: Job | None = get_current_job()
         assert current is not None
+        """
+        odt_pending_count = connection.scard(
+        f"{current.meta['set_key']}:{FillBatchJob.TYPE_ODT}:pending"
+        )
+        if odt_pending_count > 0:
+            raise Exception("test")
+        odt_files = {file.stem for file in out_dir.iterdir() if file.suffix == ".odt"}
+        pdf_files = {file.stem for file in out_dir.iterdir() if file.suffix == ".pdf"}
+        missing_ids = odt_files - pdf_files
 
+        # kør indtil odt_pending_count == 0 og pdf_files_count == odt_files_count
+        # hvis pdf_files_count == odt_files_count og odt_pending_count > 0
+        #     vent 1 sek
+        # else
+        #     konvertér chunks á 200 odts til pdf
+        document_pk_map = {}
+        completed_ids = []
+        failed_ids = []
+        while len(missing_ids) > 0 or odt_pending_count > 0:
+            print(f"odt_files: {len(odt_files)}")
+            print(f"pdf_files: {len(pdf_files)}")
+            print(f"missing_ids: {len(missing_ids)}")
+            print(f"odt_pending_count: {odt_pending_count}")
+
+            if len(missing_ids) > 0:
+                chunk = list(missing_ids)[0:200]
+                print(f"convert chunk {chunk}")
+                odt_paths = {id: out_dir / f"{id}.odt" for id in chunk}
+                pdf_dir, pdf_path_map = ODTUtil.to_pdf(odt_paths, out_dir)
+                for recipient_id, pdf_path in pdf_path_map.items():
+
+                    eskat_data = pickle.loads(
+                    (out_dir / f"{recipient_id}.eskat.bin").read_bytes()
+                    )
+                    registration_date = eskat_data["registration_date"]
+
+                    new_document = Document.create(
+                        batch=batch_pk,
+                        template=template_pk,
+                        recipient_id=recipient_id,
+                        tax_year=tax_year,
+                        eskat_registration_date=registration_date,
+                        file_path=pdf_path,
+                        version=None,
+                    )
+                    document_pk_map[recipient_id] = new_document.pk
+                    completed_ids.append(recipient_id)
+            else:
+                sleep(2)
+
+            odt_pending_count = connection.scard(
+            f"{current.meta['set_key']}:{FillBatchJob.TYPE_ODT}:pending"
+            )
+            odt_files = {
+            file.stem for file in out_dir.iterdir() if file.suffix == ".odt"
+            }
+            pdf_files = {
+            file.stem for file in out_dir.iterdir() if file.suffix == ".pdf"
+            }
+            missing_ids = odt_files - pdf_files
+
+        return JobResult(
+            job_result_data=document_pk_map,
+            completed_ids=completed_ids,
+            failed_ids=failed_ids,
+        )
+        """
         odt_paths: Dict[str, Path] = {}
         registration_dates: Dict[str, datetime] = {}
         completed_ids = []
@@ -1291,33 +1390,48 @@ class FillBatchJob(ForsJob):
                     assert type(render_odt_result_data) is dict
                     recipient_id = render_odt_result_data["recipient_id"]
                     odt_path: Path = render_odt_result_data["out_filename"]
-                    registration_date = render_odt_result_data["registration_date"]
-                    odt_paths[recipient_id] = odt_path
-                    registration_dates[recipient_id] = registration_date
+                    if odt_path.exists():
+                        odt_paths[recipient_id] = odt_path
+                        registration_dates[recipient_id] = render_odt_result_data[
+                            "registration_date"
+                        ]
 
-        if len(odt_paths) > 0:
+        exception = None
+
+        runs = 5
+        while len(odt_paths) > 0 and runs > 0:
+            if runs < 5:
+                print(f"Rerun pdf for {odt_paths.keys()}")
+            runs -= 1
+
             pdf_dir, pdf_path_map = ODTUtil.to_pdf(odt_paths, out_dir)
-            exception = None
             for recipient_id in odt_paths.keys():
                 try:
                     pdf_path: Path = pdf_path_map[recipient_id]
-                    registration_date = registration_dates[recipient_id]
+                    if pdf_path.exists():
+                        registration_date = registration_dates[recipient_id]
 
-                    new_document = Document.create(
-                        batch=batch_pk,
-                        template=template_pk,
-                        recipient_id=recipient_id,
-                        tax_year=tax_year,
-                        eskat_registration_date=registration_date,
-                        file_path=pdf_path,
-                        version=None,
-                    )
-                    document_pk_map[recipient_id] = new_document.pk
-                    completed_ids.append(recipient_id)
+                        new_document = Document.create(
+                            batch=batch_pk,
+                            template=template_pk,
+                            recipient_id=recipient_id,
+                            tax_year=tax_year,
+                            eskat_registration_date=registration_date,
+                            file_path=pdf_path,
+                            version=None,
+                        )
+                        document_pk_map[recipient_id] = new_document.pk
+                        completed_ids.append(recipient_id)
                 except Exception as e:
                     exception = e
-            if exception is not None:
-                raise exception
+            for id in completed_ids:
+                if id in odt_paths:
+                    del odt_paths[id]
+
+        if exception is not None:
+            raise exception
+
+        print(f"return {completed_ids}")
         return JobResult(
             job_result_data=document_pk_map,
             completed_ids=completed_ids,

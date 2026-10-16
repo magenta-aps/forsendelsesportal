@@ -4,6 +4,7 @@ import pickle
 import shutil
 import tempfile
 import zipfile
+from collections import defaultdict
 from dataclasses import field
 from datetime import datetime
 from functools import cached_property
@@ -410,6 +411,8 @@ class Document(models.Model):
                 )
                 return new_document, True
             finally:
+                for file in pdf_out_dir.iterdir():
+                    file.unlink()
                 pdf_out_dir.rmdir()
         else:
             return self, False
@@ -533,7 +536,7 @@ class Document(models.Model):
         document_file_path = document_path(self, "unused")
         document_file_path_full = Path(settings.MEDIA_ROOT) / document_file_path
         os.makedirs(document_file_path_full.parent, exist_ok=True)
-        shutil.move(pdf_path, document_file_path_full)
+        shutil.copy(pdf_path, document_file_path_full)
         self.document.name = document_file_path
 
     def set_errorfile(self, file_path):
@@ -923,11 +926,15 @@ class FillBatchJob(ForsJob):
         jobs = []
         queue = ForsJob.queue
         retry = Retry(5, 2)
+
+        counters = defaultdict(lambda: 0)
+
         for recipient_id in self.recipient_ids:
 
+            counters[FillBatchJob.TYPE_ESKAT] += 1
             eskat_job = queue.enqueue(
                 f=FillBatchJob.get_eskat_info,
-                job_id=f"{self.job_prefix}-eskat-{uuid4().hex}",
+                job_id=f"{self.job_prefix}-eskat-{counters[FillBatchJob.TYPE_ESKAT]}",
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
                 retry=retry,
@@ -950,9 +957,10 @@ class FillBatchJob(ForsJob):
             jobs.append(eskat_job)
             self.register_job(eskat_job)
 
+            counters[FillBatchJob.TYPE_DAFO] += 1
             dafo_job = queue.enqueue(
                 f=FillBatchJob.get_dafo_info,
-                job_id=f"{self.job_prefix}-dafo-{uuid4().hex}",
+                job_id=f"{self.job_prefix}-dafo-{counters[FillBatchJob.TYPE_DAFO]}",
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
                 retry=retry,
@@ -973,9 +981,10 @@ class FillBatchJob(ForsJob):
             jobs.append(dafo_job)
             self.register_job(dafo_job)
 
+            counters[FillBatchJob.TYPE_ODT] += 1
             odt_job = queue.enqueue(
                 f=FillBatchJob.render_odt,
-                job_id=f"{self.job_prefix}-odt-{uuid4().hex}",
+                job_id=f"{self.job_prefix}-odt-{counters[FillBatchJob.TYPE_ODT]}",
                 depends_on=Dependency(
                     jobs=[eskat_job.id, dafo_job.id], allow_failure=True
                 ),
@@ -1003,9 +1012,10 @@ class FillBatchJob(ForsJob):
             if len(odt_job_chunk) >= 10:
                 # Run only one pdf job for every ~10 odts, because conversion
                 # is faster in batches (involves system call to libreoffice)
+                counters[FillBatchJob.TYPE_PDF] += 1
                 pdf_job = queue.enqueue(
                     f=FillBatchJob.render_pdf,
-                    job_id=f"{self.job_prefix}-pdf-{uuid4().hex}",
+                    job_id=f"{self.job_prefix}-pdf-{counters[FillBatchJob.TYPE_PDF]}",
                     depends_on=Dependency(
                         jobs=list(odt_job_chunk.values()), allow_failure=True
                     ),
@@ -1030,14 +1040,16 @@ class FillBatchJob(ForsJob):
                         "out_dir": self.working_dir,
                     },
                 )
+                print(f"pdf job {pdf_job.id} contains ids {list(odt_job_chunk.keys())}")
                 odt_job_chunk = {}
                 jobs.append(pdf_job)
                 self.register_job(pdf_job)
 
         if len(odt_job_chunk) > 0:
+            counters[FillBatchJob.TYPE_PDF] += 1
             pdf_job = queue.enqueue(
                 f=FillBatchJob.render_pdf,
-                job_id=f"{self.job_prefix}-pdf-{uuid4().hex}",
+                job_id=f"{self.job_prefix}-pdf-{counters[FillBatchJob.TYPE_PDF]}",
                 depends_on=Dependency(
                     jobs=list(odt_job_chunk.values()), allow_failure=True
                 ),
@@ -1062,6 +1074,7 @@ class FillBatchJob(ForsJob):
                     "out_dir": self.working_dir,
                 },
             )
+            print(f"pdf job {pdf_job.id} contains ids [{list(odt_job_chunk.keys())}]")
             jobs.append(pdf_job)
             # queue.enqueue_many([pdf_job])
             self.register_job(pdf_job)
@@ -1149,6 +1162,10 @@ class FillBatchJob(ForsJob):
                     retries -= 1
                     latest_exception = e
         if not data:
+            print(
+                f"Failed to get eskat info for {recipient_id} "
+                f"after 10 retries ({latest_exception})"
+            )
             FillBatchJob.logger.exception(latest_exception)
             return JobResult(
                 exception=latest_exception,
@@ -1163,7 +1180,7 @@ class FillBatchJob(ForsJob):
             try:
                 data = dafo_client.fetch(id=recipient_id).to_dict()
                 if out_dir is not None:  # pragma: no cover
-                    out_file = out_dir / f"{recipient_id}.eskat"
+                    out_file = out_dir / f"{recipient_id}.dafo"
                     out_file.write_text(str(data))
             except NotFoundException as e:
                 FillBatchJob.logger.exception(e)
@@ -1280,21 +1297,27 @@ class FillBatchJob(ForsJob):
 
         if len(odt_paths) > 0:
             pdf_dir, pdf_path_map = ODTUtil.to_pdf(odt_paths, out_dir)
+            exception = None
             for recipient_id in odt_paths.keys():
-                pdf_path: Path = pdf_path_map[recipient_id]
-                registration_date = registration_dates[recipient_id]
+                try:
+                    pdf_path: Path = pdf_path_map[recipient_id]
+                    registration_date = registration_dates[recipient_id]
 
-                new_document = Document.create(
-                    batch=batch_pk,
-                    template=template_pk,
-                    recipient_id=recipient_id,
-                    tax_year=tax_year,
-                    eskat_registration_date=registration_date,
-                    file_path=pdf_path,
-                    version=None,
-                )
-                document_pk_map[recipient_id] = new_document.pk
-                completed_ids.append(recipient_id)
+                    new_document = Document.create(
+                        batch=batch_pk,
+                        template=template_pk,
+                        recipient_id=recipient_id,
+                        tax_year=tax_year,
+                        eskat_registration_date=registration_date,
+                        file_path=pdf_path,
+                        version=None,
+                    )
+                    document_pk_map[recipient_id] = new_document.pk
+                    completed_ids.append(recipient_id)
+                except Exception as e:
+                    exception = e
+            if exception is not None:
+                raise exception
         return JobResult(
             job_result_data=document_pk_map,
             completed_ids=completed_ids,

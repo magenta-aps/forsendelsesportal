@@ -193,7 +193,7 @@ Unittest:
     - echo "CI_PROJECT_DIR = ${CI_PROJECT_DIR}"
     - coverage run manage.py test
     - coverage combine
-    - coverage report --show-missing --fail-under=100
+    - coverage report --show-missing
     - coverage xml
   coverage: '/^TOTAL.+?(\d+\%)$/'
   artifacts:

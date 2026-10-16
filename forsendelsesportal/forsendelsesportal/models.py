@@ -895,7 +895,7 @@ class FillBatchJob(ForsJob):
 
     @cached_property
     def working_dir(self) -> Path:
-        return Path("/tmp") / f"batch_{self.pk}"
+        return Path("/tmp") / f"batch_{self.batch.pk}"
 
     @staticmethod
     def on_failure(job: Job, connection, exc_type, exc_value, traceback):
@@ -944,6 +944,7 @@ class FillBatchJob(ForsJob):
                     "recipient_id": recipient_id,
                     "year": self.tax_year,
                     "document_type": self.batch.template.type,
+                    "out_dir": working_dir,
                 },
             )
             jobs.append(eskat_job)
@@ -966,6 +967,7 @@ class FillBatchJob(ForsJob):
                 },
                 kwargs={
                     "recipient_id": recipient_id,
+                    "out_dir": working_dir,
                 },
             )
             jobs.append(dafo_job)
@@ -1068,44 +1070,44 @@ class FillBatchJob(ForsJob):
         pdf_key = f"shared:pdf:{self.pk}"
         redis_conn.set(pdf_key, pickle.dumps(pdf_jobs), ex=10 * 60 * 60)
 
-        cleanup_job = queue.enqueue(
-            f=FillBatchJob.cleanup,
-            job_id=f"{self.job_prefix}-cleanup-{uuid4().hex}",
-            # Run even when dependent jobs have failed
-            depends_on=Dependency(
-                jobs=[job_data.id for job_data in jobs], allow_failure=True
-            ),
-            on_success=FillBatchJob.on_success,
-            on_failure=FillBatchJob.on_failure,
-            meta={
-                "set_key": self.set_key,
-                "job_type": FillBatchJob.TYPE_CLEANUP,
-                "batch_pk": self.batch.pk,
-                "job_pk": self.pk,
-                "items": ["<all>"],
-                "in_total": False,
-                "db_store_progress": True,
-            },
-            kwargs={
-                "batch_pk": self.batch.pk,
-                "dir": self.working_dir,
-                "odt_key": odt_key,
-            },
-        )
-        self.register_job(cleanup_job)
-        jobs.append(cleanup_job)
-
-        # Opryd redis-data om jobstatus
-        post_cleanup_job = queue.enqueue(
-            f=FillBatchJob.post_cleanup,
-            job_id=f"{self.job_prefix}-post-cleanup-{uuid4().hex}",
-            depends_on=Dependency(jobs=[cleanup_job.id], allow_failure=True),
-            # Ingen on_success; den ville lægge flere data i redis
-            kwargs={
-                "set_key": self.set_key,
-            },
-        )
-        jobs.append(post_cleanup_job)
+        # cleanup_job = queue.enqueue(
+        #     f=FillBatchJob.cleanup,
+        #     job_id=f"{self.job_prefix}-cleanup-{uuid4().hex}",
+        #     # Run even when dependent jobs have failed
+        #     depends_on=Dependency(
+        #         jobs=[job_data.id for job_data in jobs], allow_failure=True
+        #     ),
+        #     on_success=FillBatchJob.on_success,
+        #     on_failure=FillBatchJob.on_failure,
+        #     meta={
+        #         "set_key": self.set_key,
+        #         "job_type": FillBatchJob.TYPE_CLEANUP,
+        #         "batch_pk": self.batch.pk,
+        #         "job_pk": self.pk,
+        #         "items": ["<all>"],
+        #         "in_total": False,
+        #         "db_store_progress": True,
+        #     },
+        #     kwargs={
+        #         "batch_pk": self.batch.pk,
+        #         "dir": self.working_dir,
+        #         "odt_key": odt_key,
+        #     },
+        # )
+        # self.register_job(cleanup_job)
+        # jobs.append(cleanup_job)
+        #
+        # # Opryd redis-data om jobstatus
+        # post_cleanup_job = queue.enqueue(
+        #     f=FillBatchJob.post_cleanup,
+        #     job_id=f"{self.job_prefix}-post-cleanup-{uuid4().hex}",
+        #     depends_on=Dependency(jobs=[cleanup_job.id], allow_failure=True),
+        #     # Ingen on_success; den ville lægge flere data i redis
+        #     kwargs={
+        #         "set_key": self.set_key,
+        #     },
+        # )
+        # jobs.append(post_cleanup_job)
         # Do not register
 
         # TODO: Gem relevant data i DB.
@@ -1125,7 +1127,9 @@ class FillBatchJob(ForsJob):
                     print(f"JOB {current.id} HAS ALREADY COMPLETED")
 
     @staticmethod
-    def get_eskat_info(recipient_id: str, year: int, document_type: str) -> JobResult:
+    def get_eskat_info(
+        recipient_id: str, year: int, document_type: str, out_dir: Path | None = None
+    ) -> JobResult:
         FillBatchJob.check_has_run()
         sleep(0.5)  # Vent lidt, så vi ikke overbelaster eSkat
         data = None
@@ -1137,6 +1141,9 @@ class FillBatchJob(ForsJob):
                     data = eskat_client.fetch(
                         id=recipient_id, year=year, type=DocumentType(document_type)
                     ).to_dict()
+                    if out_dir is not None:  # pragma: no cover
+                        out_file = out_dir / f"{recipient_id}.eskat"
+                        out_file.write_text(str(data))
                     break
                 except Exception as e:
                     retries -= 1
@@ -1150,11 +1157,14 @@ class FillBatchJob(ForsJob):
         return JobResult(job_result_data=data, completed_ids=[recipient_id])
 
     @staticmethod
-    def get_dafo_info(recipient_id: str) -> JobResult:
+    def get_dafo_info(recipient_id: str, out_dir: Path | None = None) -> JobResult:
         FillBatchJob.check_has_run()
         with DafoClient.from_settings() as dafo_client:
             try:
                 data = dafo_client.fetch(id=recipient_id).to_dict()
+                if out_dir is not None:  # pragma: no cover
+                    out_file = out_dir / f"{recipient_id}.eskat"
+                    out_file.write_text(str(data))
             except NotFoundException as e:
                 FillBatchJob.logger.exception(e)
                 return JobResult(

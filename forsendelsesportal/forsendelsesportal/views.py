@@ -2,6 +2,7 @@ import logging
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
+from traceback import print_exception
 from typing import Any
 
 from common.views import show_error
@@ -599,6 +600,7 @@ class DocumentCreateSingleView(
                 reverse("forsendelsesportal:document_view", kwargs={"pk": document_id})
             )
         except Exception as e:
+            print_exception(e)
             logger.info(
                 f"User '{self.request.user.username}' tried to generate document "
                 f"from base data (type={template_type}, recipient_id={recipient_id}, "

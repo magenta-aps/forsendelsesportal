@@ -63,7 +63,7 @@ class DocumentBatchModelTest(DocumentBatchTestMixin, TestCase):
             temp_fullpath = temp_path / "test.pdf"
             temp_fullpath.write_bytes(b"Rendered output")
             mock_render.return_value = (
-                temp_dir,
+                temp_path,
                 {"0000000001": temp_fullpath, "0000000002": temp_fullpath},
             )
 
@@ -80,6 +80,15 @@ class DocumentBatchModelTest(DocumentBatchTestMixin, TestCase):
                 self.documentbatch1.template_version,
             )
             mock_set_document.assert_called_with(temp_fullpath)
+
+            temp_dir = TemporaryDirectory()
+            temp_path = Path(temp_dir.name)
+            temp_fullpath = temp_path / "test.pdf"
+            temp_fullpath.write_bytes(b"Rendered output")
+            mock_render.return_value = (
+                temp_path,
+                {"0000000001": temp_fullpath, "0000000002": temp_fullpath},
+            )
 
             document_count_before = Document.objects.count()
 
@@ -277,9 +286,14 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
 
     def test_get_dafo_info(self):
 
-        with override_settings(
-            PITU={**BatchCreateJobTest.pitu_test_settings, "load_dummy": True},
-            FIXTURES_FOLDER=TestCase.resources_dir,
+        with (
+            override_settings(
+                PITU={**BatchCreateJobTest.pitu_test_settings, "load_dummy": True},
+                FIXTURES_FOLDER=TestCase.resources_dir,
+            ),
+            patch(
+                "forsendelsesportal.models.get_current_job", return_value=MagicMock()
+            ),
         ):
 
             jobresult = self.job.get_dafo_info("0000000001")
@@ -392,9 +406,9 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
             pdf_file_path = pdf_path / "0000000001.pdf"
             pdf_file_path.write_bytes(b"Dummy data")
 
-            mock_to_pdf.return_value = (pdf_dir, {"0000000001": pdf_file_path})
+            mock_to_pdf.return_value = (pdf_path, {"0000000001": pdf_file_path})
 
-            result = self.job.render_pdf(self.documentbatch1.pk, 1, 2026)
+            result = self.job.render_pdf(self.documentbatch1.pk, 1, 2026, pdf_path)
 
             self.assertIsInstance(result, JobResult)
             self.assertEqual(result.failed_ids, ["0000000001"])
@@ -442,7 +456,7 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
             pdf_file_path = pdf_path / "0000000001.pdf"
             pdf_file_path.write_bytes(b"Dummy data")
 
-            mock_to_pdf.return_value = (pdf_dir, {"0000000001": pdf_file_path})
+            mock_to_pdf.return_value = (pdf_path, {"0000000001": pdf_file_path})
 
             result = self.job.render_pdf(self.documentbatch1.pk, 1, 2026)
 

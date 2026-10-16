@@ -420,9 +420,12 @@ class ODTUtil:
 
     @staticmethod
     def to_pdf(
-        odt_path_map: Dict[str, Path],
-    ) -> Tuple[TemporaryDirectory, Dict[str, Path]]:
-        out_dir = TemporaryDirectory(dir=settings.MEDIA_ROOT)
+        odt_path_map: Dict[str, Path], out_dir: Path | None = None
+    ) -> Tuple[Path, Dict[str, Path]]:
+        if out_dir is None:
+            out_dir = Path(
+                TemporaryDirectory(dir=settings.MEDIA_ROOT, delete=False).name
+            )
         retries = 5
         while retries > 0:  # pragma: no branch
             retries -= 1
@@ -433,7 +436,7 @@ class ODTUtil:
                     "--convert-to",
                     f"pdf:writer_pdf_Export:{ODTUtil.pdf_spec}",
                     "--outdir",
-                    out_dir.name,
+                    str(out_dir),
                     *[str(path) for path in odt_path_map.values() if path.exists()],
                     "2>&1",
                 ],
@@ -443,9 +446,8 @@ class ODTUtil:
                 break
 
         pdf_path_map: Dict[str, Path] = {}
-        pdf_dir_path = Path(out_dir.name)
         for key, odt_path in odt_path_map.items():
-            pdf_path = pdf_dir_path / (odt_path.name.rsplit(".", 1)[0] + ".pdf")
+            pdf_path = out_dir / (odt_path.name.rsplit(".", 1)[0] + ".pdf")
             pdf_path_map[key] = pdf_path
         return out_dir, pdf_path_map
 

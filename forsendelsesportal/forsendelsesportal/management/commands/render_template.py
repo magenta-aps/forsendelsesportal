@@ -21,12 +21,12 @@ class Command(BaseCommand):
             template.full_path(), {"Lars": {"name": "Lars"}, "Peter": {"name": "Peter"}}
         )
         pdf_output_dir, pdf_file_map = ODTUtil.to_pdf(odt_file_map)
-        pdf_output_dir_path = Path(pdf_output_dir.name)
 
         real_output_dir = Path(settings.MEDIA_ROOT) / "rendered_templates"
         real_output_dir.mkdir(parents=True, exist_ok=True)
-        for file_path in pdf_output_dir_path.iterdir():
+        for file_path in pdf_output_dir.iterdir():
             os.rename(
-                pdf_output_dir_path / file_path.name,
+                pdf_output_dir / file_path.name,
                 real_output_dir / file_path.name,
             )
+        pdf_output_dir.rmdir()

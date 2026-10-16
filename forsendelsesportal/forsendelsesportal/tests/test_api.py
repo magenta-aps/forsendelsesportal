@@ -76,7 +76,8 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
         )
         dummy_rendered_folder = TemporaryDirectory()
         with dummy_rendered_folder:
-            dummy_rendered_pdf_path = Path(dummy_rendered_folder.name) / "dummy.pdf"
+            dummy_rendered_path = Path(dummy_rendered_folder.name)
+            dummy_rendered_pdf_path = dummy_rendered_path / "dummy.pdf"
             dummy_rendered_pdf_path.write_bytes(b"New dummydata")
 
             with (
@@ -89,7 +90,7 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
                     Template,
                     "render",
                     return_value=(
-                        dummy_rendered_folder,
+                        dummy_rendered_path,
                         {"0000000001": dummy_rendered_pdf_path},
                     ),
                 ),
@@ -121,7 +122,8 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
         )
         dummy_rendered_folder = TemporaryDirectory()
         with dummy_rendered_folder:
-            dummy_rendered_pdf_path = Path(dummy_rendered_folder.name) / "dummy.pdf"
+            dummy_rendered_path = Path(dummy_rendered_folder.name)
+            dummy_rendered_pdf_path = dummy_rendered_path / "dummy.pdf"
             dummy_rendered_pdf_path.write_bytes(b"New dummydata")
 
             with (
@@ -134,7 +136,7 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
                     Template,
                     "render",
                     return_value=(
-                        dummy_rendered_folder,
+                        dummy_rendered_path,
                         {"0000000001": dummy_rendered_pdf_path},
                     ),
                 ),
@@ -276,7 +278,8 @@ class DocumentGetTest(EskatTestMixin, DocumentTestMixin, TestCase):
 
         dummy_rendered_folder = TemporaryDirectory()
         with dummy_rendered_folder:
-            dummy_rendered_pdf_path = Path(dummy_rendered_folder.name) / "dummy.pdf"
+            dummy_rendered_path = Path(dummy_rendered_folder.name)
+            dummy_rendered_pdf_path = dummy_rendered_path / "dummy.pdf"
             dummy_rendered_pdf_path.write_bytes(b"New dummydata")
 
             with (
@@ -289,7 +292,7 @@ class DocumentGetTest(EskatTestMixin, DocumentTestMixin, TestCase):
                     Template,
                     "render",
                     return_value=(
-                        dummy_rendered_folder,
+                        dummy_rendered_path,
                         {"0000000001": dummy_rendered_pdf_path},
                     ),
                 ),
@@ -437,7 +440,7 @@ class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestC
             temp_path = Path(temp_dir.name)
             temp_fullpath = temp_path / "test.pdf"
             temp_fullpath.write_bytes(b"Rendered output")
-            mock_render.return_value = (temp_dir, {"0000000002": temp_fullpath})
+            mock_render.return_value = (temp_path, {"0000000002": temp_fullpath})
 
             api = DocumentAPI()
             response = api.create_single(
@@ -729,7 +732,7 @@ class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestC
             temp_path = Path(temp_dir.name)
             temp_fullpath = temp_path / "test.pdf"
             temp_fullpath.write_bytes(b"Rendered output")
-            mock_render.return_value = (temp_dir, {"0000000002": temp_fullpath})
+            mock_render.return_value = (temp_path, {"0000000002": temp_fullpath})
 
             api = DocumentAPI()
             response = api.create_single(

@@ -6,9 +6,9 @@ import tempfile
 import zipfile
 from dataclasses import field
 from datetime import datetime
+from functools import cached_property
 from hashlib import sha256
 from pathlib import Path, PurePath
-from tempfile import TemporaryDirectory
 from time import sleep
 from traceback import TracebackException
 from typing import Any, Dict, List, Optional, Tuple, Type, cast
@@ -140,7 +140,7 @@ class Template(models.Model):
         self,
         contexts: Dict[str, Dict[str, Any]],
         version: int | None = None,
-    ) -> Tuple[TemporaryDirectory, Dict[str, Path]]:  # pragma: no cover
+    ) -> Tuple[Path, Dict[str, Path]]:  # pragma: no cover
         odt_out_dir, odt_mapping = ODTUtil.render_template(
             self.full_path(version), contexts
         )
@@ -240,18 +240,20 @@ class DocumentBatch(models.Model):
         if version is None:
             version = self.template_version
         pdf_out_dir, pdf_mapping = self.template.render(contexts, version)
-        with pdf_out_dir:
-            for recipient_id, pdf_path in pdf_mapping.items():
-                context = contexts[recipient_id]
-                document = Document(
-                    status=DocumentStatus.GENERATED,
-                    tax_year=tax_year,
-                    batch=self,
-                    recipient_id=recipient_id,
-                    eskat_registration_date=context.get("registration_date"),
-                )
-                document.set_document(pdf_path)
-                document.save()
+        for recipient_id, pdf_path in pdf_mapping.items():
+            context = contexts[recipient_id]
+            document = Document(
+                status=DocumentStatus.GENERATED,
+                tax_year=tax_year,
+                batch=self,
+                recipient_id=recipient_id,
+                eskat_registration_date=context.get("registration_date"),
+            )
+            document.set_document(pdf_path)
+            document.save()
+        for file in pdf_out_dir.iterdir():
+            file.unlink()
+        pdf_out_dir.rmdir()
         self.save_status(DocumentBatchStatus.GENERATED)
 
     def save_status(self, status: DocumentBatchStatus):
@@ -395,7 +397,7 @@ class Document(models.Model):
                 version=batch.template_version,
             )
 
-            with pdf_out_dir:
+            try:
                 pdf_path: Path = pdf_mapping[self.recipient_id]
                 new_document = Document.create(
                     self.batch,
@@ -407,6 +409,8 @@ class Document(models.Model):
                     self.version + 1,
                 )
                 return new_document, True
+            finally:
+                pdf_out_dir.rmdir()
         else:
             return self, False
 
@@ -525,7 +529,7 @@ class Document(models.Model):
     def latest_generated(self) -> datetime:
         return self.history.last().history_date
 
-    def set_document(self, pdf_path):
+    def set_document(self, pdf_path: Path):
         document_file_path = document_path(self, "unused")
         document_file_path_full = Path(settings.MEDIA_ROOT) / document_file_path
         os.makedirs(document_file_path_full.parent, exist_ok=True)
@@ -889,12 +893,19 @@ class FillBatchJob(ForsJob):
             result,
         )
 
+    @cached_property
+    def working_dir(self) -> Path:
+        return Path("/tmp") / f"batch_{self.pk}"
+
     @staticmethod
     def on_failure(job: Job, connection, exc_type, exc_value, traceback):
         FillBatchJob.logger.exception(exc_value)
 
     def run(self):
         redis_conn = get_connection("default")
+        working_dir = self.working_dir
+        if not working_dir.exists():  # pragma: no branch
+            working_dir.mkdir()
 
         # Read template file, and store unzipped data in redis
         odt_data = ODTUtil.load_to_memory(
@@ -902,9 +913,6 @@ class FillBatchJob(ForsJob):
         )
         odt_key = f"shared:odt:{uuid4().hex}"
         redis_conn.set(odt_key, pickle.dumps(odt_data), ex=10 * 60 * 60)
-
-        # Temp dir that will not be auto-deleted on scope exit
-        odt_dir = Path(TemporaryDirectory(delete=False).name)
 
         odt_job_chunk: Dict[str, str] = {}
 
@@ -981,7 +989,7 @@ class FillBatchJob(ForsJob):
                 kwargs={
                     "redis_odt_key": odt_key,
                     "recipient_id": recipient_id,
-                    "out_dir": odt_dir,
+                    "out_dir": self.working_dir,
                 },
             )
             jobs.append(odt_job)
@@ -1015,6 +1023,7 @@ class FillBatchJob(ForsJob):
                         "batch_pk": self.batch.pk,
                         "template_pk": self.template.pk,
                         "tax_year": self.tax_year,
+                        "out_dir": self.working_dir,
                     },
                 )
                 odt_job_chunk = {}
@@ -1046,6 +1055,7 @@ class FillBatchJob(ForsJob):
                     "batch_pk": self.batch.pk,
                     "template_pk": self.template.pk,
                     "tax_year": self.tax_year,
+                    "out_dir": self.working_dir,
                 },
             )
             jobs.append(pdf_job)
@@ -1076,7 +1086,7 @@ class FillBatchJob(ForsJob):
             },
             kwargs={
                 "batch_pk": self.batch.pk,
-                "dir": odt_dir,
+                "dir": self.working_dir,
                 "odt_key": odt_key,
             },
         )
@@ -1095,10 +1105,6 @@ class FillBatchJob(ForsJob):
         )
         jobs.append(post_cleanup_job)
         # Do not register
-
-        # pipe = redis_conn.pipeline()
-        # queue.enqueue_many(jobs, pipe)
-        # pipe.execute()
 
         # TODO: Gem relevant data i DB.
         #  Det er data som vi vil vise i UI hvis man kommer ind dagen efter
@@ -1193,10 +1199,13 @@ class FillBatchJob(ForsJob):
             )
 
     @staticmethod
-    def render_pdf(batch_pk: int, template_pk: int, tax_year: int) -> JobResult:
+    def render_pdf(
+        batch_pk: int, template_pk: int, tax_year: int, out_dir: Path | None = None
+    ) -> JobResult:
         # Render a chunk of pdfs in one go
         current: Job | None = get_current_job()
         assert current is not None
+
         odt_paths: Dict[str, Path] = {}
         registration_dates: Dict[str, datetime] = {}
         completed_ids = []
@@ -1242,24 +1251,22 @@ class FillBatchJob(ForsJob):
                     registration_dates[recipient_id] = registration_date
 
         if len(odt_paths) > 0:
+            pdf_dir, pdf_path_map = ODTUtil.to_pdf(odt_paths, out_dir)
+            for recipient_id in odt_paths.keys():
+                pdf_path: Path = pdf_path_map[recipient_id]
+                registration_date = registration_dates[recipient_id]
 
-            pdf_dir, pdf_path_map = ODTUtil.to_pdf(odt_paths)
-            with pdf_dir:
-                for recipient_id in odt_paths.keys():
-                    pdf_path: Path = pdf_path_map[recipient_id]
-                    registration_date = registration_dates[recipient_id]
-
-                    new_document = Document.create(
-                        batch=batch_pk,
-                        template=template_pk,
-                        recipient_id=recipient_id,
-                        tax_year=tax_year,
-                        eskat_registration_date=registration_date,
-                        file_path=pdf_path,
-                        version=None,
-                    )
-                    document_pk_map[recipient_id] = new_document.pk
-                    completed_ids.append(recipient_id)
+                new_document = Document.create(
+                    batch=batch_pk,
+                    template=template_pk,
+                    recipient_id=recipient_id,
+                    tax_year=tax_year,
+                    eskat_registration_date=registration_date,
+                    file_path=pdf_path,
+                    version=None,
+                )
+                document_pk_map[recipient_id] = new_document.pk
+                completed_ids.append(recipient_id)
         return JobResult(
             job_result_data=document_pk_map,
             completed_ids=completed_ids,

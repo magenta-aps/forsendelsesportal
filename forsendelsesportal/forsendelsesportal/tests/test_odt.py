@@ -4,6 +4,7 @@ import zipfile
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import List, Tuple
 from unittest.mock import patch
 
@@ -533,8 +534,9 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
     def test_to_pdf(self):
         rendered_odt = self.resources_dir / "templates" / "template.rendered.odt"
         odt_path_map = {"Lars": rendered_odt}
+        specified_out_dir = Path(TemporaryDirectory().name)
         with patch.object(subprocess, "run") as subprocess_mock:
-            out_dir, pdf_path_map = ODTUtil.to_pdf(odt_path_map)
+            out_dir, pdf_path_map = ODTUtil.to_pdf(odt_path_map, specified_out_dir)
             subprocess_mock.assert_called_with(
                 [
                     "libreoffice",
@@ -543,7 +545,7 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
                     "pdf:writer_pdf_Export:"
                     '{"SelectPdfVersion":{"type":"long","value":"3"}}',
                     "--outdir",
-                    out_dir.name,
+                    str(out_dir),
                     *[str(path) for path in odt_path_map.values()],
                     "2>&1",
                 ],
@@ -551,8 +553,9 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
             )
             self.assertEqual(
                 pdf_path_map,
-                {"Lars": Path(out_dir.name) / "template.rendered.pdf"},
+                {"Lars": out_dir / "template.rendered.pdf"},
             )
+            self.assertEqual(out_dir, specified_out_dir)
 
     def test_get_fields(self):
         with self.assertRaises(IncorrectODTException):

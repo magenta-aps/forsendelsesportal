@@ -1074,7 +1074,7 @@ class FillBatchJob(ForsJob):
                     "batch_pk": self.batch.pk,
                     "template_pk": self.template.pk,
                     "tax_year": self.tax_year,
-                    "out_dir": self.working_dir,
+                    "work_dir": self.working_dir,
                 },
             )
             print(f"pdf job {pdf_job.id} contains ids [{list(odt_job_chunk.keys())}]")
@@ -1469,6 +1469,36 @@ class FillBatchJob(ForsJob):
             failed_ids=failed_ids,
         )
         """
+
+    """
+    @staticmethod
+    def monitor_pdf(batch_pk: int, work_dir: Path, expected: int):
+        connection: Redis = get_connection("default")
+        current: Job | None = get_current_job()
+        assert current is not None
+        found: int = 0
+        observer = Observer()
+
+        def callback(file_path, count: int):
+            if count >= expected:
+                observer.stop()
+            id: str = file_path.split("/")[-1].split(".")[0]
+            ForsJob.change_status(
+                current,
+                connection,
+                FillBatchJob,
+                JobResult(
+                    job_result_data=document_pk_map,
+                    completed_ids=[id],
+                    failed_ids=[],
+                ),
+            )
+
+        observer.schedule(
+            RunningFileCounter(".pdf", 1, callback), str(work_dir), recursive=False
+        )
+        observer.start()
+    """
 
     @staticmethod
     def cleanup(batch_pk: int, dir: Path, odt_key: str | None) -> JobResult:

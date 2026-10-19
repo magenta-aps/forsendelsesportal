@@ -951,7 +951,7 @@ class FillBatchJob(ForsJob):
                     "recipient_id": recipient_id,
                     "year": self.tax_year,
                     "document_type": self.batch.template.type,
-                    "out_dir": working_dir,
+                    "work_dir": working_dir,
                 },
             )
             jobs.append(eskat_job)
@@ -975,7 +975,7 @@ class FillBatchJob(ForsJob):
                 },
                 kwargs={
                     "recipient_id": recipient_id,
-                    "out_dir": working_dir,
+                    "work_dir": working_dir,
                 },
             )
             jobs.append(dafo_job)
@@ -1002,7 +1002,7 @@ class FillBatchJob(ForsJob):
                 kwargs={
                     "redis_odt_key": odt_key,
                     "recipient_id": recipient_id,
-                    "out_dir": self.working_dir,
+                    "work_dir": self.working_dir,
                 },
             )
             jobs.append(odt_job)
@@ -1037,7 +1037,7 @@ class FillBatchJob(ForsJob):
                         "batch_pk": self.batch.pk,
                         "template_pk": self.template.pk,
                         "tax_year": self.tax_year,
-                        "out_dir": self.working_dir,
+                        "work_dir": self.working_dir,
                     },
                 )
                 print(f"pdf job {pdf_job.id} contains ids {list(odt_job_chunk.keys())}")
@@ -1106,7 +1106,7 @@ class FillBatchJob(ForsJob):
         #         "batch_pk": self.batch.pk,
         #         "template_pk": self.template.pk,
         #         "tax_year": self.tax_year,
-        #         "out_dir": self.working_dir,
+        #         "work_dir": self.working_dir,
         #     },
         # )
         # print(f"pdf job {pdf_job.id} contains ids [{list(odt_job_chunk.keys())}]")
@@ -1172,7 +1172,7 @@ class FillBatchJob(ForsJob):
 
     @staticmethod
     def get_eskat_info(
-        recipient_id: str, year: int, document_type: str, out_dir: Path | None = None
+        recipient_id: str, year: int, document_type: str, work_dir: Path | None = None
     ) -> JobResult:
         FillBatchJob.check_has_run()
         sleep(0.5)  # Vent lidt, så vi ikke overbelaster eSkat
@@ -1185,11 +1185,11 @@ class FillBatchJob(ForsJob):
                     data = eskat_client.fetch(
                         id=recipient_id, year=year, type=DocumentType(document_type)
                     ).to_dict()
-                    if out_dir is not None:  # pragma: no cover
-                        out_file = out_dir / f"{recipient_id}.eskat"
+                    if work_dir is not None:  # pragma: no cover
+                        out_file = work_dir / f"{recipient_id}.eskat"
                         out_file.write_text(str(data))
 
-                        out_file = out_dir / f"{recipient_id}.eskat.bin"
+                        out_file = work_dir / f"{recipient_id}.eskat.bin"
                         out_file.write_bytes(pickle.dumps(data))
                     break
                 except Exception as e:
@@ -1208,16 +1208,16 @@ class FillBatchJob(ForsJob):
         return JobResult(job_result_data=data, completed_ids=[recipient_id])
 
     @staticmethod
-    def get_dafo_info(recipient_id: str, out_dir: Path | None = None) -> JobResult:
+    def get_dafo_info(recipient_id: str, work_dir: Path | None = None) -> JobResult:
         FillBatchJob.check_has_run()
         with DafoClient.from_settings() as dafo_client:
             try:
                 data = dafo_client.fetch(id=recipient_id).to_dict()
-                if out_dir is not None:  # pragma: no cover
-                    out_file = out_dir / f"{recipient_id}.dafo"
+                if work_dir is not None:  # pragma: no cover
+                    out_file = work_dir / f"{recipient_id}.dafo"
                     out_file.write_text(str(data))
 
-                    out_file = out_dir / f"{recipient_id}.dafo.bin"
+                    out_file = work_dir / f"{recipient_id}.dafo.bin"
                     out_file.write_bytes(pickle.dumps(data))
             except NotFoundException as e:
                 FillBatchJob.logger.exception(e)
@@ -1228,7 +1228,7 @@ class FillBatchJob(ForsJob):
         return JobResult(job_result_data=data, completed_ids=[recipient_id])
 
     @staticmethod
-    def render_odt(redis_odt_key, recipient_id: str, out_dir: Path) -> JobResult:
+    def render_odt(redis_odt_key, recipient_id: str, work_dir: Path) -> JobResult:
         FillBatchJob.check_has_run()
         try:
             connection: Redis = get_connection("default")
@@ -1236,7 +1236,7 @@ class FillBatchJob(ForsJob):
             assert current is not None
             contexts = {}
 
-            eskat_file = out_dir / f"{recipient_id}.eskat.bin"
+            eskat_file = work_dir / f"{recipient_id}.eskat.bin"
             if eskat_file.is_file():
                 contexts[FillBatchJob.TYPE_ESKAT] = pickle.loads(
                     eskat_file.read_bytes()
@@ -1250,7 +1250,7 @@ class FillBatchJob(ForsJob):
                     failed_ids=[recipient_id],
                 )
 
-            dafo_file = out_dir / f"{recipient_id}.dafo.bin"
+            dafo_file = work_dir / f"{recipient_id}.dafo.bin"
             if dafo_file.is_file():
                 contexts[FillBatchJob.TYPE_DAFO] = pickle.loads(dafo_file.read_bytes())
             else:
@@ -1289,7 +1289,7 @@ class FillBatchJob(ForsJob):
             odt_raw = connection.get(redis_odt_key)
             assert type(odt_raw) is bytes
             odt_data: List[Tuple[zipfile.ZipInfo, bytes]] = pickle.loads(odt_raw)
-            out_filename: Path = out_dir / f"{recipient_id}.odt"
+            out_filename: Path = work_dir / f"{recipient_id}.odt"
             ODTUtil.render_single(odt_data, context, out_filename)
             return JobResult(
                 job_result_data={

@@ -1416,19 +1416,22 @@ class FillBatchJob(ForsJob):
         current: Job | None = get_current_job()
         assert current is not None
 
+        completed_ids = []
+        failed_ids = set()
+
         odt_paths: Dict[str, Path] = {}
         registration_dates: Dict[str, datetime] = {}
         for id in current.meta["items"]:
             odt_path = work_dir / f"{id}.odt"
             if odt_path.is_file():
                 odt_paths[id] = odt_path
+            else:
+                failed_ids.add(id)
             eskat_path = work_dir / f"{id}.eskat.bin"
             if eskat_path.is_file():
                 eskat_data = pickle.loads(eskat_path.read_bytes())
                 registration_dates[id] = eskat_data["registration_date"]
 
-        completed_ids = []
-        failed_ids = []
         document_pk_map: Dict[str, int] = {}
         registration_date: datetime
 
@@ -1467,12 +1470,16 @@ class FillBatchJob(ForsJob):
                     del odt_paths[id]
 
         if exception is not None:
-            raise exception
+            pass
+            # raise exception
+
+        for key in odt_paths.keys():
+            failed_ids.add(key)
 
         return JobResult(
             job_result_data=document_pk_map,
             completed_ids=completed_ids,
-            failed_ids=failed_ids,
+            failed_ids=list(failed_ids),
         )
 
     """

@@ -344,7 +344,7 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
             self.assertIsNotNone(result.exception)
             self.assertEqual(
                 str(result.exception),
-                "Missing input data from TestJob in ODT rendering",
+                "Missing input data from eskat in ODT rendering",
             )
             mock_render_single.assert_not_called()
 
@@ -353,21 +353,20 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
         odt_key = "shared:odt:test"
         redis_conn = get_connection("default")
         redis_conn.set(odt_key, pickle.dumps(odt_data), ex=60 * 60)
+
         with (
             TemporaryDirectory() as tmp_dir,
             patch(
                 "forsendelsesportal.models.get_current_job", return_value=MagicMock()
-            ) as mock_get_current_job,
+            ),
             patch.object(ODTUtil, "render_single") as mock_render_single,
         ):
-            dependency = MagicMock()
-            dependency.return_value.return_value = JobResult(
-                job_result_data={"foo": "bar"}
-            )
-            dependency.meta = {"job_type": "eskat"}
-            mock_get_current_job.return_value.fetch_dependencies.return_value = [
-                dependency
-            ]
+            eskat_file = Path(tmp_dir) / "0000000001.eskat.bin"
+            eskat_file.write_bytes(pickle.dumps({"foo": "bar"}))
+
+            dafo_file = Path(tmp_dir) / "0000000001.dafo.bin"
+            dafo_file.write_bytes(pickle.dumps({"foo": "bar"}))
+
             result = self.job.render_odt(odt_key, "0000000001", Path(tmp_dir))
             self.assertIsInstance(result, JobResult)
             self.assertEqual(result.completed_ids, ["0000000001"])

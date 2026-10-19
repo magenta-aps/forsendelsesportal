@@ -1009,49 +1009,48 @@ class FillBatchJob(ForsJob):
             odt_job_chunk[recipient_id] = odt_job.id
             self.register_job(odt_job)
 
-            # if len(odt_job_chunk) >= 10:
-            #     # Run only one pdf job for every ~10 odts, because conversion
-            #     # is faster in batches (involves system call to libreoffice)
-            #     counters[FillBatchJob.TYPE_PDF] += 1
-            #     pdf_job = queue.enqueue(
-            #         f=FillBatchJob.render_pdf,
-            #         job_id=f"{self.job_prefix}-pdf-{counters[FillBatchJob.TYPE_PDF]}",
-            #         depends_on=Dependency(
-            #             jobs=list(odt_job_chunk.values()), allow_failure=True
-            #         ),
-            #         on_success=FillBatchJob.on_success,
-            #         on_failure=FillBatchJob.on_failure,
-            #         result_ttl=3600,
-            #         meta={
-            #             "set_key": self.set_key,
-            #             "job_type": FillBatchJob.TYPE_PDF,
-            #             "batch_pk": self.batch.pk,
-            #             "job_pk": self.pk,
-            #             "items": list(odt_job_chunk.keys()),
-            #             "in_total": True,
-            #             # includes return value from FillBatchJob.render_pdf
-            #             # in response to websocket
-            #             "forward_return_value": True,
-            #         },
-            #         kwargs={
-            #             "batch_pk": self.batch.pk,
-            #             "template_pk": self.template.pk,
-            #             "tax_year": self.tax_year,
-            #             "out_dir": self.working_dir,
-            #         },
-            #     )
-            #     print(f"pdf job {pdf_job.id}
-            #     contains ids {list(odt_job_chunk.keys())}")
-            #     odt_job_chunk = {}
-            #     jobs.append(pdf_job)
-            #     self.register_job(pdf_job)
+            if len(odt_job_chunk) >= 10:
+                # Run only one pdf job for every ~10 odts, because conversion
+                # is faster in batches (involves system call to libreoffice)
+                counters[FillBatchJob.TYPE_PDF] += 1
+                pdf_job = queue.enqueue(
+                    f=FillBatchJob.render_pdf_chunk,
+                    job_id=f"{self.job_prefix}-pdf-{counters[FillBatchJob.TYPE_PDF]}",
+                    depends_on=Dependency(
+                        jobs=list(odt_job_chunk.values()), allow_failure=True
+                    ),
+                    on_success=FillBatchJob.on_success,
+                    on_failure=FillBatchJob.on_failure,
+                    result_ttl=3600,
+                    meta={
+                        "set_key": self.set_key,
+                        "job_type": FillBatchJob.TYPE_PDF,
+                        "batch_pk": self.batch.pk,
+                        "job_pk": self.pk,
+                        "items": list(odt_job_chunk.keys()),
+                        "in_total": True,
+                        # includes return value from FillBatchJob.render_pdf
+                        # in response to websocket
+                        "forward_return_value": True,
+                    },
+                    kwargs={
+                        "batch_pk": self.batch.pk,
+                        "template_pk": self.template.pk,
+                        "tax_year": self.tax_year,
+                        "out_dir": self.working_dir,
+                    },
+                )
+                print(f"pdf job {pdf_job.id} contains ids {list(odt_job_chunk.keys())}")
+                odt_job_chunk = {}
+                jobs.append(pdf_job)
+                self.register_job(pdf_job)
 
         # TODO: Enqueue only a set number of pdf jobs,
         #  something like 1 for each 1000 ids, up to a maximum
         if len(odt_job_chunk) > 0:
             counters[FillBatchJob.TYPE_PDF] += 1
             pdf_job = queue.enqueue(
-                f=FillBatchJob.render_pdf,
+                f=FillBatchJob.render_pdf_chunk,
                 job_id=f"{self.job_prefix}-pdf-{counters[FillBatchJob.TYPE_PDF]}",
                 depends_on=Dependency(
                     jobs=list(odt_job_chunk.values()), allow_failure=True
@@ -1217,6 +1216,9 @@ class FillBatchJob(ForsJob):
                 if out_dir is not None:  # pragma: no cover
                     out_file = out_dir / f"{recipient_id}.dafo"
                     out_file.write_text(str(data))
+
+                    out_file = out_dir / f"{recipient_id}.dafo.bin"
+                    out_file.write_bytes(pickle.dumps(data))
             except NotFoundException as e:
                 FillBatchJob.logger.exception(e)
                 return JobResult(
@@ -1227,32 +1229,58 @@ class FillBatchJob(ForsJob):
 
     @staticmethod
     def render_odt(redis_odt_key, recipient_id: str, out_dir: Path) -> JobResult:
-        print("render odt")
         FillBatchJob.check_has_run()
         try:
             connection: Redis = get_connection("default")
             current: Job | None = get_current_job()
             assert current is not None
             contexts = {}
-            for dependency in current.fetch_dependencies():
-                if dependency is not None:
-                    dependency_result: JobResult = cast(
-                        JobResult, dependency.return_value()
-                    )
-                    if (
-                        dependency_result is None
-                        or dependency_result.job_result_data is None
-                    ):
-                        return JobResult(
-                            exception=InputDataMissingException(
-                                f"Missing input data from "
-                                f"{dependency.meta['job_type']} in ODT rendering"
-                            ),
-                            failed_ids=[recipient_id],
-                        )
-                    contexts[dependency.meta["job_type"]] = (
-                        dependency_result.job_result_data
-                    )
+
+            eskat_file = out_dir / f"{recipient_id}.eskat.bin"
+            if eskat_file.is_file():
+                contexts[FillBatchJob.TYPE_ESKAT] = pickle.loads(
+                    eskat_file.read_bytes()
+                )
+            else:
+                return JobResult(
+                    exception=InputDataMissingException(
+                        f"Missing input data from "
+                        f"{FillBatchJob.TYPE_ESKAT} in ODT rendering"
+                    ),
+                    failed_ids=[recipient_id],
+                )
+
+            dafo_file = out_dir / f"{recipient_id}.dafo.bin"
+            if dafo_file.is_file():
+                contexts[FillBatchJob.TYPE_DAFO] = pickle.loads(dafo_file.read_bytes())
+            else:
+                return JobResult(
+                    exception=InputDataMissingException(
+                        f"Missing input data from "
+                        f"{FillBatchJob.TYPE_DAFO} in ODT rendering"
+                    ),
+                    failed_ids=[recipient_id],
+                )
+
+            # for dependency in current.fetch_dependencies():
+            #     if dependency is not None:
+            #         dependency_result: JobResult = cast(
+            #             JobResult, dependency.return_value()
+            #         )
+            #         if (
+            #             dependency_result is None
+            #             or dependency_result.job_result_data is None
+            #         ):
+            #             return JobResult(
+            #                 exception=InputDataMissingException(
+            #                     f"Missing input data from "
+            #                     f"{dependency.meta['job_type']} in ODT rendering"
+            #                 ),
+            #                 failed_ids=[recipient_id],
+            #             )
+            #         contexts[dependency.meta["job_type"]] = (
+            #             dependency_result.job_result_data
+            #         )
             context = dict_merge(
                 contexts.get(FillBatchJob.TYPE_DAFO, {}),
                 contexts[FillBatchJob.TYPE_ESKAT],
@@ -1277,11 +1305,9 @@ class FillBatchJob(ForsJob):
                 exception=e,
                 failed_ids=[recipient_id],
             )
-        finally:
-            print("odt job complete")
 
     @staticmethod
-    def render_pdf(
+    def render_pdf_all(
         batch_pk: int, template_pk: int, tax_year: int, work_dir: Path
     ) -> JobResult:
         FillBatchJob.check_has_run()
@@ -1376,59 +1402,35 @@ class FillBatchJob(ForsJob):
             }
             missing_ids = odt_files - pdf_files
 
-        print(f"DONE. completed_ids: {completed_ids}")
         return JobResult(
             job_result_data=document_pk_map,
             completed_ids=completed_ids,
             failed_ids=failed_ids,
         )
 
-        """
+    @staticmethod
+    def render_pdf_chunk(
+        batch_pk: int, template_pk: int, tax_year: int, work_dir: Path
+    ):
+
+        current: Job | None = get_current_job()
+        assert current is not None
+
         odt_paths: Dict[str, Path] = {}
         registration_dates: Dict[str, datetime] = {}
+        for id in current.meta["items"]:
+            odt_path = work_dir / f"{id}.odt"
+            if odt_path.is_file():
+                odt_paths[id] = odt_path
+            eskat_path = work_dir / f"{id}.eskat.bin"
+            if eskat_path.is_file():
+                eskat_data = pickle.loads(eskat_path.read_bytes())
+                registration_dates[id] = eskat_data["registration_date"]
+
         completed_ids = []
         failed_ids = []
         document_pk_map: Dict[str, int] = {}
         registration_date: datetime
-        for dependency in current.fetch_dependencies():
-            if dependency is not None:
-                render_odt_result: JobResult = cast(
-                    JobResult, dependency.return_value()
-                )
-                if render_odt_result.exception is not None:
-                    failed_ids.extend(render_odt_result.failed_ids)
-
-                    for recipient_id in render_odt_result.failed_ids:
-                        # Store error with stacktrace
-                        with tempfile.NamedTemporaryFile(
-                            "w", dir=settings.MEDIA_ROOT
-                        ) as error_dump:
-                            error_dump_path = Path(error_dump.name)
-                            TracebackException.from_exception(
-                                render_odt_result.exception
-                            ).print(file=error_dump)
-                            error_document = Document.create(
-                                batch=batch_pk,
-                                template=template_pk,
-                                recipient_id=recipient_id,
-                                tax_year=tax_year,
-                                eskat_registration_date=None,
-                                file_path=error_dump_path,
-                                version=None,
-                                is_error=True,
-                            )
-                            document_pk_map[recipient_id] = error_document.pk
-
-                else:
-                    render_odt_result_data = render_odt_result.job_result_data
-                    assert type(render_odt_result_data) is dict
-                    recipient_id = render_odt_result_data["recipient_id"]
-                    odt_path: Path = render_odt_result_data["out_filename"]
-                    if odt_path.exists():
-                        odt_paths[recipient_id] = odt_path
-                        registration_dates[recipient_id] = render_odt_result_data[
-                            "registration_date"
-                        ]
 
         exception = None
 
@@ -1438,13 +1440,15 @@ class FillBatchJob(ForsJob):
                 print(f"Rerun pdf for {odt_paths.keys()}")
             runs -= 1
 
-            pdf_dir, pdf_path_map = ODTUtil.to_pdf(odt_paths, out_dir)
+            pdf_dir, pdf_path_map = ODTUtil.to_pdf(odt_paths, work_dir)
+
             for recipient_id in odt_paths.keys():
+
+                registration_date = registration_dates[recipient_id]
+
                 try:
                     pdf_path: Path = pdf_path_map[recipient_id]
                     if pdf_path.exists():
-                        registration_date = registration_dates[recipient_id]
-
                         new_document = Document.create(
                             batch=batch_pk,
                             template=template_pk,
@@ -1465,13 +1469,11 @@ class FillBatchJob(ForsJob):
         if exception is not None:
             raise exception
 
-        print(f"return {completed_ids}")
         return JobResult(
             job_result_data=document_pk_map,
             completed_ids=completed_ids,
             failed_ids=failed_ids,
         )
-        """
 
     """
     @staticmethod

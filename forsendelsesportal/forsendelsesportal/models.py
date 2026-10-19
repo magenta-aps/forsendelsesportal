@@ -1306,7 +1306,7 @@ class FillBatchJob(ForsJob):
         #     konvertér chunks á 200 odts til pdf
         document_pk_map = {}
         completed_ids = []
-        failed_ids = []
+        failed_ids: List[str] = []
         while len(missing_ids) > 0 or odt_pending_count > 0:
             print(f"odt_files: {len(odt_files)}")
             print(f"pdf_files: {len(pdf_files)}")
@@ -1373,6 +1373,7 @@ class FillBatchJob(ForsJob):
             }
             missing_ids = odt_files - pdf_files
 
+        print(f"DONE. completed_ids: {completed_ids}")
         return JobResult(
             job_result_data=document_pk_map,
             completed_ids=completed_ids,

@@ -1053,9 +1053,9 @@ class FillBatchJob(ForsJob):
             pdf_job = queue.enqueue(
                 f=FillBatchJob.render_pdf,
                 job_id=f"{self.job_prefix}-pdf-{counters[FillBatchJob.TYPE_PDF]}",
-                # depends_on=Dependency(
-                #     jobs=list(odt_job_chunk.values()), allow_failure=True
-                # ),
+                depends_on=Dependency(
+                    jobs=list(odt_job_chunk.values()), allow_failure=True
+                ),
                 on_success=FillBatchJob.on_success,
                 on_failure=FillBatchJob.on_failure,
                 result_ttl=3600,
@@ -1227,6 +1227,7 @@ class FillBatchJob(ForsJob):
 
     @staticmethod
     def render_odt(redis_odt_key, recipient_id: str, out_dir: Path) -> JobResult:
+        print("render odt")
         FillBatchJob.check_has_run()
         try:
             connection: Redis = get_connection("default")
@@ -1276,6 +1277,8 @@ class FillBatchJob(ForsJob):
                 exception=e,
                 failed_ids=[recipient_id],
             )
+        finally:
+            print("odt job complete")
 
     @staticmethod
     def render_pdf(
@@ -1472,7 +1475,8 @@ class FillBatchJob(ForsJob):
 
     """
     @staticmethod
-    def monitor_pdf(batch_pk: int, work_dir: Path, expected: int):
+    def monitor_pdf(batch_pk: int, template_pk: int,
+     tax_year: int, work_dir: Path, expected: int):
         connection: Redis = get_connection("default")
         current: Job | None = get_current_job()
         assert current is not None
@@ -1482,14 +1486,28 @@ class FillBatchJob(ForsJob):
         def callback(file_path, count: int):
             if count >= expected:
                 observer.stop()
-            id: str = file_path.split("/")[-1].split(".")[0]
+            recipient_id: str = file_path.split("/")[-1].split(".")[0]
+            eskat_data = pickle.loads(
+                (work_dir / f"{recipient_id}.eskat.bin").read_bytes()
+            )
+            registration_date = eskat_data["registration_date"]
+            new_document = Document.create(
+                batch=batch_pk,
+                template=template_pk,
+                recipient_id=recipient_id,
+                tax_year=tax_year,
+                eskat_registration_date=registration_date,
+                file_path=Path(pdf_path),
+                version=None,
+            )
+            document_pk_map[recipient_id] = new_document.pk
             ForsJob.change_status(
                 current,
                 connection,
                 FillBatchJob,
                 JobResult(
                     job_result_data=document_pk_map,
-                    completed_ids=[id],
+                    completed_ids=[recipient_id],
                     failed_ids=[],
                 ),
             )

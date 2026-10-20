@@ -1199,7 +1199,7 @@ class FillBatchJob(ForsJob):
                 except Exception as e:
                     retries -= 1
                     latest_exception = e
-        if not data:
+        if latest_exception is not None:
             print(
                 f"Failed to get eskat info for {recipient_id} "
                 f"after 10 retries ({latest_exception})"

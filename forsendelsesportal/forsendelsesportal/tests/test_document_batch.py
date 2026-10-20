@@ -445,7 +445,7 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
             self.assertEqual(
                 document_pdf_path.read_bytes(),
                 b"forsendelsesportal.exceptions.InputDataMissingException: "
-                b"Missing ODT file for PDF rendering\n",
+                b"Missing ODT file for PDF rendering 0000000001\n",
             )
 
     def test_render_pdf_success(self):

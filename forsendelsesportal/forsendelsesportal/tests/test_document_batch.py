@@ -357,7 +357,7 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
             patch.object(ODTUtil, "render_single") as mock_render_single,
         ):
 
-            eskat_file = Path(tmp_dir) / "0000000001.eskat.bin"
+            eskat_file = Path(tmp_dir) / "0000000001.eskat"
             eskat_file.write_bytes(pickle.dumps({"foo": "bar"}))
 
             result = self.job.render_odt(
@@ -382,10 +382,10 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
             ),
             patch.object(ODTUtil, "render_single") as mock_render_single,
         ):
-            eskat_file = Path(tmp_dir) / "0000000001.eskat.bin"
+            eskat_file = Path(tmp_dir) / "0000000001.eskat"
             eskat_file.write_bytes(pickle.dumps({"foo": "bar"}))
 
-            dafo_file = Path(tmp_dir) / "0000000001.dafo.bin"
+            dafo_file = Path(tmp_dir) / "0000000001.dafo"
             dafo_file.write_bytes(pickle.dumps({"foo": "bar"}))
 
             result = self.job.render_odt(
@@ -414,7 +414,7 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
 
             work_dir = TemporaryDirectory()
 
-            eskat_file = Path(work_dir.name) / "0000000001.eskat.bin"
+            eskat_file = Path(work_dir.name) / "0000000001.eskat"
             eskat_file.write_bytes(pickle.dumps({"registration_date": datetime.now()}))
 
             pdf_path = Path(work_dir.name)
@@ -465,7 +465,7 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
                 pdf_file_path.write_bytes(b"Dummy data")
                 mock_to_pdf.return_value = (work_path, {"0000000001": pdf_file_path})
 
-                eskat_file = Path(work_dir.name) / "0000000001.eskat.bin"
+                eskat_file = Path(work_dir.name) / "0000000001.eskat"
                 eskat_file.write_bytes(
                     pickle.dumps({"registration_date": datetime.now()})
                 )
@@ -512,7 +512,7 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
                 pdf_file_path = work_path / "0000000001.pdf"
                 mock_to_pdf.return_value = (work_path, {"0000000001": pdf_file_path})
 
-                eskat_file = Path(work_dir.name) / "0000000001.eskat.bin"
+                eskat_file = Path(work_dir.name) / "0000000001.eskat"
                 eskat_file.write_bytes(
                     pickle.dumps({"registration_date": datetime.now()})
                 )

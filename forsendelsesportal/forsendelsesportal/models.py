@@ -10,7 +10,6 @@ from datetime import datetime
 from functools import cached_property
 from hashlib import sha256
 from pathlib import Path, PurePath
-from time import sleep
 from traceback import TracebackException, print_tb
 from typing import Any, Dict, List, Optional, Tuple, Type, cast
 from uuid import uuid4
@@ -26,6 +25,7 @@ from django.db.models import Max, QuerySet
 from django.db.models.enums import TextChoices
 from django.utils.translation import gettext_lazy as _
 from django_rq import get_connection
+from limiters import SyncSemaphore
 from redis import Redis
 from rq import Queue
 from rq.job import Dependency, Job, Retry, get_current_job
@@ -1179,26 +1179,35 @@ class FillBatchJob(ForsJob):
         **kwargs,
     ) -> JobResult:
         FillBatchJob.check_has_run()
-        sleep(0.5)  # Vent lidt, så vi ikke overbelaster eSkat
         data = None
         latest_exception = None
+
+        connection: Redis = get_connection("default")
+        limiter = SyncSemaphore(
+            name="eskat",
+            capacity=2,
+            max_sleep=30,
+            expiry=30,
+            connection=connection,
+        )
+
         with EskatClient.from_settings() as eskat_client:
             retries = 10
             while retries > 0:  # pragma: no branch
-                try:
-                    data = eskat_client.fetch(
-                        id=recipient_id, year=tax_year, type=DocumentType(document_type)
-                    ).to_dict()
-                    if work_dir is not None:  # pragma: no cover
-                        out_file = work_dir / f"{recipient_id}.eskat"
-                        out_file.write_text(str(data))
-
-                        out_file = work_dir / f"{recipient_id}.eskat.bin"
-                        out_file.write_bytes(pickle.dumps(data))
-                    break
-                except Exception as e:
-                    retries -= 1
-                    latest_exception = e
+                with limiter:
+                    try:
+                        data = eskat_client.fetch(
+                            id=recipient_id,
+                            year=tax_year,
+                            type=DocumentType(document_type),
+                        ).to_dict()
+                        if work_dir is not None:  # pragma: no cover
+                            out_file = work_dir / f"{recipient_id}.eskat"
+                            out_file.write_bytes(pickle.dumps(data))
+                        break
+                    except Exception as e:
+                        retries -= 1
+                        latest_exception = e
         if latest_exception is not None:
             print(
                 f"Failed to get eskat info for {recipient_id} "
@@ -1224,9 +1233,6 @@ class FillBatchJob(ForsJob):
                 data = dafo_client.fetch(id=recipient_id).to_dict()
                 if work_dir is not None:  # pragma: no cover
                     out_file = work_dir / f"{recipient_id}.dafo"
-                    out_file.write_text(str(data))
-
-                    out_file = work_dir / f"{recipient_id}.dafo.bin"
                     out_file.write_bytes(pickle.dumps(data))
             except NotFoundException as e:
                 FillBatchJob.logger.exception(e)
@@ -1253,7 +1259,7 @@ class FillBatchJob(ForsJob):
             assert current is not None
             contexts = {}
 
-            eskat_file = work_dir / f"{recipient_id}.eskat.bin"
+            eskat_file = work_dir / f"{recipient_id}.eskat"
             if eskat_file.is_file():
                 contexts[FillBatchJob.TYPE_ESKAT] = pickle.loads(
                     eskat_file.read_bytes()
@@ -1267,7 +1273,7 @@ class FillBatchJob(ForsJob):
                     failed_ids=[recipient_id],
                 )
 
-            dafo_file = work_dir / f"{recipient_id}.dafo.bin"
+            dafo_file = work_dir / f"{recipient_id}.dafo"
             if dafo_file.is_file():
                 contexts[FillBatchJob.TYPE_DAFO] = pickle.loads(dafo_file.read_bytes())
 
@@ -1364,7 +1370,7 @@ class FillBatchJob(ForsJob):
                             continue
 
                         eskat_data = pickle.loads(
-                            (work_dir / f"{recipient_id}.eskat.bin").read_bytes()
+                            (work_dir / f"{recipient_id}.eskat").read_bytes()
                         )
                         registration_date = eskat_data["registration_date"]
 
@@ -1421,7 +1427,7 @@ class FillBatchJob(ForsJob):
                 odt_paths[id] = odt_path
             else:
                 failed_ids.add(id)
-            eskat_path = work_dir / f"{id}.eskat.bin"
+            eskat_path = work_dir / f"{id}.eskat"
             if eskat_path.is_file():
                 eskat_data = pickle.loads(eskat_path.read_bytes())
                 registration_dates[id] = eskat_data["registration_date"]
@@ -1500,7 +1506,7 @@ class FillBatchJob(ForsJob):
                 observer.stop()
             recipient_id: str = file_path.split("/")[-1].split(".")[0]
             eskat_data = pickle.loads(
-                (work_dir / f"{recipient_id}.eskat.bin").read_bytes()
+                (work_dir / f"{recipient_id}.eskat").read_bytes()
             )
             registration_date = eskat_data["registration_date"]
             new_document = Document.create(

@@ -1185,7 +1185,7 @@ class FillBatchJob(ForsJob):
         connection: Redis = get_connection("default")
         limiter = SyncSemaphore(
             name="eskat",
-            capacity=2,
+            capacity=1,
             max_sleep=30,
             expiry=30,
             connection=connection,

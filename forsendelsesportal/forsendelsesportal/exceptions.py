@@ -38,3 +38,7 @@ class InputDataMissingException(MessageException):
 
 class FetchFailedException(MessageException):
     pass
+
+
+class PdfRenderFailedException(MessageException):
+    pass

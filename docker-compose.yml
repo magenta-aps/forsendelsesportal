@@ -156,6 +156,7 @@ services:
     container_name: forsendelsesportal-worker
     image: forsendelsesportal:latest
     read_only: true
+    init: true  # æder zombier
     env_file:
       - ./dev-environment/forsendelsesportal.env
     depends_on:

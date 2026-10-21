@@ -37,3 +37,25 @@ class ResponseThen(HttpResponse):
     def close(self):
         super().close()
         self.run_after()
+
+
+# class RunningFileCounter(FileSystemEventHandler):
+#
+#     def __init__(self, suffix: str, min_size: int, callback: Callable):
+#         self.suffix = suffix
+#         self.min_size = min_size
+#         self.count = 0
+#         self.callback = callback
+#
+#     def on_created(self, event):
+#         if (
+#             event.src_path.endswith(self.suffix)
+#             and os.path.getsize(event.src_path) >= self.min_size
+#         ):
+#             self.count += 1
+#             self.callback(event.src_path, self.count)
+#
+#     def on_deleted(self, event):
+#         if event.src_path.endswith(self.suffix):
+#             self.count -= 1
+#             self.callback(event.src_path, self.count)

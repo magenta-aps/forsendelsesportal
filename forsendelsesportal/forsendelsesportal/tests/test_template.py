@@ -293,7 +293,7 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
             temp_path = Path(temp_dir.name)
             temp_fullpath = temp_path / "test.pdf"
             temp_fullpath.write_bytes(b"Rendered output")
-            mock_render.return_value = (temp_dir, {"default": temp_fullpath})
+            mock_render.return_value = (Path(temp_dir.name), {"default": temp_fullpath})
             view, response = self.request_get(
                 self.admin_user,
                 reverse("forsendelsesportal:template_render", kwargs=params)
@@ -334,7 +334,7 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
             temp_path = Path(temp_dir.name)
             temp_fullpath = temp_path / "test.pdf"
             temp_fullpath.write_bytes(b"Rendered output")
-            mock_render.return_value = (temp_dir, {"default": temp_fullpath})
+            mock_render.return_value = (Path(temp_dir.name), {"default": temp_fullpath})
 
             params = {"pk": self.template1.pk}
             view, response = self.request_get(

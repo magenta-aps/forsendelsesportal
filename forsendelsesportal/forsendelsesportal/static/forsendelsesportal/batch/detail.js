@@ -154,8 +154,6 @@ jobSocket.addEventListener("message", (e) => {
                 }
             }
         }
-        console.log("completed_document_ids", completed_document_ids);
-        console.log("failed_document_ids", failed_document_ids);
     }
 });
 

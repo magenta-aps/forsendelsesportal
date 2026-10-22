@@ -623,6 +623,17 @@ class EboksJobTest(EboksTestMixin, DocumentTestMixin, TestCase):
             self.assertIsInstance(result.exception, InputDataMissingException)
             self.assertEqual(result.failed_ids, ["0000000001"])
 
+    def test_send_fail_missing_document(self):
+        with (
+            patch.object(forsendelsesportal.models, "get_current_job"),
+            patch.object(Document, "send") as mock_send,
+            patch.object(EboksClient, "from_settings"),
+        ):
+            self.document1.delete()
+            result = EboksSendJob.send_eboks(self.documentbatch1.pk, "0000000001")
+            self.assertEqual(result.failed_ids, ["0000000001"])
+            mock_send.assert_not_called()
+
     def test_send_success(self):
         with (
             patch.object(forsendelsesportal.models, "get_current_job"),
@@ -660,6 +671,34 @@ class EboksJobTest(EboksTestMixin, DocumentTestMixin, TestCase):
             patch.object(
                 forsendelsesportal.models, "get_current_job", return_value=current_job
             ),
+            patch.object(Document, "send"),
+            patch("forsendelsesportal.clients.eboks.EboksClient.from_settings"),
+            patch("forsendelsesportal.models.EboksClient.from_settings"),
+            patch.object(EboksClient, "from_settings"),
+        ):
+            ForsJob.queue = django_rq.get_queue("low", commit_mode="auto")
+            self.job.run()
+            worker = SimpleWorker(
+                [self.job.queue], connection=self.job.queue.connection
+            )
+            worker.work(burst=True)
+            self.job.refresh_from_db()
+            self.assertTrue(self.job.complete)
+
+    def test_full_run_createjob_completed(self):
+        Document.objects.create(
+            status=DocumentStatus.GENERATED,
+            document=File(BytesIO(b"testdata"), name="test.pdf"),
+            batch=self.documentbatch1,
+            tax_year=2026,
+            recipient_id="0000000002",
+        )
+
+        self.create_job.complete = True
+        self.create_job.save()
+
+        with (
+            patch.object(forsendelsesportal.models, "get_current_job"),
             patch.object(Document, "send"),
             patch("forsendelsesportal.clients.eboks.EboksClient.from_settings"),
             patch("forsendelsesportal.models.EboksClient.from_settings"),

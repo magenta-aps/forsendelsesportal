@@ -1643,13 +1643,15 @@ class EboksSendJob(ForsJob):
         jobs: List[Job] = []
         queue = ForsJob.queue
 
-        pdf_key = f"shared:pdf:{self.creation_job.pk}"
-        pdf_jobs_raw = pickle.loads(redis_conn.get(pdf_key))
-        pdf_jobs = {
-            recipient_id: job_id
-            for job_id, recipient_ids in pdf_jobs_raw.items()
-            for recipient_id in recipient_ids
-        }
+        pdf_jobs: Dict[str, str] | None = None
+        if not self.creation_job.complete:
+            pdf_key = f"shared:pdf:{self.creation_job.pk}"
+            pdf_jobs_raw = pickle.loads(redis_conn.get(pdf_key))
+            pdf_jobs = {
+                recipient_id: job_id
+                for job_id, recipient_ids in pdf_jobs_raw.items()
+                for recipient_id in recipient_ids
+            }
 
         for recipient_id in self.recipient_ids:
             eboks_job = queue.enqueue(
@@ -1657,7 +1659,9 @@ class EboksSendJob(ForsJob):
                 job_id=f"{self.job_prefix}-eboks-{uuid4().hex}",
                 on_success=EboksSendJob.on_success,
                 on_failure=EboksSendJob.on_failure,
-                depends_on=[pdf_jobs[recipient_id]],
+                depends_on=(
+                    None if self.creation_job.complete else [pdf_jobs[recipient_id]]
+                ),
                 meta={
                     "set_key": self.set_key,
                     "job_type": EboksSendJob.TYPE_EBOKS,
@@ -1716,14 +1720,20 @@ class EboksSendJob(ForsJob):
                         failed_ids=[recipient_id],
                     )
         with EboksClient.from_settings() as client:
-            document: Document = Document.objects.get(
+            document: Document | None = Document.objects.filter(
                 batch_id=batch_pk, recipient_id=recipient_id, error=False
-            )
-            message: EboksMessage = document.send(client)
-            return JobResult(
-                completed_ids=[document.recipient_id],
-                job_result_data={"message_id": message.message_id},
-            )
+            ).first()
+            if document is None:
+                return JobResult(
+                    failed_ids=[recipient_id],
+                    job_result_data={},
+                )
+            else:
+                message: EboksMessage = document.send(client)
+                return JobResult(
+                    completed_ids=[recipient_id],
+                    job_result_data={"message_id": message.message_id},
+                )
 
     @staticmethod
     def cleanup(job_pk: int) -> JobResult:

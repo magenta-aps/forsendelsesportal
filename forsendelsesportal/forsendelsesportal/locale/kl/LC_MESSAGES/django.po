@@ -256,6 +256,10 @@ msgstr ""
 msgid "Send igen"
 msgstr ""
 
+#: forsendelsesportal/templates/forsendelsesportal/document/operations.html
+msgid "Send"
+msgstr ""
+
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/create.html
 msgid "Opret"
 msgstr ""

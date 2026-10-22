@@ -528,9 +528,10 @@ class DocumentSendView(
         document: Document = self.get_object()
         document.save_status(DocumentStatus.QUEUED)
         logger.info(
-            f"User '{self.request.user.username}' put document "
-            f"{document.pk} in eboks send queue"
+            f"User '{self.request.user.username}' requested document "
+            f"{document.pk} to be sent"
         )
+        document.send()
         return redirect(form.cleaned_data["success_url"])
 
 

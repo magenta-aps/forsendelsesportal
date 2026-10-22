@@ -494,46 +494,62 @@ class DocumentSendViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
         )
 
     def test_post(self):
-        with patch("forsendelsesportal.views.logger.info") as mock_log:
+        with (
+            patch("forsendelsesportal.views.logger.info") as mock_log,
+            patch.object(Document, "send") as mock_send,
+        ):
             view, response = self.view_post(self.admin_user)
             self.assertEqual(response.status_code, 302)
             self.assertEqual(response.headers["Location"], "/foo")
-            self.document1.refresh_from_db()
-            self.assertEqual(self.document1.status, DocumentStatus.QUEUED)
             mock_log.assert_called_with(
-                f"User 'admin' put document {self.document1.pk} in eboks send queue"
+                f"User 'admin' requested document {self.document1.pk} to be sent"
             )
+            mock_send.assert_called()
 
     def test_access_reader(self):
-        with patch("forsendelsesportal.views.logger.info") as mock_log:
+        with (
+            patch("forsendelsesportal.views.logger.info") as mock_log,
+            patch.object(Document, "send") as mock_send,
+        ):
             view, response = self.view_post(self.reader_user)
             self.assertEqual(response.status_code, 403)
-            self.document1.refresh_from_db()
-            self.assertEqual(self.document1.status, DocumentStatus.GENERATED)
             mock_log.assert_not_called()
+            mock_send.assert_not_called()
 
     def test_access_caseworker(self):
-        with patch("forsendelsesportal.views.logger.info") as mock_log:
+        with (
+            patch("forsendelsesportal.views.logger.info") as mock_log,
+            patch.object(Document, "send") as mock_send,
+        ):
             view, response = self.view_post(self.caseworker_user)
             self.assertEqual(response.status_code, 302)
-            self.document1.refresh_from_db()
-            self.assertEqual(self.document1.status, DocumentStatus.QUEUED)
             mock_log.assert_called_with(
-                f"User 'caseworker' put document {self.document1.pk} "
-                f"in eboks send queue"
+                f"User 'caseworker' requested document {self.document1.pk} to be sent"
             )
+            mock_send.assert_called()
 
     def test_access_editor(self):
-        view, response = self.view_post(self.editor_user)
-        self.assertEqual(response.status_code, 403)
-        self.document1.refresh_from_db()
-        self.assertEqual(self.document1.status, DocumentStatus.GENERATED)
+        with (
+            patch("forsendelsesportal.views.logger.info") as mock_log,
+            patch.object(Document, "send") as mock_send,
+        ):
+            view, response = self.view_post(self.editor_user)
+            self.assertEqual(response.status_code, 403)
+            mock_log.assert_not_called()
+            mock_send.assert_not_called()
 
     def test_access_administrator(self):
-        view, response = self.view_post(self.administrator_user)
-        self.assertEqual(response.status_code, 302)
-        self.document1.refresh_from_db()
-        self.assertEqual(self.document1.status, DocumentStatus.QUEUED)
+        with (
+            patch("forsendelsesportal.views.logger.info") as mock_log,
+            patch.object(Document, "send") as mock_send,
+        ):
+            view, response = self.view_post(self.administrator_user)
+            self.assertEqual(response.status_code, 302)
+            mock_log.assert_called_with(
+                f"User 'administrator' requested "
+                f"document {self.document1.pk} to be sent"
+            )
+            mock_send.assert_called()
 
 
 class DocumentCreateSingleViewTest(

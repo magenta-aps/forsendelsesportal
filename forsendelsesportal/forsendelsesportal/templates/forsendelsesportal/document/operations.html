@@ -19,7 +19,11 @@
 {% if user|has_permissions:"forsendelsesportal.send_document" %}
 <form method="POST" action="{% url 'forsendelsesportal:document_send' pk=record.pk %}">
     <button class="btn btn-primary" type="submit">
+        {% if record.this_version_sent %}
         {% translate "Send igen" %}
+        {% else %}
+        {% translate "Send" %}
+        {% endif %}
     </button>
     <input type="hidden" name="success_url" value="{{ request.get_full_path }}"/>
     {% csrf_token %}

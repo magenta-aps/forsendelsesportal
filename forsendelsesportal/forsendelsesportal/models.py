@@ -807,6 +807,7 @@ class ForsJob(models.Model):
         async_to_sync(ForsJob.channel_layer.group_send)(f"batch_{batch_pk}", data)
 
         if db_store_progress:
+            print("storing progress")
             job_class.objects.filter(pk=job_pk).update(progress_data=job_progress_count)
 
     @property
@@ -945,7 +946,6 @@ class FillBatchJob(ForsJob):
 
         # Map pdf job ids to lists of recipients
         pdf_jobs: Dict[str, List[str]] = {}
-        jobs = []
         queue = ForsJob.queue
         retry = Retry(5, 2)
 
@@ -982,7 +982,6 @@ class FillBatchJob(ForsJob):
                 },
                 kwargs=kwargs,
             )
-            jobs.append(eskat_job)
             self.register_job(eskat_job)
 
             counters[FillBatchJob.TYPE_DAFO] += 1
@@ -1003,7 +1002,6 @@ class FillBatchJob(ForsJob):
                 },
                 kwargs=kwargs,
             )
-            jobs.append(dafo_job)
             self.register_job(dafo_job)
 
             counters[FillBatchJob.TYPE_ODT] += 1
@@ -1026,7 +1024,6 @@ class FillBatchJob(ForsJob):
                 },
                 kwargs=kwargs,
             )
-            jobs.append(odt_job)
             odt_job_chunk[recipient_id] = odt_job.id
             self.register_job(odt_job)
 
@@ -1057,11 +1054,22 @@ class FillBatchJob(ForsJob):
                     kwargs=kwargs,
                 )
                 odt_job_chunk = {}
-                jobs.append(pdf_job)
+                pdf_jobs[pdf_job.id] = list(odt_job_chunk.keys())
                 self.register_job(pdf_job)
+        kwargs = {
+            "batch_pk": self.batch.pk,
+            "template_pk": self.template.pk,
+            "recipient_id": None,
+            "tax_year": self.tax_year,
+            "document_type": self.batch.template.type,
+            "work_dir": self.working_dir,
+            "redis_odt_key": odt_key,
+            "set_key": self.set_key,
+        }
 
         if len(odt_job_chunk) > 0:
             counters[FillBatchJob.TYPE_PDF] += 1
+
             pdf_job = queue.enqueue(
                 f=FillBatchJob.render_pdf_chunk,
                 job_id=f"{self.job_prefix}-pdf-{counters[FillBatchJob.TYPE_PDF]}",
@@ -1084,7 +1092,6 @@ class FillBatchJob(ForsJob):
                 },
                 kwargs=kwargs,
             )
-            jobs.append(pdf_job)
             # queue.enqueue_many([pdf_job])
             self.register_job(pdf_job)
             pdf_jobs[pdf_job.id] = list(odt_job_chunk.keys())
@@ -1122,9 +1129,7 @@ class FillBatchJob(ForsJob):
             f=FillBatchJob.cleanup,
             job_id=f"{self.job_prefix}-cleanup-{uuid4().hex}",
             # Run even when dependent jobs have failed
-            depends_on=Dependency(
-                jobs=[job_data.id for job_data in jobs], allow_failure=True
-            ),
+            depends_on=Dependency(jobs=list(pdf_jobs.keys()), allow_failure=True),
             on_success=FillBatchJob.on_success,
             on_failure=FillBatchJob.on_failure,
             meta={
@@ -1139,17 +1144,15 @@ class FillBatchJob(ForsJob):
             kwargs=kwargs,
         )
         self.register_job(cleanup_job)
-        jobs.append(cleanup_job)
 
         # Opryd redis-data om jobstatus
-        post_cleanup_job = queue.enqueue(
+        queue.enqueue(
             f=FillBatchJob.post_cleanup,
             job_id=f"{self.job_prefix}-post-cleanup-{uuid4().hex}",
             depends_on=Dependency(jobs=[cleanup_job.id], allow_failure=True),
             # Ingen on_success; den ville lægge flere data i redis
             kwargs=kwargs,
         )
-        jobs.append(post_cleanup_job)
         # Do not register
 
         # TODO: Gem relevant data i DB.
@@ -1539,6 +1542,7 @@ class FillBatchJob(ForsJob):
     def cleanup(
         batch_pk: int, work_dir: Path, redis_odt_key: str | None, **kwargs
     ) -> JobResult:
+        print("cleanup running")
         if str(work_dir.parent) == tempfile.gettempdir():
             for root, dirs, files in work_dir.walk(top_down=False):
                 for name in files:
@@ -1546,9 +1550,11 @@ class FillBatchJob(ForsJob):
                 for name in dirs:
                     (root / name).rmdir()
             work_dir.rmdir()
+        print("removing odt data")
         if redis_odt_key is not None:
             redis_conn = get_connection("default")
             redis_conn.delete(redis_odt_key)
+        print("setting completed")
         FillBatchJob.objects.filter(batch_id=batch_pk).update(complete=True)
         return JobResult(completed_ids=["<all>"])
 

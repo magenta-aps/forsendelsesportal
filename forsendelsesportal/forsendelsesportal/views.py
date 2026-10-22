@@ -256,7 +256,9 @@ class TemplateRenderOutputView(
                 filename="preview.pdf",
             )
         finally:
-            temp_dir.cleanup()
+            for file in temp_dir.iterdir():
+                file.unlink()
+            temp_dir.rmdir()
 
 
 class TemplateRenderPresetView(LoginRequiredMixin, FormView):

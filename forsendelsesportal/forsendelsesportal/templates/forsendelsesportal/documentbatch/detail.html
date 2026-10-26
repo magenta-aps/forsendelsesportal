@@ -50,7 +50,7 @@
             <ul id="recipient_id_list" class="list-group list-group-flush mb-3 bordered overflow-y-auto flex-grow-1 vertical-grower">
             </ul>
             {% csrf_token %}
-            {% bootstrap_button 'Begynd afsendelse' id="eboks-send"  %}
+            {% bootstrap_button "Begynd afsendelse" data_bs_toggle="modal" data_bs_target="#eboks-confirm" %}
         </div>
 
 
@@ -58,9 +58,32 @@
 
     <div class="col-9">
         <iframe id="document-view" name="document-view" class="w-100 vertical-filler d-none" src="" data-base="{% url 'forsendelsesportal:document_download' pk=0 %}?download=0"></iframe>
-        <div id="document-view-placeholder" class="w-100 vertical-filler"><span class="align-middle">{% translate "Vælg en modtager for at se en forhåndsvisning her." %}</span></div>
-        <div id="document-view-loading" class="w-100 vertical-filler d-none"><span class="align-middle">{% translate "Arbejder..." %}</span></div>
+        <div id="document-view-placeholder" class="w-100 vertical-filler d-flex align-items-center justify-content-center">
+            {% translate "Vælg en modtager for at se en forhåndsvisning her." %}
+        </div>
+        <div id="document-view-loading" class="w-100 vertical-filler d-none d-flex align-items-center justify-content-center">
+            <img src="{% static 'forsendelsesportal/images/loading.gif' %}" width="64" height="64"/>
+        </div>
     </div>
+
+    <div class="modal" id="eboks-confirm" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">{% translate 'Afsendelse til E-boks' %}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p>{% translate "Er du sikker på at du vil begynde afsendelsen til e-boks?" %}</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% translate "Nej" %}</button>
+                    <button id="eboks-send" type="button" class="btn btn-primary" data-bs-dismiss="modal">{% translate "Ja" %}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
 </div>
 
 {% endblock %}

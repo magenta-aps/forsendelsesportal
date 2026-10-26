@@ -16,7 +16,8 @@ from forsendelsesportal.models import (
 class Command(BaseCommand):
     def handle(self, *args, **options):
         cutoff_time = timezone.now() - timedelta(seconds=settings.REDIS_CLEANUP_SECONDS)
+        connection_queue_name = list(settings.RQ_QUEUES.keys())[0]
         for job_class in (FillBatchJob,):
             job: ForsJob
             for job in job_class.objects.filter(updated__lt=cutoff_time):
-                job.clear_redis()
+                job.clear_redis(connection_queue_name)

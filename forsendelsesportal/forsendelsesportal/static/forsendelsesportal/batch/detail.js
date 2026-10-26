@@ -216,20 +216,18 @@ function updateListItem(element, value, selected) {
 const eboks_button = document.getElementById("eboks-send");
 const eboks_progress_container = document.getElementById("eboks-progress");
 eboks_button.addEventListener("click", function() {
-    if (confirm("Er du sikker på at du vil begynde afsendelsen til e-boks?")) {
-        const url = create_job_data["eboks_url"];
+    const url = create_job_data["eboks_url"];
 
-        eboks_progress_container.classList.remove("d-none")
-        eboks_button.setAttribute("disabled", "disabled");
+    eboks_progress_container.classList.remove("d-none")
+    eboks_button.setAttribute("disabled", "disabled");
 
-        const data = new FormData();
-        data.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value)
-        fetch(url, {
-            "method": "POST",
-            "body": data
-        }).then((response) => {
-            response.json().then((data) => {
-            });
+    const data = new FormData();
+    data.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value)
+    fetch(url, {
+        "method": "POST",
+        "body": data
+    }).then((response) => {
+        response.json().then((data) => {
         });
-    }
+    });
 });

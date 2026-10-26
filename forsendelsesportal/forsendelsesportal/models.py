@@ -11,7 +11,7 @@ from functools import cached_property
 from hashlib import sha256
 from pathlib import Path, PurePath
 from traceback import TracebackException, print_tb
-from typing import Any, Dict, List, Optional, Tuple, Type, cast
+from typing import Any, Dict, Iterable, List, Optional, Tuple, Type, cast
 from uuid import uuid4
 
 import django_rq
@@ -27,9 +27,10 @@ from django.utils.translation import gettext_lazy as _
 from django_rq import get_connection
 from limiters import SyncSemaphore
 from redis import Redis
-from rq import Queue
 from rq.job import Dependency, Job, Retry, get_current_job
 from simple_history.models import HistoricalRecords
+from watchdog.events import FileCreatedEvent
+from watchdog.observers import Observer
 
 from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eboks import (
@@ -44,7 +45,7 @@ from forsendelsesportal.exceptions import (
     PdfRenderFailedException,
 )
 from forsendelsesportal.odt import ODTUtil
-from forsendelsesportal.util import dict_merge
+from forsendelsesportal.util import RunningFileCounter, dict_merge
 
 
 class DocumentType(models.TextChoices):
@@ -711,7 +712,6 @@ class ForsJob(models.Model):
         abstract = True
 
     channel_layer = get_channel_layer()
-    queue: Queue = django_rq.get_queue("default")
     created = models.DateTimeField(
         auto_now_add=True,
     )
@@ -720,22 +720,19 @@ class ForsJob(models.Model):
     )
 
     @staticmethod
-    def register_job(job: Job):
-        set_key: str = job.meta["set_key"]
-        items: List[str] = job.meta["items"]
-        job_type: str = job.meta["job_type"]
-        in_total: bool = job.meta["in_total"]
-        pipe = ForsJob.queue.connection.pipeline()
-        for item in items:
-            if in_total:
-                pipe.sadd(f"{set_key}:{JobStatus.PENDING}", item)
-            if job_type is not None:  # pragma: no branch
-                pipe.sadd(f"{set_key}:{job_type}:{JobStatus.PENDING}", item)
+    def register_set_data(
+        connection: Redis, set_key: str, job_types: Iterable[str], ids: Iterable[str]
+    ):
+        pipe = connection.pipeline()
+        for id in ids:
+            pipe.sadd(f"{set_key}:{JobStatus.PENDING}", id)
+            for job_type in job_types:
+                pipe.sadd(f"{set_key}:{job_type}:{JobStatus.PENDING}", id)
         pipe.execute()
 
     @staticmethod
-    def clear_set(set_key: str, suffixes: List[str]):
-        pipe = ForsJob.queue.connection.pipeline()
+    def clear_set(connection: Redis, set_key: str, suffixes: List[str]):
+        pipe = connection.pipeline()
         for suffix in suffixes:
             pipe.delete(f"{set_key}:{suffix}")
         pipe.execute()
@@ -821,15 +818,25 @@ class ForsJob(models.Model):
     ]
 
     @staticmethod
-    def post_cleanup(job_class, set_key: str):
+    def post_cleanup(
+        set_key: str,
+        connection_queue_name: str,
+        job_class: "Type[ForsJob]",
+    ) -> JobResult:
+        connection = get_connection(connection_queue_name)
         ForsJob.clear_set(
+            connection,
             set_key,
             job_class.set_key_suffixes,
         )
         return JobResult(completed_ids=["<all>"])
 
-    def clear_redis(self):
-        ForsJob.post_cleanup(self.__class__, self.set_key)
+    def clear_redis(self, connection_queue_name: str):
+        ForsJob.post_cleanup(
+            self.set_key,
+            connection_queue_name,
+            self.__class__,
+        )
 
 
 class FillBatchJob(ForsJob):
@@ -915,25 +922,52 @@ class FillBatchJob(ForsJob):
         tax_year: int,
         exception: Exception,
     ):
-        with tempfile.NamedTemporaryFile("w", dir=settings.MEDIA_ROOT) as error_dump:
-            error_dump_path = Path(error_dump.name)
-            TracebackException.from_exception(exception).print(file=error_dump)
-            return Document.create(
-                batch=batch_pk,
-                template=template_pk,
-                recipient_id=recipient_id,
-                tax_year=tax_year,
-                eskat_registration_date=None,
-                file_path=error_dump_path,
-                version=None,
-                is_error=True,
-            )
+        existing_document: Document | None = Document.objects.filter(
+            batch_id=batch_pk, recipient_id=recipient_id, error=True
+        ).first()
+        if existing_document:
+            with existing_document.document.open("a") as error_dump:
+                TracebackException.from_exception(exception).print(file=error_dump.file)
+            return existing_document
+        else:
 
-    def run(self):
-        redis_conn = get_connection("default")
+            with tempfile.NamedTemporaryFile(
+                "w", dir=settings.MEDIA_ROOT
+            ) as error_dump:
+                error_dump_path = Path(error_dump.name)
+                TracebackException.from_exception(exception).print(file=error_dump)
+                return Document.create(
+                    batch=batch_pk,
+                    template=template_pk,
+                    recipient_id=recipient_id,
+                    tax_year=tax_year,
+                    eskat_registration_date=None,
+                    file_path=error_dump_path,
+                    version=None,
+                    is_error=True,
+                )
+
+    def run(
+        self,
+        fetch_queue_name: str = "fetch",
+        odt_queue_name: str = "odt",
+        pdf_queue_name: str = "pdf",
+        monitor_queue_name: str = "monitor",
+    ):
+        redis_conn = get_connection(fetch_queue_name)
         working_dir = self.working_dir
         if not working_dir.exists():  # pragma: no branch
             working_dir.mkdir()
+
+        self.register_set_data(
+            redis_conn,
+            self.set_key,
+            (self.TYPE_ESKAT, self.TYPE_DAFO, self.TYPE_ODT, self.TYPE_PDF),
+            self.recipient_ids,
+        )
+        self.register_set_data(
+            redis_conn, self.set_key, (self.TYPE_CLEANUP,), ("<all>",)
+        )
 
         # Read template file, and store unzipped data in redis
         odt_data = ODTUtil.load_to_memory(
@@ -946,11 +980,15 @@ class FillBatchJob(ForsJob):
 
         # Map pdf job ids to lists of recipients
         pdf_jobs: Dict[str, List[str]] = {}
-        queue = ForsJob.queue
+
+        fetch_queue = django_rq.get_queue(fetch_queue_name)
+        odt_queue = django_rq.get_queue(odt_queue_name)
+        pdf_queue = django_rq.get_queue(pdf_queue_name)
+        monitor_queue = django_rq.get_queue(monitor_queue_name)
+
         retry = Retry(5, 2)
 
-        counters = defaultdict(lambda: 0)
-
+        counters: Dict[str, int] = defaultdict(lambda: 0)
         for recipient_id in self.recipient_ids:
 
             kwargs = {
@@ -962,78 +1000,125 @@ class FillBatchJob(ForsJob):
                 "work_dir": self.working_dir,
                 "redis_odt_key": odt_key,
                 "set_key": self.set_key,
+                "connection_queue_name": fetch_queue_name,
             }
 
-            counters[FillBatchJob.TYPE_ESKAT] += 1
-            eskat_job = queue.enqueue(
-                f=FillBatchJob.get_eskat_info,
-                job_id=f"{self.job_prefix}-eskat-{counters[FillBatchJob.TYPE_ESKAT]}",
-                on_success=FillBatchJob.on_success,
-                on_failure=FillBatchJob.on_failure,
-                retry=retry,
-                result_ttl=3600,
-                meta={
-                    "set_key": self.set_key,
-                    "job_type": FillBatchJob.TYPE_ESKAT,
-                    "batch_pk": self.batch.pk,
-                    "job_pk": self.pk,
-                    "items": [recipient_id],
-                    "in_total": True,
-                },
-                kwargs=kwargs,
+            counters[self.TYPE_ESKAT] += 1
+            eskat_job = fetch_queue.enqueue_job(
+                fetch_queue.create_job(
+                    func=FillBatchJob.get_eskat_info,
+                    job_id=f"{self.job_prefix}-eskat-{counters[self.TYPE_ESKAT]}",
+                    on_success=FillBatchJob.on_success,
+                    on_failure=FillBatchJob.on_failure,
+                    retry=retry,
+                    result_ttl=3600,
+                    meta={
+                        "set_key": self.set_key,
+                        "job_type": FillBatchJob.TYPE_ESKAT,
+                        "batch_pk": self.batch.pk,
+                        "job_pk": self.pk,
+                        "items": [recipient_id],
+                        "in_total": True,
+                    },
+                    kwargs=kwargs,
+                )
             )
-            self.register_job(eskat_job)
 
-            counters[FillBatchJob.TYPE_DAFO] += 1
-            dafo_job = queue.enqueue(
-                f=FillBatchJob.get_dafo_info,
-                job_id=f"{self.job_prefix}-dafo-{counters[FillBatchJob.TYPE_DAFO]}",
-                on_success=FillBatchJob.on_success,
-                on_failure=FillBatchJob.on_failure,
-                retry=retry,
-                result_ttl=3600,
-                meta={
-                    "set_key": self.set_key,
-                    "job_type": FillBatchJob.TYPE_DAFO,
-                    "batch_pk": self.batch.pk,
-                    "job_pk": self.pk,
-                    "items": [recipient_id],
-                    "in_total": True,
-                },
-                kwargs=kwargs,
+            counters[self.TYPE_DAFO] += 1
+            dafo_job = fetch_queue.enqueue_job(
+                fetch_queue.create_job(
+                    func=FillBatchJob.get_dafo_info,
+                    job_id=f"{self.job_prefix}-dafo-{counters[self.TYPE_DAFO]}",
+                    on_success=FillBatchJob.on_success,
+                    on_failure=FillBatchJob.on_failure,
+                    retry=retry,
+                    result_ttl=3600,
+                    meta={
+                        "set_key": self.set_key,
+                        "job_type": FillBatchJob.TYPE_DAFO,
+                        "batch_pk": self.batch.pk,
+                        "job_pk": self.pk,
+                        "items": [recipient_id],
+                        "in_total": True,
+                    },
+                    kwargs=kwargs,
+                )
             )
-            self.register_job(dafo_job)
 
-            counters[FillBatchJob.TYPE_ODT] += 1
-            odt_job = queue.enqueue(
-                f=FillBatchJob.render_odt,
-                job_id=f"{self.job_prefix}-odt-{counters[FillBatchJob.TYPE_ODT]}",
-                depends_on=Dependency(
-                    jobs=[eskat_job.id, dafo_job.id], allow_failure=True
-                ),
-                on_success=FillBatchJob.on_success,
-                on_failure=FillBatchJob.on_failure,
-                result_ttl=3600,
-                meta={
-                    "set_key": self.set_key,
-                    "job_type": FillBatchJob.TYPE_ODT,
-                    "batch_pk": self.batch.pk,
-                    "job_pk": self.pk,
-                    "items": [recipient_id],
-                    "in_total": True,
-                },
-                kwargs=kwargs,
+            counters[self.TYPE_ODT] += 1
+            odt_job = odt_queue.enqueue_job(
+                odt_queue.create_job(
+                    func=FillBatchJob.render_odt,
+                    job_id=f"{self.job_prefix}-odt-{counters[self.TYPE_ODT]}",
+                    depends_on=Dependency(
+                        jobs=[eskat_job.id, dafo_job.id], allow_failure=True
+                    ),
+                    on_success=FillBatchJob.on_success,
+                    on_failure=FillBatchJob.on_failure,
+                    result_ttl=3600,
+                    meta={
+                        "set_key": self.set_key,
+                        "job_type": FillBatchJob.TYPE_ODT,
+                        "batch_pk": self.batch.pk,
+                        "job_pk": self.pk,
+                        "items": [recipient_id],
+                        "in_total": True,
+                    },
+                    kwargs=kwargs,
+                )
             )
             odt_job_chunk[recipient_id] = odt_job.id
-            self.register_job(odt_job)
 
             if len(odt_job_chunk) >= 10:
                 # Run only one pdf job for every ~10 odts, because conversion
                 # is faster in batches (involves system call to libreoffice)
-                counters[FillBatchJob.TYPE_PDF] += 1
-                pdf_job = queue.enqueue(
-                    f=FillBatchJob.render_pdf_chunk,
-                    job_id=f"{self.job_prefix}-pdf-{counters[FillBatchJob.TYPE_PDF]}",
+                counters[self.TYPE_PDF] += 1
+
+                pdf_job = pdf_queue.enqueue_job(
+                    pdf_queue.create_job(
+                        func=FillBatchJob.render_pdf_chunk,
+                        job_id=f"{self.job_prefix}-pdf-{counters[self.TYPE_PDF]}",
+                        depends_on=Dependency(
+                            jobs=list(odt_job_chunk.values()), allow_failure=True
+                        ),
+                        on_success=FillBatchJob.on_success,
+                        on_failure=FillBatchJob.on_failure,
+                        result_ttl=3600,
+                        meta={
+                            "set_key": self.set_key,
+                            "job_type": FillBatchJob.TYPE_PDF,
+                            "batch_pk": self.batch.pk,
+                            "job_pk": self.pk,
+                            "items": list(odt_job_chunk.keys()),
+                            "in_total": True,
+                            # includes return value from FillBatchJob.render_pdf
+                            # in response to websocket
+                            "forward_return_value": True,
+                        },
+                        kwargs=kwargs,
+                    )
+                )
+                odt_job_chunk = {}
+                pdf_jobs[pdf_job.id] = list(odt_job_chunk.keys())
+        kwargs = {
+            "batch_pk": self.batch.pk,
+            "template_pk": self.template.pk,
+            "recipient_id": None,
+            "tax_year": self.tax_year,
+            "document_type": self.batch.template.type,
+            "work_dir": self.working_dir,
+            "redis_odt_key": odt_key,
+            "set_key": self.set_key,
+            "connection_queue_name": fetch_queue_name,
+        }
+
+        if len(odt_job_chunk) > 0:
+            counters[self.TYPE_PDF] += 1
+
+            pdf_job = pdf_queue.enqueue_job(
+                pdf_queue.create_job(
+                    func=FillBatchJob.render_pdf_chunk,
+                    job_id=f"{self.job_prefix}-pdf-{counters[self.TYPE_PDF]}",
                     depends_on=Dependency(
                         jobs=list(odt_job_chunk.values()), allow_failure=True
                     ),
@@ -1053,105 +1138,74 @@ class FillBatchJob(ForsJob):
                     },
                     kwargs=kwargs,
                 )
-                odt_job_chunk = {}
-                pdf_jobs[pdf_job.id] = list(odt_job_chunk.keys())
-                self.register_job(pdf_job)
-        kwargs = {
-            "batch_pk": self.batch.pk,
-            "template_pk": self.template.pk,
-            "recipient_id": None,
-            "tax_year": self.tax_year,
-            "document_type": self.batch.template.type,
-            "work_dir": self.working_dir,
-            "redis_odt_key": odt_key,
-            "set_key": self.set_key,
-        }
+            )
+            pdf_jobs[pdf_job.id] = list(odt_job_chunk.keys())
 
-        if len(odt_job_chunk) > 0:
-            counters[FillBatchJob.TYPE_PDF] += 1
+        pdf_key = f"shared:pdf:{self.pk}"
+        redis_conn.set(pdf_key, pickle.dumps(pdf_jobs), ex=10 * 60 * 60)
 
-            pdf_job = queue.enqueue(
-                f=FillBatchJob.render_pdf_chunk,
-                job_id=f"{self.job_prefix}-pdf-{counters[FillBatchJob.TYPE_PDF]}",
-                depends_on=Dependency(
-                    jobs=list(odt_job_chunk.values()), allow_failure=True
-                ),
-                on_success=FillBatchJob.on_success,
-                on_failure=FillBatchJob.on_failure,
+        monitor_job = monitor_queue.enqueue_job(
+            monitor_queue.create_job(
+                func=FillBatchJob.monitor_pdf,
+                job_id=f"{self.job_prefix}-monitor",
                 result_ttl=3600,
                 meta={
                     "set_key": self.set_key,
                     "job_type": FillBatchJob.TYPE_PDF,
                     "batch_pk": self.batch.pk,
                     "job_pk": self.pk,
-                    "items": list(odt_job_chunk.keys()),
+                    "items": [],
                     "in_total": True,
                     # includes return value from FillBatchJob.render_pdf
                     # in response to websocket
                     "forward_return_value": True,
                 },
+                kwargs={
+                    "batch_pk": self.batch.pk,
+                    "template_pk": self.template.pk,
+                    "tax_year": self.tax_year,
+                    "work_dir": working_dir,
+                    "expected_count": len(self.recipient_ids),
+                    "connection_queue_name": fetch_queue_name,
+                },
+            )
+        )
+
+        cleanup_job = monitor_queue.enqueue_job(
+            monitor_queue.create_job(
+                func=FillBatchJob.cleanup,
+                job_id=f"{self.job_prefix}-cleanup",
+                # Run even when dependent jobs have failed
+                depends_on=Dependency(
+                    jobs=list(pdf_jobs.keys()) + [monitor_job.id], allow_failure=True
+                ),
+                on_success=FillBatchJob.on_success,
+                on_failure=FillBatchJob.on_failure,
+                meta={
+                    "set_key": self.set_key,
+                    "job_type": FillBatchJob.TYPE_CLEANUP,
+                    "batch_pk": self.batch.pk,
+                    "job_pk": self.pk,
+                    "items": ["<all>"],
+                    "in_total": False,
+                    "db_store_progress": True,
+                },
                 kwargs=kwargs,
             )
-            # queue.enqueue_many([pdf_job])
-            self.register_job(pdf_job)
-            pdf_jobs[pdf_job.id] = list(odt_job_chunk.keys())
-
-        pdf_key = f"shared:pdf:{self.pk}"
-        redis_conn.set(pdf_key, pickle.dumps(pdf_jobs), ex=10 * 60 * 60)
-
-        # queue.enqueue(
-        #     f=FillBatchJob.monitor_pdf,
-        #     job_id=f"{self.job_prefix}-monitor-1",
-        #     on_success=FillBatchJob.on_success,
-        #     on_failure=FillBatchJob.on_failure,
-        #     result_ttl=3600,
-        #     meta={
-        #         "set_key": self.set_key,
-        #         "job_type": FillBatchJob.TYPE_PDF,
-        #         "batch_pk": self.batch.pk,
-        #         "job_pk": self.pk,
-        #         "items": [],
-        #         "in_total": True,
-        #         # includes return value from FillBatchJob.render_pdf
-        #         # in response to websocket
-        #         "forward_return_value": True,
-        #     },
-        #     kwargs={
-        #         "batch_pk": self.batch.pk,
-        #         "template_pk": self.template.pk,
-        #         "tax_year": self.tax_year,
-        #         "work_dir": working_dir,
-        #         "expected_count": len(self.recipient_ids)
-        #     },
-        # )
-
-        cleanup_job = queue.enqueue(
-            f=FillBatchJob.cleanup,
-            job_id=f"{self.job_prefix}-cleanup-{uuid4().hex}",
-            # Run even when dependent jobs have failed
-            depends_on=Dependency(jobs=list(pdf_jobs.keys()), allow_failure=True),
-            on_success=FillBatchJob.on_success,
-            on_failure=FillBatchJob.on_failure,
-            meta={
-                "set_key": self.set_key,
-                "job_type": FillBatchJob.TYPE_CLEANUP,
-                "batch_pk": self.batch.pk,
-                "job_pk": self.pk,
-                "items": ["<all>"],
-                "in_total": False,
-                "db_store_progress": True,
-            },
-            kwargs=kwargs,
         )
-        self.register_job(cleanup_job)
 
         # Opryd redis-data om jobstatus
-        queue.enqueue(
-            f=FillBatchJob.post_cleanup,
-            job_id=f"{self.job_prefix}-post-cleanup-{uuid4().hex}",
-            depends_on=Dependency(jobs=[cleanup_job.id], allow_failure=True),
-            # Ingen on_success; den ville lægge flere data i redis
-            kwargs=kwargs,
+        monitor_queue.enqueue_job(
+            monitor_queue.create_job(
+                func=FillBatchJob.post_cleanup_job,
+                job_id=f"{self.job_prefix}-post-cleanup-{uuid4().hex}",
+                depends_on=Dependency(jobs=[cleanup_job.id], allow_failure=True),
+                # Ingen on_success; den ville lægge flere data i redis
+                kwargs={
+                    "set_key": self.set_key,
+                    "connection_queue_name": fetch_queue_name,
+                },
+            )
         )
         # Do not register
 
@@ -1160,9 +1214,8 @@ class FillBatchJob(ForsJob):
         # * Er det relevant at gemme fejlbeskeder, jobstatus, antal gennemførte osv?
 
     @staticmethod
-    def check_has_run():  # pragma: no cover
-        if not settings.TESTING:
-            connection: Redis = get_connection("default")
+    def check_has_run(connection: Redis):  # pragma: no cover
+        if not settings.TESTING:  # type: ignore[misc]
             current: Job | None = get_current_job()
             if current is not None:
                 if connection.sismember(
@@ -1179,13 +1232,14 @@ class FillBatchJob(ForsJob):
         tax_year: int,
         document_type: str,
         work_dir: Path | None = None,
+        connection_queue_name: str = "default",
         **kwargs,
     ) -> JobResult:
-        FillBatchJob.check_has_run()
         data = None
         latest_exception = None
 
-        connection: Redis = get_connection("default")
+        connection: Redis = get_connection(connection_queue_name)
+        FillBatchJob.check_has_run(connection)
         limiter = SyncSemaphore(
             name="eskat",
             capacity=1,
@@ -1228,9 +1282,13 @@ class FillBatchJob(ForsJob):
 
     @staticmethod
     def get_dafo_info(
-        recipient_id: str, work_dir: Path | None = None, **kwargs
+        recipient_id: str,
+        work_dir: Path | None = None,
+        connection_queue_name: str = "default",
+        **kwargs,
     ) -> JobResult:
-        FillBatchJob.check_has_run()
+        connection: Redis = get_connection(connection_queue_name)
+        FillBatchJob.check_has_run(connection)
         with DafoClient.from_settings() as dafo_client:
             try:
                 data = dafo_client.fetch(id=recipient_id).to_dict()
@@ -1253,11 +1311,12 @@ class FillBatchJob(ForsJob):
         tax_year: int,
         redis_odt_key,
         work_dir: Path,
+        connection_queue_name: str = "default",
         **kwargs,
     ) -> JobResult:
-        FillBatchJob.check_has_run()
         try:
-            connection: Redis = get_connection("default")
+            connection: Redis = get_connection(connection_queue_name)
+            FillBatchJob.check_has_run(connection)
             current: Job | None = get_current_job()
             assert current is not None
             contexts = {}
@@ -1436,7 +1495,6 @@ class FillBatchJob(ForsJob):
                 registration_dates[id] = eskat_data["registration_date"]
 
         document_pk_map: Dict[str, int] = {}
-        registration_date: datetime
 
         for recipient_id in failed_ids:
             new_document = FillBatchJob.error_document(
@@ -1455,19 +1513,10 @@ class FillBatchJob(ForsJob):
             runs -= 1
             pdf_dir, pdf_path_map = ODTUtil.to_pdf(odt_paths, work_dir)
             for recipient_id in odt_paths.keys():
-                registration_date = registration_dates[recipient_id]
                 pdf_path: Path = pdf_path_map[recipient_id]
                 if pdf_path.exists():
-                    new_document = Document.create(
-                        batch=batch_pk,
-                        template=template_pk,
-                        recipient_id=recipient_id,
-                        tax_year=tax_year,
-                        eskat_registration_date=registration_date,
-                        file_path=pdf_path,
-                        version=None,
-                    )
-                    document_pk_map[recipient_id] = new_document.pk
+                    # monitor_pdf will pick up the generated pdf file
+                    # and create a Document
                     completed_ids.append(recipient_id)
             for id in completed_ids:
                 if id in odt_paths:  # pragma: no branch
@@ -1486,31 +1535,29 @@ class FillBatchJob(ForsJob):
 
         return JobResult(
             job_result_data=document_pk_map,
-            completed_ids=completed_ids,
+            completed_ids=[],  # completed_ids,
             failed_ids=list(failed_ids),
         )
 
-    """
     @staticmethod
     def monitor_pdf(
-            batch_pk: int,
-            template_pk: int,
-            tax_year: int,
-            work_dir: Path,
-            expected_count: int
+        batch_pk: int,
+        template_pk: int,
+        tax_year: int,
+        work_dir: Path,
+        expected_count: int,
+        connection_queue_name: str = "default",
     ):
-        connection: Redis = get_connection("default")
+        connection: Redis = get_connection(connection_queue_name)
         current: Job | None = get_current_job()
         assert current is not None
         observer = Observer()
 
-        def callback(file_path, count: int):
+        def callback(file_path: str, count: int):
             if count >= expected_count:
                 observer.stop()
             recipient_id: str = file_path.split("/")[-1].split(".")[0]
-            eskat_data = pickle.loads(
-                (work_dir / f"{recipient_id}.eskat").read_bytes()
-            )
+            eskat_data = pickle.loads((work_dir / f"{recipient_id}.eskat").read_bytes())
             registration_date = eskat_data["registration_date"]
             new_document = Document.create(
                 batch=batch_pk,
@@ -1521,6 +1568,7 @@ class FillBatchJob(ForsJob):
                 file_path=Path(file_path),
                 version=None,
             )
+
             ForsJob.change_status(
                 current,
                 connection,
@@ -1531,18 +1579,38 @@ class FillBatchJob(ForsJob):
                     failed_ids=[],
                 ),
             )
+            if (
+                Document.objects.filter(batch_id=batch_pk)
+                .distinct("recipient_id")
+                .count()
+                >= expected_count
+            ):
+                observer.stop()
 
+        counter = RunningFileCounter(".pdf", 1, callback)
         observer.schedule(
-            RunningFileCounter(".pdf", 1, callback), str(work_dir), recursive=False
+            counter,
+            str(work_dir),
+            recursive=False,
         )
+
+        preexisting_pdf_files = [
+            file for file in work_dir.iterdir() if file.suffix == ".pdf"
+        ]
+
         observer.start()
-    """
+        for file in preexisting_pdf_files:
+            counter.on_created(FileCreatedEvent(src_path=str(file)))
+        observer.join()
 
     @staticmethod
     def cleanup(
-        batch_pk: int, work_dir: Path, redis_odt_key: str | None, **kwargs
+        batch_pk: int,
+        work_dir: Path,
+        redis_odt_key: str | None,
+        connection_queue_name: str = "default",
+        **kwargs,
     ) -> JobResult:
-        print("cleanup running")
         if str(work_dir.parent) == tempfile.gettempdir():
             for root, dirs, files in work_dir.walk(top_down=False):
                 for name in files:
@@ -1550,17 +1618,17 @@ class FillBatchJob(ForsJob):
                 for name in dirs:
                     (root / name).rmdir()
             work_dir.rmdir()
-        print("removing odt data")
         if redis_odt_key is not None:
-            redis_conn = get_connection("default")
+            redis_conn = get_connection(connection_queue_name)
             redis_conn.delete(redis_odt_key)
-        print("setting completed")
         FillBatchJob.objects.filter(batch_id=batch_pk).update(complete=True)
         return JobResult(completed_ids=["<all>"])
 
     @staticmethod
-    def post_cleanup(set_key: str, **kwargs):  # type: ignore[override]
-        ForsJob.post_cleanup(FillBatchJob, set_key)
+    def post_cleanup_job(
+        set_key: str, connection_queue_name: str = "default"
+    ) -> JobResult:  # type: ignore[override]
+        return ForsJob.post_cleanup(set_key, connection_queue_name, FillBatchJob)
 
 
 FillBatchJob.set_key_suffixes = [str(x) for x in ForsJob.set_key_suffixes] + [
@@ -1637,67 +1705,76 @@ class EboksSendJob(ForsJob):
     def on_failure(job: Job, connection, exc_type, exc_value, traceback):
         EboksSendJob.logger.exception(exc_value)
 
-    def run(self):
-        redis_conn = get_connection("default")
+    def run(self, eboks_queue_name: str = "eboks"):
+        redis_conn = get_connection(eboks_queue_name)
 
         jobs: List[Job] = []
-        queue = ForsJob.queue
+        queue = django_rq.get_queue(eboks_queue_name)
 
-        pdf_jobs: Dict[str, str] | None = None
+        pdf_jobs: Dict[str, str] = {}
         if self.creation_job is not None and not self.creation_job.complete:
             pdf_key = f"shared:pdf:{self.creation_job.pk}"
-            pdf_jobs_raw = pickle.loads(redis_conn.get(pdf_key))
+            pdf_jobs_data: bytes = cast(bytes, redis_conn.get(pdf_key))
+            pdf_jobs_raw = pickle.loads(pdf_jobs_data)
             pdf_jobs = {
                 recipient_id: job_id
                 for job_id, recipient_ids in pdf_jobs_raw.items()
                 for recipient_id in recipient_ids
             }
 
+        self.register_set_data(
+            redis_conn, self.set_key, (self.TYPE_EBOKS,), self.recipient_ids
+        )
+        counters: Dict[str, int] = defaultdict(lambda: 0)
+
         for recipient_id in self.recipient_ids:
-            eboks_job = queue.enqueue(
-                f=EboksSendJob.send_eboks,
-                job_id=f"{self.job_prefix}-eboks-{uuid4().hex}",
-                on_success=EboksSendJob.on_success,
-                on_failure=EboksSendJob.on_failure,
-                depends_on=(
-                    None
-                    if self.creation_job is None or self.creation_job.complete
-                    else [pdf_jobs[recipient_id]]
-                ),
-                meta={
-                    "set_key": self.set_key,
-                    "job_type": EboksSendJob.TYPE_EBOKS,
-                    "batch_pk": self.batch.pk,
-                    "job_pk": self.pk,
-                    "items": [recipient_id],
-                    "in_total": True,
-                },
-                kwargs={
-                    "batch_pk": self.batch_id,
-                    "recipient_id": recipient_id,
-                },
+            counters[self.TYPE_EBOKS] += 1
+            eboks_job = queue.enqueue_job(
+                queue.create_job(
+                    func=EboksSendJob.send_eboks,
+                    job_id=f"{self.job_prefix}-eboks-{counters[self.TYPE_EBOKS]}",
+                    on_success=EboksSendJob.on_success,
+                    on_failure=EboksSendJob.on_failure,
+                    depends_on=(
+                        None
+                        if self.creation_job is None or self.creation_job.complete
+                        else [pdf_jobs[recipient_id]]
+                    ),
+                    meta={
+                        "set_key": self.set_key,
+                        "job_type": self.TYPE_EBOKS,
+                        "batch_pk": self.batch.pk,
+                        "job_pk": self.pk,
+                        "items": [recipient_id],
+                        "in_total": True,
+                    },
+                    kwargs={
+                        "batch_pk": self.batch_id,
+                        "recipient_id": recipient_id,
+                    },
+                )
             )
             jobs.append(eboks_job)
-            self.register_job(eboks_job)
 
-        job_ids = [job.id for job in jobs]
         jobs.append(
-            queue.enqueue(
-                f=EboksSendJob.cleanup,
-                job_id=f"{self.job_prefix}-cleanup-{uuid4().hex}",
-                on_success=EboksSendJob.on_success,
-                on_failure=EboksSendJob.on_failure,
-                depends_on=job_ids,
-                meta={
-                    "set_key": self.set_key,
-                    "job_type": EboksSendJob.TYPE_EBOKS,
-                    "batch_pk": self.batch.pk,
-                    "job_pk": self.pk,
-                    "in_total": True,
-                },
-                kwargs={
-                    "job_pk": self.pk,
-                },
+            queue.enqueue_job(
+                queue.create_job(
+                    func=EboksSendJob.cleanup,
+                    job_id=f"{self.job_prefix}-cleanup",
+                    on_success=EboksSendJob.on_success,
+                    on_failure=EboksSendJob.on_failure,
+                    depends_on=[job.id for job in jobs],
+                    meta={
+                        "set_key": self.set_key,
+                        "job_type": self.TYPE_CLEANUP,
+                        "batch_pk": self.batch.pk,
+                        "job_pk": self.pk,
+                        "in_total": True,
+                    },
+                    kwargs={
+                        "job_pk": self.pk,
+                    },
+                )
             )
         )
 

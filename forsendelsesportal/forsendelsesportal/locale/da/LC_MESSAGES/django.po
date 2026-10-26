@@ -278,11 +278,6 @@ msgstr ""
 msgid "Udfyld formularen og vælg en modtager for at se en forhåndsvisning her."
 msgstr ""
 
-#: forsendelsesportal/templates/forsendelsesportal/documentbatch/create.html
-#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
-msgid "Arbejder..."
-msgstr ""
-
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
 msgid "Dokumentoprettelse"
 msgstr ""
@@ -293,6 +288,22 @@ msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
 msgid "Vælg en modtager for at se en forhåndsvisning her."
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Afsendelse til E-boks"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Er du sikker på at du vil begynde afsendelsen til e-boks?"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Nej"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Ja"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/list.html

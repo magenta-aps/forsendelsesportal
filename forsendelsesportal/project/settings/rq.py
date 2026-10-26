@@ -7,5 +7,11 @@ REDIS = {
     "DEFAULT_TIMEOUT": 360,
 }
 
-RQ_QUEUES = {"default": REDIS, "high": REDIS, "low": REDIS}
+RQ_QUEUES = {
+    "fetch": REDIS,
+    "odt": REDIS,
+    "pdf": REDIS,
+    "monitor": REDIS,
+    "eboks": REDIS,
+}
 REDIS_CLEANUP_SECONDS = os.environ.get("REDIS_CLEANUP_SECONDS", 2 * 24 * 60 * 60)

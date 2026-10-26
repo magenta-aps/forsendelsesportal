@@ -20,6 +20,8 @@
 <div class="row">
     <div class="col-3">
         <div class="d-flex flex-column">
+
+            {% if progress_bars %}
             <div id="create-progress" class="mb-3 bordered">
                 {% translate "Dokumentoprettelse" as total_label %}
                 <div id="create-progress-total" class="progress-container collapse-control" data-bs-toggle="collapse" data-bs-target="#progress-collapse">
@@ -34,11 +36,12 @@
                     {% endfor %}
                 </div>
             </div>
+            {% endif %}
 
             <div id="eboks-progress" class="mb-3 bordered d-none">
                 {% translate "Eboks-afsendelse" as total_label %}
                 <div id="eboks-progress-total" class="progress-container">
-                    {% include "forsendelsesportal/documentbatch/progress.html" with label=total_label identifier="eboks" show_counters=0  %}
+                    {% include "forsendelsesportal/documentbatch/progress.html" with label=total_label identifier="eboks" show_counters=1  %}
                 </div>
             </div>
             <div class="mb-3">

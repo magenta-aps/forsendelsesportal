@@ -1644,7 +1644,7 @@ class EboksSendJob(ForsJob):
         queue = ForsJob.queue
 
         pdf_jobs: Dict[str, str] | None = None
-        if not self.creation_job.complete:
+        if self.creation_job is not None and not self.creation_job.complete:
             pdf_key = f"shared:pdf:{self.creation_job.pk}"
             pdf_jobs_raw = pickle.loads(redis_conn.get(pdf_key))
             pdf_jobs = {
@@ -1660,7 +1660,9 @@ class EboksSendJob(ForsJob):
                 on_success=EboksSendJob.on_success,
                 on_failure=EboksSendJob.on_failure,
                 depends_on=(
-                    None if self.creation_job.complete else [pdf_jobs[recipient_id]]
+                    None
+                    if self.creation_job is None or self.creation_job.complete
+                    else [pdf_jobs[recipient_id]]
                 ),
                 meta={
                     "set_key": self.set_key,

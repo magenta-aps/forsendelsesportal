@@ -380,23 +380,30 @@ class DocumentBatchDetailView(LoginRequiredMixin, PermissionRequiredMixin, Detai
     ]
 
     def get_context_data(self, **kwargs):
-        create_job: FillBatchJob = self.object.fillbatchjob
         batch: DocumentBatch = self.object
-        count = len(create_job.recipient_ids)
-        return super().get_context_data(
-            **{
-                **kwargs,
-                "create_job_data": {
-                    "batch_pk": batch.pk,
+        context = super().get_context_data(**kwargs)
+
+        completed_document_ids = {
+            item["recipient_id"]: item["pk"]
+            for item in self.object.document_set.values("pk", "recipient_id")
+        }
+
+        context["create_job_data"] = {
+            "batch_pk": batch.pk,
+            "eboks_url": reverse(
+                "forsendelsesportal:batch_eboks", kwargs={"pk": batch.pk}
+            ),
+            "completed_document_ids": completed_document_ids,
+            "total_counts": {"eboks": len(completed_document_ids)},
+        }
+        try:
+            create_job: FillBatchJob = self.object.fillbatchjob
+            count = len(create_job.recipient_ids)
+            context["create_job_data"].update(
+                {
                     "set_key": create_job.set_key,
                     "progress_data": create_job.progress_data,
                     "recipient_ids": create_job.recipient_id_list,
-                    "completed_document_ids": {
-                        item["recipient_id"]: item["pk"]
-                        for item in self.object.document_set.values(
-                            "pk", "recipient_id"
-                        )
-                    },
                     "id_map_base_url": reverse(
                         "forsendelsesportal:batch_id_map", kwargs={"pk": batch.pk}
                     ),
@@ -409,19 +416,18 @@ class DocumentBatchDetailView(LoginRequiredMixin, PermissionRequiredMixin, Detai
                         "cleanup": 1,
                         "eboks": count,
                     },
-                    "eboks_url": reverse(
-                        "forsendelsesportal:batch_eboks", kwargs={"pk": batch.pk}
-                    ),
-                },
-                "progress_bars": [
-                    ("eskat", "eSkat"),
-                    ("dafo", "Datafordeler"),
-                    ("odt", _("Brevfletning")),
-                    ("pdf", _("PDF-rendering")),
-                    ("cleanup", _("Oprydning")),
-                ],
-            }
-        )
+                }
+            )
+            context["progress_bars"] = [
+                ("eskat", "eSkat"),
+                ("dafo", "Datafordeler"),
+                ("odt", _("Brevfletning")),
+                ("pdf", _("PDF-rendering")),
+                ("cleanup", _("Oprydning")),
+            ]
+        except DocumentBatch.fillbatchjob.RelatedObjectDoesNotExist:
+            pass
+        return context
 
 
 class DocumentBatchIdMapView(BaseListView):
@@ -442,7 +448,14 @@ class DocumentBatchEboksSendView(SingleObjectMixin, View):
 
     def post(self, request, *args, **kwargs):
         batch = self.get_object()
-        creation_job: FillBatchJob = batch.fillbatchjob
+        try:
+            creation_job: FillBatchJob | None = batch.fillbatchjob
+            recipient_ids = creation_job.recipient_ids
+        except DocumentBatch.fillbatchjob.RelatedObjectDoesNotExist:
+            creation_job = None
+            recipient_ids = batch.document_set.filter(error=False).values_list(
+                "recipient_id", flat=True
+            )
         if EboksSendJob.objects.filter(batch=batch, complete=False).exists():
             return JsonResponse(
                 {"error": "Running eboks job for this batch already exists"}
@@ -450,7 +463,7 @@ class DocumentBatchEboksSendView(SingleObjectMixin, View):
         job: EboksSendJob = EboksSendJob(
             batch=batch,
             creation_job=creation_job,
-            recipient_ids=creation_job.recipient_ids,
+            recipient_ids=recipient_ids,
         )
         job.save()
         job.run()

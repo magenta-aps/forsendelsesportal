@@ -1522,6 +1522,8 @@ class FillBatchJob(ForsJob):
                 if id in odt_paths:  # pragma: no branch
                     del odt_paths[id]
 
+        print(f"Pdf job created files for {completed_ids}")
+
         for recipient_id in odt_paths.keys():
             # We tried 5 times and still no pdf
             exception = PdfRenderFailedException(
@@ -1554,6 +1556,7 @@ class FillBatchJob(ForsJob):
         observer = Observer()
 
         def callback(file_path: str, count: int):
+            print(f"callback {file_path} {count}")
             if count >= expected_count:
                 observer.stop()
             recipient_id: str = file_path.split("/")[-1].split(".")[0]
@@ -1585,6 +1588,7 @@ class FillBatchJob(ForsJob):
                 .count()
                 >= expected_count
             ):
+                print("Stopping observer because enough documents are created")
                 observer.stop()
 
         counter = RunningFileCounter(".pdf", 1, callback)
@@ -1597,11 +1601,13 @@ class FillBatchJob(ForsJob):
         preexisting_pdf_files = [
             file for file in work_dir.iterdir() if file.suffix == ".pdf"
         ]
-
+        print(f"preexisting_pdf_files: {preexisting_pdf_files}")
+        print("starting monitor")
         observer.start()
         for file in preexisting_pdf_files:
             counter.on_created(FileCreatedEvent(src_path=str(file)))
         observer.join()
+        print("Stopped monitoring")
 
     @staticmethod
     def cleanup(

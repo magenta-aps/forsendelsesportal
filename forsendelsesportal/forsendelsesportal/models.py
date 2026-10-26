@@ -818,7 +818,12 @@ class ForsJob(models.Model):
     ]
 
     @staticmethod
-    def post_cleanup(connection: Redis, job_class: "Type[ForsJob]", set_key: str):
+    def post_cleanup(
+        set_key: str,
+        connection_queue_name: str,
+        job_class: "Type[ForsJob]",
+    ) -> JobResult:
+        connection = get_connection(connection_queue_name)
         ForsJob.clear_set(
             connection,
             set_key,
@@ -826,8 +831,12 @@ class ForsJob(models.Model):
         )
         return JobResult(completed_ids=["<all>"])
 
-    def clear_redis(self, connection: Redis):
-        ForsJob.post_cleanup(connection, self.__class__, self.set_key)
+    def clear_redis(self, connection_queue_name: str):
+        ForsJob.post_cleanup(
+            self.set_key,
+            connection_queue_name,
+            self.__class__,
+        )
 
 
 class FillBatchJob(ForsJob):
@@ -913,7 +922,7 @@ class FillBatchJob(ForsJob):
         tax_year: int,
         exception: Exception,
     ):
-        existing_document: Document = Document.objects.filter(
+        existing_document: Document | None = Document.objects.filter(
             batch_id=batch_pk, recipient_id=recipient_id, error=True
         ).first()
         if existing_document:
@@ -979,7 +988,7 @@ class FillBatchJob(ForsJob):
 
         retry = Retry(5, 2)
 
-        counters = defaultdict(lambda: 0)
+        counters: Dict[str, int] = defaultdict(lambda: 0)
         for recipient_id in self.recipient_ids:
 
             kwargs = {
@@ -1188,7 +1197,7 @@ class FillBatchJob(ForsJob):
         # Opryd redis-data om jobstatus
         monitor_queue.enqueue_job(
             monitor_queue.create_job(
-                func=FillBatchJob.post_cleanup,
+                func=FillBatchJob.post_cleanup_job,
                 job_id=f"{self.job_prefix}-post-cleanup-{uuid4().hex}",
                 depends_on=Dependency(jobs=[cleanup_job.id], allow_failure=True),
                 # Ingen on_success; den ville lægge flere data i redis
@@ -1206,7 +1215,7 @@ class FillBatchJob(ForsJob):
 
     @staticmethod
     def check_has_run(connection: Redis):  # pragma: no cover
-        if not settings.TESTING:
+        if not settings.TESTING:  # type: ignore[misc]
             current: Job | None = get_current_job()
             if current is not None:
                 if connection.sismember(
@@ -1616,11 +1625,10 @@ class FillBatchJob(ForsJob):
         return JobResult(completed_ids=["<all>"])
 
     @staticmethod
-    def post_cleanup(
-        set_key: str, connection_queue_name: str = "default", **kwargs
-    ):  # type: ignore[override]
-        connection = get_connection(connection_queue_name)
-        ForsJob.post_cleanup(connection, FillBatchJob, set_key)
+    def post_cleanup_job(
+        set_key: str, connection_queue_name: str = "default"
+    ) -> JobResult:  # type: ignore[override]
+        return ForsJob.post_cleanup(set_key, connection_queue_name, FillBatchJob)
 
 
 FillBatchJob.set_key_suffixes = [str(x) for x in ForsJob.set_key_suffixes] + [
@@ -1703,10 +1711,11 @@ class EboksSendJob(ForsJob):
         jobs: List[Job] = []
         queue = django_rq.get_queue(eboks_queue_name)
 
-        pdf_jobs: Dict[str, str] | None = None
+        pdf_jobs: Dict[str, str] = {}
         if self.creation_job is not None and not self.creation_job.complete:
             pdf_key = f"shared:pdf:{self.creation_job.pk}"
-            pdf_jobs_raw = pickle.loads(redis_conn.get(pdf_key))
+            pdf_jobs_data: bytes = cast(bytes, redis_conn.get(pdf_key))
+            pdf_jobs_raw = pickle.loads(pdf_jobs_data)
             pdf_jobs = {
                 recipient_id: job_id
                 for job_id, recipient_ids in pdf_jobs_raw.items()
@@ -1716,7 +1725,7 @@ class EboksSendJob(ForsJob):
         self.register_set_data(
             redis_conn, self.set_key, (self.TYPE_EBOKS,), self.recipient_ids
         )
-        counters = defaultdict(lambda: 0)
+        counters: Dict[str, int] = defaultdict(lambda: 0)
 
         for recipient_id in self.recipient_ids:
             counters[self.TYPE_EBOKS] += 1
@@ -1727,9 +1736,9 @@ class EboksSendJob(ForsJob):
                     on_success=EboksSendJob.on_success,
                     on_failure=EboksSendJob.on_failure,
                     depends_on=(
-                    None
-                    if self.creation_job is None or self.creation_job.complete
-                    else [pdf_jobs[recipient_id]]
+                        None
+                        if self.creation_job is None or self.creation_job.complete
+                        else [pdf_jobs[recipient_id]]
                     ),
                     meta={
                         "set_key": self.set_key,
@@ -1747,7 +1756,6 @@ class EboksSendJob(ForsJob):
             )
             jobs.append(eboks_job)
 
-        job_ids = [job.id for job in jobs]
         jobs.append(
             queue.enqueue_job(
                 queue.create_job(
@@ -1755,7 +1763,7 @@ class EboksSendJob(ForsJob):
                     job_id=f"{self.job_prefix}-cleanup",
                     on_success=EboksSendJob.on_success,
                     on_failure=EboksSendJob.on_failure,
-                    depends_on=job_ids,
+                    depends_on=[job.id for job in jobs],
                     meta={
                         "set_key": self.set_key,
                         "job_type": self.TYPE_CLEANUP,

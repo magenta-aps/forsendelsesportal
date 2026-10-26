@@ -53,11 +53,11 @@ class RunningFileCounter(FileSystemEventHandler):
         if (
             event.src_path.endswith(self.suffix)
             and os.path.getsize(event.src_path) >= self.min_size
-        ):
+        ):  # pragma: no branch
             self.count += 1
             self.callback(event.src_path, self.count)
 
     def on_deleted(self, event):
-        if event.src_path.endswith(self.suffix):
+        if event.src_path.endswith(self.suffix):  # pragma: no branch
             self.count -= 1
             self.callback(event.src_path, self.count)

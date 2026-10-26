@@ -1591,7 +1591,7 @@ class FillBatchJob(ForsJob):
                 print("Stopping observer because enough documents are created")
                 observer.stop()
 
-        counter = RunningFileCounter(".pdf", 1, callback)
+        counter = RunningFileCounter(".pdf", 0, callback)
         observer.schedule(
             counter,
             str(work_dir),

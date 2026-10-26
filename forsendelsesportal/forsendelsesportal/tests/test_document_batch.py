@@ -758,6 +758,21 @@ class BatchDetailViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
             {self.document1.recipient_id: self.document1.pk},
         )
 
+    def test_no_job(self):
+        # Test display of a batch with no creation job
+        self.job.delete()
+        view, response = self.view_get(self.admin_user)
+        context = response.context_data
+        self.assertEqual(context["object"], self.documentbatch1)
+        self.assertEqual(context["documentbatch"], self.documentbatch1)
+        self.assertEqual(context["create_job_data"]["batch_pk"], self.documentbatch1.pk)
+        self.assertFalse("set_key" in context["create_job_data"])
+        self.assertFalse("progress_data" in context["create_job_data"])
+        self.assertEqual(
+            context["create_job_data"]["completed_document_ids"],
+            {self.document1.recipient_id: self.document1.pk},
+        )
+
 
 class DocumentBatchIdMapViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
     view_class = DocumentBatchIdMapView
@@ -809,6 +824,14 @@ class DocumentBatchEboksSendViewTest(DocumentTestMixin, ViewTestMixin, TestCase)
     def test_run(self):
         with patch.object(EboksSendJob, "run") as mock_run:
             FillBatchJob.objects.create(batch=self.documentbatch1, tax_year=2026)
+            view, response = self.view_post(self.admin_user, None)
+            self.assertEqual(response.status_code, 200)
+            self.assertIsInstance(response, JsonResponse)
+            self.assertEqual(response.getvalue(), b'{"message": "Job started"}')
+            mock_run.assert_called()
+
+    def test_run_no_create_job(self):
+        with patch.object(EboksSendJob, "run") as mock_run:
             view, response = self.view_post(self.admin_user, None)
             self.assertEqual(response.status_code, 200)
             self.assertIsInstance(response, JsonResponse)

@@ -39,8 +39,12 @@
     </div>
     <div class="col-9">
         <iframe id="document-view" name="document-view" class="w-100 vertical-filler d-none" src="" data-base="{% url 'forsendelsesportal:template_render' pk=0 %}"></iframe>
-        <div id="document-view-placeholder" class="w-100 vertical-filler"><span class="align-middle">{% translate "Udfyld formularen og vælg en modtager for at se en forhåndsvisning her." %}</span></div>
-        <div id="document-view-loading" class="w-100 vertical-filler d-none"><span class="align-middle">{% translate "Arbejder..." %}</span></div>
+        <div id="document-view-placeholder" class="w-100 vertical-filler d-flex align-items-center justify-content-center">
+            {% translate "Udfyld formularen og vælg en modtager for at se en forhåndsvisning her." %}
+        </div>
+        <div id="document-view-loading" class="w-100 vertical-filler d-none d-flex align-items-center justify-content-center">
+            <img src="{% static 'forsendelsesportal/images/loading.gif' %}" width="64" height="64"/>
+        </div>
     </div>
 </div>
 {% endblock %}

@@ -278,10 +278,6 @@ msgstr ""
 msgid "Udfyld formularen og vælg en modtager for at se en forhåndsvisning her."
 msgstr ""
 
-#: forsendelsesportal/templates/forsendelsesportal/documentbatch/create.html
-msgid "Arbejder..."
-msgstr ""
-
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
 msgid "Dokumentoprettelse"
 msgstr ""

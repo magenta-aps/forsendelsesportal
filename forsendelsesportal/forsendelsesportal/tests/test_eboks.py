@@ -35,7 +35,6 @@ from forsendelsesportal.models import (
     EboksMessage,
     EboksSendJob,
     FillBatchJob,
-    ForsJob,
     JobResult,
 )
 from forsendelsesportal.tests.base import (
@@ -559,7 +558,7 @@ class EboksJobTest(EboksTestMixin, DocumentTestMixin, TestCase):
         )
 
     def setUp(self):
-        connection = get_connection("default")
+        connection = get_connection("eboks")
         pdf_key = f"shared:pdf:{self.create_job.pk}"
         connection.set(
             pdf_key,
@@ -574,7 +573,7 @@ class EboksJobTest(EboksTestMixin, DocumentTestMixin, TestCase):
         self.job.recipient_ids = ["0000000001", "0000000002"]
 
     def test_log_exception(self):
-        connection = get_connection("default")
+        connection = get_connection("eboks")
         pdf_key = f"shared:pdf:{self.create_job.pk}"
         connection.set(
             pdf_key,
@@ -589,17 +588,18 @@ class EboksJobTest(EboksTestMixin, DocumentTestMixin, TestCase):
                 side_effect=Exception("Test"),
             ),
             patch.object(EboksClient, "from_settings"),
+            override_settings(RQ_QUEUES={"eboks_test": settings.REDIS}),
         ):
-            ForsJob.queue = django_rq.get_queue("low", commit_mode="auto")
-            self.job.run()
+            connection = get_connection("eboks_test")
+            self.job.run("eboks_test")
             worker = SimpleWorker(
-                [self.job.queue], connection=self.job.queue.connection
+                [django_rq.get_queue("eboks_test")], connection=connection
             )
             worker.work(burst=True)
             mock_log.assert_called()
 
     def test_send_fail_dependency(self):
-        connection = get_connection("default")
+        connection = get_connection("eboks")
         pdf_key = f"shared:pdf:{self.create_job.pk}"
         connection.set(
             pdf_key,
@@ -645,7 +645,7 @@ class EboksJobTest(EboksTestMixin, DocumentTestMixin, TestCase):
             mock_send.assert_called()
 
     def test_full_run(self):
-        connection = get_connection("default")
+        connection = get_connection("eboks")
         pdf_key = f"shared:pdf:{self.create_job.pk}"
         connection.set(
             pdf_key,
@@ -675,11 +675,12 @@ class EboksJobTest(EboksTestMixin, DocumentTestMixin, TestCase):
             patch("forsendelsesportal.clients.eboks.EboksClient.from_settings"),
             patch("forsendelsesportal.models.EboksClient.from_settings"),
             patch.object(EboksClient, "from_settings"),
+            override_settings(RQ_QUEUES={"eboks_test": settings.REDIS}),
         ):
-            ForsJob.queue = django_rq.get_queue("low", commit_mode="auto")
-            self.job.run()
+            connection = get_connection("eboks_test")
+            self.job.run("eboks_test")
             worker = SimpleWorker(
-                [self.job.queue], connection=self.job.queue.connection
+                [django_rq.get_queue("eboks_test")], connection=connection
             )
             worker.work(burst=True)
             self.job.refresh_from_db()
@@ -703,11 +704,12 @@ class EboksJobTest(EboksTestMixin, DocumentTestMixin, TestCase):
             patch("forsendelsesportal.clients.eboks.EboksClient.from_settings"),
             patch("forsendelsesportal.models.EboksClient.from_settings"),
             patch.object(EboksClient, "from_settings"),
+            override_settings(RQ_QUEUES={"eboks_test": settings.REDIS}),
         ):
-            ForsJob.queue = django_rq.get_queue("low", commit_mode="auto")
-            self.job.run()
+            connection = get_connection("eboks_test")
+            self.job.run("eboks_test")
             worker = SimpleWorker(
-                [self.job.queue], connection=self.job.queue.connection
+                [django_rq.get_queue("eboks_test")], connection=connection
             )
             worker.work(burst=True)
             self.job.refresh_from_db()

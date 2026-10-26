@@ -181,7 +181,7 @@ services:
       - database
       - mail
       - worker
-    command: python manage.py rqworker-pool default --num-workers=10
+    command: python manage.py rqworker-pool eboks monitor pdf odt fetch --num-workers=10
 
   forsendelsesportal-redis:
     container_name: forsendelsesportal-redis

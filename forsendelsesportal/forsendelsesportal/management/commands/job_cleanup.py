@@ -6,6 +6,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.utils import timezone
+from django_rq import get_connection
 
 from forsendelsesportal.models import (
     FillBatchJob,
@@ -16,7 +17,8 @@ from forsendelsesportal.models import (
 class Command(BaseCommand):
     def handle(self, *args, **options):
         cutoff_time = timezone.now() - timedelta(seconds=settings.REDIS_CLEANUP_SECONDS)
+        connection = get_connection(list(settings.RQ_QUEUES.keys())[0])
         for job_class in (FillBatchJob,):
             job: ForsJob
             for job in job_class.objects.filter(updated__lt=cutoff_time):
-                job.clear_redis()
+                job.clear_redis(connection)

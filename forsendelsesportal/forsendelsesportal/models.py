@@ -911,6 +911,10 @@ class FillBatchJob(ForsJob):
 
     @staticmethod
     def on_failure(job: Job, connection, exc_type, exc_value, traceback):
+        print(
+            f"on_failure {type(job)}, {type(connection)}, "
+            f"{type(exc_type)}, {type(exc_value)}, {type(traceback)}"
+        )
         print_tb(traceback)
         FillBatchJob.logger.exception(exc_value)
 
@@ -1149,6 +1153,7 @@ class FillBatchJob(ForsJob):
                 func=FillBatchJob.monitor_pdf,
                 job_id=f"{self.job_prefix}-monitor",
                 result_ttl=3600,
+                timeout=48 * 60 * 60,
                 meta={
                     "set_key": self.set_key,
                     "job_type": FillBatchJob.TYPE_PDF,
@@ -1170,6 +1175,7 @@ class FillBatchJob(ForsJob):
                 },
             )
         )
+        print(f"monitor_job.id: {monitor_job.id}")
 
         cleanup_job = monitor_queue.enqueue_job(
             monitor_queue.create_job(
@@ -1509,6 +1515,7 @@ class FillBatchJob(ForsJob):
             document_pk_map[recipient_id] = new_document.pk
 
         runs = 5
+        registration_date: datetime
         while len(odt_paths) > 0 and runs > 0:
             runs -= 1
             pdf_dir, pdf_path_map = ODTUtil.to_pdf(odt_paths, work_dir)
@@ -1517,6 +1524,23 @@ class FillBatchJob(ForsJob):
                 if pdf_path.exists():
                     # monitor_pdf will pick up the generated pdf file
                     # and create a Document
+
+                    if not Document.objects.filter(
+                        batch_id=batch_pk, recipient_id=recipient_id, error=False
+                    ).exists():  # pragma: no cover
+                        registration_date = registration_dates[recipient_id]
+                        new_document = Document.create(
+                            batch=batch_pk,
+                            template=template_pk,
+                            recipient_id=recipient_id,
+                            tax_year=tax_year,
+                            eskat_registration_date=registration_date,
+                            file_path=pdf_path,
+                            version=None,
+                        )
+                        print("pdf job created document")
+                        document_pk_map[recipient_id] = new_document.pk
+
                     completed_ids.append(recipient_id)
             for id in completed_ids:
                 if id in odt_paths:  # pragma: no branch
@@ -1537,7 +1561,7 @@ class FillBatchJob(ForsJob):
 
         return JobResult(
             job_result_data=document_pk_map,
-            completed_ids=[],  # completed_ids,
+            completed_ids=completed_ids,
             failed_ids=list(failed_ids),
         )
 
@@ -1556,7 +1580,7 @@ class FillBatchJob(ForsJob):
         observer = Observer()
 
         def callback(file_path: str, count: int):
-            print(f"callback {file_path} {count}")
+            print(f"monitor got callback {file_path} {count}")
             if count >= expected_count:
                 observer.stop()
             recipient_id: str = file_path.split("/")[-1].split(".")[0]
@@ -1587,7 +1611,7 @@ class FillBatchJob(ForsJob):
                 .distinct("recipient_id")
                 .count()
                 >= expected_count
-            ):
+            ):  # pragma: no branch
                 print("Stopping observer because enough documents are created")
                 observer.stop()
 

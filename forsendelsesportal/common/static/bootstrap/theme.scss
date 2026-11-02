@@ -670,6 +670,14 @@ body:has(.vertical-filler), html:has(.vertical-filler) {
   }
 }
 
+.recipient_id_list {
+  button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+}
+
 .list-group-item-action {
 
   &:has(button.btn) {

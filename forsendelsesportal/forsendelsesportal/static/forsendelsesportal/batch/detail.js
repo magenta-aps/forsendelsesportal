@@ -64,9 +64,16 @@ if (create_job_data["recipient_ids"]) {
     // Hent alle ids med ajax fra et view
     fetch(create_job_data["id_map_base_url"]).then((response) => {
         response.json().then((data) => {
-            for (let id in data) {
-                completed_document_ids[id] = data[id];
+            const completed_ids = data["completed_ids"];
+            for (let id in completed_ids) {
+                completed_document_ids[id] = completed_ids[id];
             }
+            const failed_ids = data["failed_ids"];
+            for (let id in failed_ids) {
+                failed_document_ids[id] = failed_ids[id];
+            }
+
+            updateListIcons([...Object.keys(completed_document_ids), ...Object.keys(failed_document_ids)]);
         });
     });
 
@@ -177,6 +184,7 @@ jobSocket.addEventListener("message", (e) => {
                     }
                 }
             }
+            updateListIcons([...completed_ids, ...failed_ids]);
         }
     } else if (data["type"] === "model.message") {
 
@@ -192,7 +200,6 @@ function createListItem(value) {
     line_display.setAttribute("type", "button");
     line_display.setAttribute("data-id", value);
     line_display.classList.add("list-group-item", "list-group-item-action");
-    line_display.textContent = value;
     line_display.addEventListener("click", function() {
 
         let id = this.getAttribute("data-id");
@@ -210,14 +217,54 @@ function createListItem(value) {
             renderer_loading.classList.remove("d-none");
         }
     });
+    const label = document.createElement("span");
+    label.textContent = value;
+    line_display.appendChild(label);
+
+
+
+    const icon = document.createElement("i");
+    icon.classList.add("material-icons");
+    updateListIcon(icon, value);
+    line_display.appendChild(icon);
     lines_display.append(line_display);
     return line_display;
 }
 
 function updateListItem(element, value, selected) {
-    element.textContent = value;
     element.setAttribute("data-id", value);
     element.classList.toggle("active", selected);
+    for (let child of element.childNodes.values()) {
+        if (child.nodeName === "SPAN") {
+            child.textContent = value;
+        }
+        if (child.nodeName === "I") {
+            updateListIcon(child, value);
+        }
+    }
+}
+
+function updateListIcon(icon, value) {
+    if (value in completed_document_ids) {
+        icon.textContent = "check";
+    } else if (value in failed_document_ids) {
+        icon.textContent = "priority_high";
+    } else {
+        icon.textContent = "";
+    }
+}
+
+function updateListIcons(ids) {
+    for (let id of ids) {
+        const element = document.querySelector(`[data-id="${id}"]`);
+        if (element !== null) {
+            for (let child of element.childNodes.values()) {
+                if (child.nodeName === "I") {
+                    updateListIcon(child, id);
+                }
+            }
+        }
+    }
 }
 
 

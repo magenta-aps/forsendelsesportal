@@ -669,3 +669,41 @@ body:has(.vertical-filler), html:has(.vertical-filler) {
     margin-top: 0;
   }
 }
+
+.list-group-item-action {
+
+  &:has(button.btn) {
+    padding: 0;
+  }
+  button {
+    margin: 0;
+
+    &:not(:first-child) {
+      border-top-left-radius: 0;
+      border-bottom-left-radius: 0;
+    }
+    &:not(:last-child) {
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+  }
+
+
+  &:last-child {
+    button {
+      border-top-left-radius: 0;
+      border-top-right-radius: 0;
+    }
+  }
+
+  button {
+    color: #000 !important;
+    &:hover {
+      color: var(--bs-btn-hover-color);
+    }
+    &:disabled {
+      opacity: 0.65;
+    }
+  }
+}
+

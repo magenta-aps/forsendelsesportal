@@ -42,3 +42,23 @@ class FetchFailedException(MessageException):
 
 class PdfRenderFailedException(MessageException):
     pass
+
+
+class CannotSubmitException(MessageException):
+    pass
+
+
+class AlreadySubmittedException(MessageException):
+    pass
+
+
+class CannotApproveException(MessageException):
+    pass
+
+
+class AlreadyApprovedException(MessageException):
+    pass
+
+
+class CannotRevokeException(MessageException):
+    pass

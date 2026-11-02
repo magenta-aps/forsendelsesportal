@@ -6,11 +6,13 @@ from typing import List
 from django.urls import URLPattern, URLResolver, path
 
 from forsendelsesportal.views import (
+    DocumentBatchApprovalView,
     DocumentBatchCreateView,
     DocumentBatchDetailView,
     DocumentBatchEboksSendView,
     DocumentBatchIdMapView,
     DocumentBatchListView,
+    DocumentBatchSubmitForApprovalView,
     DocumentCreateSingleView,
     DocumentDownloadView,
     DocumentListView,
@@ -82,6 +84,16 @@ urlpatterns: List[URLResolver | URLPattern] = [
         "documentbatch/<int:pk>/eboks",
         DocumentBatchEboksSendView.as_view(),
         name="batch_eboks",
+    ),
+    path(
+        "documentbatch/<int:pk>/submit",
+        DocumentBatchSubmitForApprovalView.as_view(),
+        name="batch_submit_for_approval",
+    ),
+    path(
+        "documentbatch/<int:pk>/approve",
+        DocumentBatchApprovalView.as_view(),
+        name="batch_approve",
     ),
     path(
         "document/<int:pk>",

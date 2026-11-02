@@ -286,6 +286,18 @@ msgid "Eboks-afsendelse"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Brugere som kan anmode om godkendelse"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Brugere som kan godkende"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Brugere som kan afsende"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
 msgid "Vælg en modtager for at se en forhåndsvisning her."
 msgstr ""
 

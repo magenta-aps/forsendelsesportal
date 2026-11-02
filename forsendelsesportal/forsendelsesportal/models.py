@@ -26,6 +26,7 @@ from django.db.models.enums import TextChoices
 from django.utils.translation import gettext_lazy as _
 from django_rq import get_connection
 from limiters import SyncSemaphore
+from login.models import User, UserQuerySet
 from redis import Redis
 from rq.job import Dependency, Job, Retry, get_current_job
 from simple_history.models import HistoricalRecords
@@ -40,6 +41,11 @@ from forsendelsesportal.clients.eboks import (
 )
 from forsendelsesportal.clients.eskat import EskatClient
 from forsendelsesportal.exceptions import (
+    AlreadyApprovedException,
+    AlreadySubmittedException,
+    CannotApproveException,
+    CannotRevokeException,
+    CannotSubmitException,
     InputDataMissingException,
     NotFoundException,
     PdfRenderFailedException,
@@ -204,6 +210,9 @@ class DocumentBatch(models.Model):
                 "is created by url parameters",
             ),
             ("list_documentbatch", "Can view lists of documentbatches"),
+            ("submit_documentbatch", "Can submit batches for approval"),
+            ("approve_documentbatch", "Can approve batches"),
+            ("send_documentbatch", "Can send batches"),
         ]
 
     objects = DocumentBatchQuerySet.as_manager()
@@ -234,6 +243,25 @@ class DocumentBatch(models.Model):
         blank=False,
     )
 
+    creator = models.ForeignKey(
+        User,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="created_batch",
+    )
+    submitted_by = models.ForeignKey(
+        User,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="submits",
+    )
+    approved_by = models.ForeignKey(
+        User,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="approves",
+    )
+
     def create_documents(
         self,
         contexts: Dict[str, Dict[str, Any]],
@@ -262,6 +290,124 @@ class DocumentBatch(models.Model):
     def save_status(self, status: DocumentBatchStatus):
         self.status = status
         self.save(update_fields=("status",))
+
+    def submit_for_approval(self, user: User, revoke: bool = False):
+        if revoke:
+            if self.submitted_by is None:
+                raise CannotRevokeException(
+                    f"DocumentBatch {self.pk} was not submitted for approval, "
+                    f"cannot revoke"
+                )
+            elif user in self.submitters:
+                self.submitted_by = None
+                self.save(update_fields=("submitted_by",))
+            else:
+                raise CannotRevokeException(
+                    f"DocumentBatch {self.pk} cannot be revoked by user {user.username}"
+                )
+        else:
+            if user in self.submitters:
+                if self.submitted_by is None:
+                    self.submitted_by = user
+                    self.save(update_fields=("submitted_by",))
+                else:
+                    raise AlreadySubmittedException(
+                        f"DocumentBatch {self.pk} is already submitted for approval"
+                    )
+            else:
+                raise CannotSubmitException(
+                    f"DocumentBatch {self.pk} cannot be submitted "
+                    f"by user {user.username}"
+                )
+
+    def approve(self, user: User, revoke: bool = False):
+        if revoke:
+            if self.approved_by is None:
+                raise CannotRevokeException(
+                    f"DocumentBatch {self.pk} was not approved, cannot revoke"
+                )
+            elif user in self.approvers:
+                self.approved_by = None
+                self.save(update_fields=("approved_by",))
+            else:
+                raise CannotRevokeException(
+                    f"DocumentBatch {self.pk} cannot be revoked by user {user.username}"
+                )
+        else:
+            if self.submitted_by is None:
+                raise CannotApproveException(
+                    f"DocumentBatch {self.pk} was not submitted for approval, "
+                    f"cannot approve"
+                )
+            elif user in self.approvers:
+                if self.approved_by is None:
+                    self.approved_by = user
+                    self.save(update_fields=("approved_by",))
+                else:
+                    raise AlreadyApprovedException(
+                        f"DocumentBatch {self.pk} is already approved"
+                    )
+            else:
+                raise CannotApproveException(
+                    f"DocumentBatch {self.pk} cannot be approved "
+                    f"by user {user.username}"
+                )
+
+    @property
+    def generating(self) -> bool:
+        try:
+            return not self.fillbatchjob.complete
+        except DocumentBatch.fillbatchjob.RelatedObjectDoesNotExist:
+            return False
+
+    @property
+    def submitters(self) -> UserQuerySet:
+        return User.objects.all().filter_permission(DocumentBatch, "submit")
+
+    @property
+    def approvers(self) -> UserQuerySet:
+        return (
+            User.objects.all()
+            .filter_permission(DocumentBatch, "approve")
+            .exclude(pk=self.creator_id)
+        )
+
+    @property
+    def senders(self) -> UserQuerySet:
+        return User.objects.all().filter_permission(DocumentBatch, "send")
+
+    @property
+    def sending(self) -> bool:
+        return self.ebokssendjob_set.filter(complete=False).exists()
+
+    @property
+    def sent(self) -> bool:
+        return self.ebokssendjob_set.filter(complete=True).exists()
+
+    @property
+    def flow(self):
+        return {
+            "generating": self.generating,
+            "can_submit_for_approval": [user.pk for user in self.submitters],
+            "can_revoke_submit_for_approval": (
+                [self.submitted_by_id] if self.submitted_by_id else []
+            ),
+            "submitted_for_approval": self.submitted_by_id is not None,
+            "can_approve": [user.pk for user in self.approvers],
+            "can_revoke_approval": (
+                [self.approved_by_id] if self.approved_by_id else []
+            ),
+            "approved": self.approved_by_id is not None,
+            "can_send": [user.pk for user in self.senders],
+            "sending": self.sending,
+            "sent": self.sent,
+        }
+
+    def send_flow(self):
+        async_to_sync(get_channel_layer().group_send)(
+            f"batch_{self.pk}",
+            {"type": "model.message", "flow": self.flow},
+        )
 
     def __str__(self):
         return f"DocumentBatch {self.pk} ({DocumentType(self.template.type).label})"
@@ -1622,6 +1768,7 @@ class FillBatchJob(ForsJob):
             redis_conn = get_connection(connection_queue_name)
             redis_conn.delete(redis_odt_key)
         FillBatchJob.objects.filter(batch_id=batch_pk).update(complete=True)
+        DocumentBatch.objects.get(pk=batch_pk).send_flow()
         return JobResult(completed_ids=["<all>"])
 
     @staticmethod
@@ -1772,6 +1919,7 @@ class EboksSendJob(ForsJob):
                         "in_total": True,
                     },
                     kwargs={
+                        "batch_pk": self.batch.pk,
                         "job_pk": self.pk,
                     },
                 )
@@ -1815,8 +1963,9 @@ class EboksSendJob(ForsJob):
                 )
 
     @staticmethod
-    def cleanup(job_pk: int) -> JobResult:
+    def cleanup(batch_pk: int, job_pk: int) -> JobResult:
         EboksSendJob.objects.filter(pk=job_pk).update(complete=True)
+        DocumentBatch.objects.get(pk=batch_pk).send_flow()
         return JobResult(completed_ids=["<all>"])
 
 

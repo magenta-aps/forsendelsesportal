@@ -21,7 +21,14 @@ from redis import Redis
 from rq import SimpleWorker
 
 from forsendelsesportal.clients import DafoClient, EskatClient
-from forsendelsesportal.exceptions import NotFoundException
+from forsendelsesportal.exceptions import (
+    AlreadyApprovedException,
+    AlreadySubmittedException,
+    CannotApproveException,
+    CannotRevokeException,
+    CannotSubmitException,
+    NotFoundException,
+)
 from forsendelsesportal.models import (
     Document,
     DocumentBatch,
@@ -41,11 +48,13 @@ from forsendelsesportal.tests.base import (
     ViewTestMixin,
 )
 from forsendelsesportal.views import (
+    DocumentBatchApprovalView,
     DocumentBatchCreateView,
     DocumentBatchDetailView,
     DocumentBatchEboksSendView,
     DocumentBatchIdMapView,
     DocumentBatchListView,
+    DocumentBatchSubmitForApprovalView,
 )
 
 
@@ -945,3 +954,253 @@ class DocumentBatchEboksSendViewTest(DocumentTestMixin, ViewTestMixin, TestCase)
             self.assertIsInstance(response, JsonResponse)
             self.assertEqual(response.getvalue(), b'{"message": "Job started"}')
             mock_run.assert_called()
+
+
+class DocumentBatchSubmitForApprovalFlowTest(
+    DocumentTestMixin, ViewTestMixin, TestCase
+):
+    view_class = DocumentBatchSubmitForApprovalView
+
+    def test_model_submit_for_approval(self):
+
+        # Submit with incorrect user
+        with self.assertRaises(CannotSubmitException) as ctx:
+            self.documentbatch1.submit_for_approval(self.editor_user, False)
+        self.assertEqual(
+            ctx.exception.message,
+            f"DocumentBatch {self.documentbatch1.pk} cannot be "
+            f"submitted by user editor",
+        )
+
+        # Submit with correct user
+        self.documentbatch1.submit_for_approval(self.sender_user, False)
+        self.assertEqual(self.documentbatch1.submitted_by_id, self.sender_user.id)
+
+        # Submit when already submitted
+        with self.assertRaises(AlreadySubmittedException) as ctx:
+            self.documentbatch1.submit_for_approval(self.sender_user, False)
+        self.assertEqual(
+            ctx.exception.message,
+            f"DocumentBatch {self.documentbatch1.pk} is already "
+            f"submitted for approval",
+        )
+
+        # Revoke with incorrect user
+        with self.assertRaises(CannotRevokeException) as ctx:
+            self.documentbatch1.submit_for_approval(self.editor_user, True)
+        self.assertEqual(
+            ctx.exception.message,
+            f"DocumentBatch {self.documentbatch1.pk} cannot be "
+            f"revoked by user {self.editor_user.username}",
+        )
+
+        # Revoke with correct user
+        self.documentbatch1.submit_for_approval(self.sender_user, True)
+        self.assertIsNone(self.documentbatch1.submitted_by_id)
+
+        # Revoke when already revoked
+        with self.assertRaises(CannotRevokeException) as ctx:
+            self.documentbatch1.submit_for_approval(self.sender_user, True)
+        self.assertEqual(
+            ctx.exception.message,
+            f"DocumentBatch {self.documentbatch1.pk} was not submitted "
+            f"for approval, cannot revoke",
+        )
+
+    def view_post(self, user, data):
+        params = {"pk": self.documentbatch1.pk}
+        return self.request_post(
+            user,
+            reverse("forsendelsesportal:batch_submit_for_approval", kwargs=params),
+            data,
+            **params,
+        )
+
+    def test_view_submit_for_approval(self):
+        view, response = self.view_post(self.sender_user, {"submit_for_approval": 1})
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response, JsonResponse)
+        self.assertEqual(
+            json.loads(response.getvalue()), {"message": "Submitted for approval"}
+        )
+        self.documentbatch1.refresh_from_db()
+        self.assertEqual(self.documentbatch1.submitted_by_id, self.sender_user.id)
+
+        view, response = self.view_post(self.sender_user, {"submit_for_approval": 1})
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response, JsonResponse)
+        self.assertEqual(
+            json.loads(response.getvalue()),
+            {"message": "Already submitted for approval"},
+        )
+        self.documentbatch1.refresh_from_db()
+        self.assertEqual(self.documentbatch1.submitted_by_id, self.sender_user.id)
+
+        view, response = self.view_post(self.editor_user, {"revoke": 1})
+        self.assertEqual(response.status_code, 403)
+        self.documentbatch1.refresh_from_db()
+        self.assertEqual(self.documentbatch1.submitted_by_id, self.sender_user.id)
+
+        view, response = self.view_post(self.sender_user, {"revoke": 1})
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response, JsonResponse)
+        self.assertEqual(
+            json.loads(response.getvalue()),
+            {"message": "Submission for approval revoked"},
+        )
+        self.documentbatch1.refresh_from_db()
+        self.assertIsNone(self.documentbatch1.submitted_by_id)
+
+        view, response = self.view_post(self.sender_user, {"revoke": 1})
+        self.assertEqual(response.status_code, 409)
+        self.assertIsInstance(response, JsonResponse)
+        self.assertEqual(
+            json.loads(response.getvalue()),
+            {
+                "message": f"DocumentBatch {self.documentbatch1.pk} "
+                f"was not submitted for approval, cannot revoke"
+            },
+        )
+        self.documentbatch1.refresh_from_db()
+        self.assertIsNone(self.documentbatch1.submitted_by_id)
+
+
+class DocumentBatchApprovalFlowTest(DocumentTestMixin, ViewTestMixin, TestCase):
+    view_class = DocumentBatchApprovalView
+
+    def test_model_approve(self):
+
+        # Approve when not submitted
+        with self.assertRaises(CannotApproveException) as ctx:
+            self.documentbatch1.approve(self.approver_user, False)
+        self.assertEqual(
+            ctx.exception.message,
+            f"DocumentBatch {self.documentbatch1.pk} was not submitted "
+            f"for approval, cannot approve",
+        )
+
+        # Submit
+        self.documentbatch1.submitted_by = self.sender_user
+
+        # Approve with incorrect user
+        with self.assertRaises(CannotApproveException) as ctx:
+            self.documentbatch1.approve(self.sender_user, False)
+        self.assertEqual(
+            ctx.exception.message,
+            f"DocumentBatch {self.documentbatch1.pk} cannot be "
+            f"approved by user {self.sender_user.username}",
+        )
+
+        # Approve with correct user
+        self.documentbatch1.approve(self.approver_user, False)
+        self.assertEqual(self.documentbatch1.approved_by_id, self.approver_user.id)
+
+        # Approve when already approved
+        with self.assertRaises(AlreadyApprovedException) as ctx:
+            self.documentbatch1.approve(self.approver_user, False)
+        self.assertEqual(
+            ctx.exception.message,
+            f"DocumentBatch {self.documentbatch1.pk} is already approved",
+        )
+
+        # Revoke with incorrect user
+        with self.assertRaises(CannotRevokeException) as ctx:
+            self.documentbatch1.approve(self.sender_user, True)
+        self.assertEqual(
+            ctx.exception.message,
+            f"DocumentBatch {self.documentbatch1.pk} cannot be revoked "
+            f"by user {self.sender_user.username}",
+        )
+
+        # Revoke with correct user
+        self.documentbatch1.approve(self.approver_user, True)
+        self.assertIsNone(self.documentbatch1.approved_by_id)
+
+        # Revoke when already revoked
+        with self.assertRaises(CannotRevokeException) as ctx:
+            self.documentbatch1.approve(self.approver_user, True)
+        self.assertEqual(
+            ctx.exception.message,
+            f"DocumentBatch {self.documentbatch1.pk} was not approved, cannot revoke",
+        )
+
+    def view_post(self, user, data):
+        params = {"pk": self.documentbatch1.pk}
+        return self.request_post(
+            user,
+            reverse("forsendelsesportal:batch_approve", kwargs=params),
+            data,
+            **params,
+        )
+
+    def test_view_approve(self):
+
+        # Approve when not submitted
+        view, response = self.view_post(self.approver_user, {"approve": 1})
+        self.assertEqual(response.status_code, 409)
+        self.assertIsInstance(response, JsonResponse)
+        self.assertEqual(
+            json.loads(response.getvalue()),
+            {
+                "message": f"DocumentBatch {self.documentbatch1.pk} "
+                f"was not submitted for approval, cannot approve"
+            },
+        )
+
+        # Submit
+        self.documentbatch1.submitted_by = self.sender_user
+        self.documentbatch1.save()
+
+        # Approve with incorrect user
+        view, response = self.view_post(self.sender_user, {"revoke": 1})
+        self.assertEqual(response.status_code, 403)
+        self.documentbatch1.refresh_from_db()
+        self.assertIsNone(self.documentbatch1.approved_by_id)
+
+        # Approve with correct user
+        view, response = self.view_post(self.approver_user, {"approve": 1})
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response, JsonResponse)
+        self.assertEqual(json.loads(response.getvalue()), {"message": "Approved"})
+        self.documentbatch1.refresh_from_db()
+        self.assertEqual(self.documentbatch1.approved_by_id, self.approver_user.id)
+
+        # Approve when already approved
+        view, response = self.view_post(self.approver_user, {"approve": 1})
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response, JsonResponse)
+        self.assertEqual(
+            json.loads(response.getvalue()), {"message": "Already approved"}
+        )
+        self.documentbatch1.refresh_from_db()
+        self.assertEqual(self.documentbatch1.approved_by_id, self.approver_user.id)
+
+        # Revoke with incorrect user
+        view, response = self.view_post(self.sender_user, {"revoke": 1})
+        self.assertEqual(response.status_code, 403)
+        self.documentbatch1.refresh_from_db()
+        self.assertEqual(self.documentbatch1.approved_by_id, self.approver_user.id)
+
+        # Revoke with correct user
+        view, response = self.view_post(self.approver_user, {"revoke": 1})
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response, JsonResponse)
+        self.assertEqual(
+            json.loads(response.getvalue()), {"message": "Approval revoked"}
+        )
+        self.documentbatch1.refresh_from_db()
+        self.assertIsNone(self.documentbatch1.approved_by_id)
+
+        # Revoke when already revoked
+        view, response = self.view_post(self.approver_user, {"revoke": 1})
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response, JsonResponse)
+        self.assertEqual(
+            json.loads(response.getvalue()),
+            {
+                "message": f"DocumentBatch {self.documentbatch1.pk} was not "
+                f"approved, cannot revoke"
+            },
+        )
+        self.documentbatch1.refresh_from_db()
+        self.assertIsNone(self.documentbatch1.approved_by_id)

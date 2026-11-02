@@ -47,8 +47,10 @@ if [ "${CREATE_DUMMY_USERS,,}" = true ]; then
   python manage.py create_user sagsbehandler sagsbehandler sagsbehandler --password sagsbehandler --email sagsbehandler@nassiussivik.gl --groups caseworker --no-totp
   python manage.py create_user reader reader reader --password reader --email reader@nassiussivik.gl --groups reader --no-totp
   python manage.py create_user editor editor editor --password editor --email editor@nassiussivik.gl --groups editor --no-totp
+  python manage.py create_user sender sender sender --password sender --email sender@nassiussivik.gl --groups mass_sender --no-totp
   python manage.py create_user administrator administrator administrator --password administrator --email administrator@nassiussivik.gl --groups administrator --no-totp
-
+  python manage.py create_user approver1 approver1 approver1 --password approver1 --email approver1@nassiussivik.gl --groups approver --no-totp
+  python manage.py create_user approver2 approver2 approver2 --password approver2 --email approver2@nassiussivik.gl --groups approver --no-totp
 fi
 if [ "${CREATE_DUMMY_DATA,,}" = true ]; then
   echo 'creating dummy data'

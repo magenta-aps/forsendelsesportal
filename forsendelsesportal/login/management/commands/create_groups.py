@@ -45,6 +45,8 @@ class Command(BaseCommand):
         self.setup_reader()
         self.setup_caseworker()
         self.setup_editor()
+        self.setup_approver()
+        self.setup_mass_sender()
         self.setup_administrator()
 
     def setup_reader(self):
@@ -76,6 +78,15 @@ class Command(BaseCommand):
             ),
         )
 
+    def setup_approver(self):
+        readonly_group, _ = Group.objects.get_or_create(name="approver")
+        self.set_group_permissions(
+            readonly_group,
+            *self.get_permissions(
+                (DocumentBatch, ("approve", "view")),
+            ),
+        )
+
     def setup_editor(self):
         readonly_group, _ = Group.objects.get_or_create(name="editor")
         self.set_group_permissions(
@@ -83,6 +94,15 @@ class Command(BaseCommand):
             *self.get_permissions(
                 (Template, ("list", "view", "add", "change", "delete")),
                 (Document, ("list", "view")),
+            ),
+        )
+
+    def setup_mass_sender(self):
+        readonly_group, _ = Group.objects.get_or_create(name="mass_sender")
+        self.set_group_permissions(
+            readonly_group,
+            *self.get_permissions(
+                (DocumentBatch, ("list", "view", "add", "submit", "send")),
             ),
         )
 

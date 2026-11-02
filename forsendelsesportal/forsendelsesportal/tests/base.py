@@ -177,6 +177,14 @@ class ViewTestMixin:
         cls.administrator_user.groups.add(Group.objects.get(name="administrator"))
         cls.administrator_user.is_verified = lambda: True
 
+        cls.sender_user = User.objects.create(username="sender")
+        cls.sender_user.groups.add(Group.objects.get(name="mass_sender"))
+        cls.sender_user.is_verified = lambda: True
+
+        cls.approver_user = User.objects.create(username="approver")
+        cls.approver_user.groups.add(Group.objects.get(name="approver"))
+        cls.approver_user.is_verified = lambda: True
+
     def view(
         self,
         user: User,

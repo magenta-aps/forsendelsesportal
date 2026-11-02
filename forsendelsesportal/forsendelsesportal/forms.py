@@ -10,6 +10,7 @@ from django.forms import (
     NumberInput,
 )
 from django.forms.fields import (
+    BooleanField,
     DecimalField,
     Field,
     IntegerField,
@@ -116,3 +117,11 @@ class BatchJobCreateForm(ModelForm):
                 lambda id: len(id) > 0, self.cleaned_data["recipient_ids"].split(",")
             )
         )
+
+
+class BatchJobSubmitForApproveForm(Form):
+    revoke = BooleanField(required=False)
+
+
+class BatchJobApproveForm(Form):
+    revoke = BooleanField(required=False)

@@ -44,16 +44,55 @@
                     {% include "forsendelsesportal/documentbatch/progress.html" with label=total_label identifier="eboks" show_counters=1  %}
                 </div>
             </div>
-            <div class="mb-3">
+            <div class="mb-2">
                 <input id="recipient-search" type="text" class="form-control" placeholder="{% translate 'Søg modtager' %}" disabled/>
             </div>
-            <ul id="recipient_id_list" class="list-group list-group-flush mb-3 bordered overflow-y-auto flex-grow-1 vertical-grower">
+            <ul id="recipient_id_list" class="list-group list-group-flush bordered overflow-y-auto flex-grow-1 vertical-grower">
             </ul>
             {% csrf_token %}
-            {% bootstrap_button "Begynd afsendelse" data_bs_toggle="modal" data_bs_target="#eboks-confirm" %}
+
+
+            <div id="action" class="w-100 list-group mt-2">
+
+                <div id="status-display" class="list-group-item">
+                </div>
+
+                <div id="flow-buttons" class="list-group-item list-group-item-action"><button id="flow-back" type="button" class="btn btn-warning w-50 material-icons">arrow_back_ios</button><button id="flow-forward" type="button" class="btn btn-primary w-50 material-icons">arrow_forward_ios</button></div>
+
+            </div>
+
         </div>
 
+        <div id="secret-area" class="d-none">
+            <span id="popover-content-submitters" data-title="{% translate 'Brugere som kan anmode om godkendelse' %}">
+                <ul class="m-0 p-0 ps-4">
+                    {% for user in object.submitters %}
+                    <li>{{ user.get_full_name }}</li>
+                    {% endfor %}
+                </ul>
+            </span>
+            <span id="popover-content-approvers" data-title="{% translate 'Brugere som kan godkende' %}">
+                <ul class="m-0 p-0 ps-4">
+                    {% for user in object.approvers %}
+                    <li>{{ user.get_full_name }}</li>
+                    {% endfor %}
+                </ul>
+            </span>
+            <span id="popover-content-senders" data-title="{% translate 'Brugere som kan afsende' %}">
+                <ul class="m-0 p-0 ps-4">
+                    {% for user in object.senders %}
+                    <li>{{ user.get_full_name }}</li>
+                    {% endfor %}
+                </ul>
+            </span>
+        </div>
 
+        {{flow|json_script:"flow"}}
+        {% url "forsendelsesportal:batch_submit_for_approval" pk=object.pk as submit_url %}
+        {{submit_url|json_script:"submit_url"}}
+        {% url "forsendelsesportal:batch_approve" pk=object.pk as approve_url %}
+        {{approve_url|json_script:"approve_url"}}
+        {{request.user.pk|json_script:"user_pk"}}
     </div>
 
     <div class="col-9">
@@ -85,5 +124,7 @@
     </div>
 
 </div>
+
+
 
 {% endblock %}

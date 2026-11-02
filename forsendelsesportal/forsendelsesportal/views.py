@@ -26,19 +26,29 @@ from django.views import View
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.generic import CreateView, FormView, TemplateView, UpdateView
 from django.views.generic.detail import BaseDetailView, DetailView, SingleObjectMixin
+from django.views.generic.edit import BaseFormView
 from django.views.generic.list import BaseListView
 from django_filters.views import FilterView
 from django_tables2 import SingleTableMixin, SingleTableView
+from login.models import User
 from login.view_mixins import LoginRequiredMixin
 
 from forsendelsesportal.clients import fetch_multiple
 from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eskat import EskatClient
 from forsendelsesportal.data import DafoCompany, DafoPerson, EskatTaxCard
+from forsendelsesportal.exceptions import (
+    AlreadyApprovedException,
+    AlreadySubmittedException,
+    CannotApproveException,
+    CannotRevokeException,
+)
 from forsendelsesportal.filters import DocumentBatchFilter, DocumentFilter
 from forsendelsesportal.forms import (
     ActionForm,
+    BatchJobApproveForm,
     BatchJobCreateForm,
+    BatchJobSubmitForApproveForm,
     DocumentCreateSingleForm,
     TemplateForm,
     TemplatePresetForm,
@@ -351,6 +361,7 @@ class DocumentBatchCreateView(LoginRequiredMixin, PermissionRequiredMixin, Creat
     def form_valid(self, form):
         self.object: DocumentBatch = form.save(commit=False)
         self.object.template_version = self.object.template.version_count
+        self.object.creator = self.user
         self.object.save()
         job = FillBatchJob(
             batch=self.object,
@@ -376,7 +387,7 @@ class DocumentBatchDetailView(LoginRequiredMixin, PermissionRequiredMixin, Detai
     model = DocumentBatch
     template_name = "forsendelsesportal/documentbatch/detail.html"
     permission_required = [
-        "forsendelsesportal.add_documentbatch",
+        "forsendelsesportal.view_documentbatch",
     ]
 
     def get_context_data(self, **kwargs):
@@ -427,6 +438,9 @@ class DocumentBatchDetailView(LoginRequiredMixin, PermissionRequiredMixin, Detai
             ]
         except DocumentBatch.fillbatchjob.RelatedObjectDoesNotExist:
             pass
+
+        context["flow"] = batch.flow
+
         return context
 
 
@@ -468,6 +482,74 @@ class DocumentBatchEboksSendView(SingleObjectMixin, View):
         job.save()
         job.run()
         return JsonResponse({"message": "Job started"})
+
+
+class DocumentBatchSubmitForApprovalView(
+    SingleObjectMixin, PermissionRequiredMixin, BaseFormView
+):
+    model = DocumentBatch
+    form_class = BatchJobSubmitForApproveForm
+    permission_required = [
+        "forsendelsesportal.submit_documentbatch",
+    ]
+
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        batch: DocumentBatch = self.get_object()
+        user = self.request.user
+        assert isinstance(user, User)
+
+        revoke = form.cleaned_data["revoke"]
+        try:
+            batch.submit_for_approval(user, revoke)
+            batch.send_flow()
+            if revoke:
+                return JsonResponse({"message": "Submission for approval revoked"})
+            else:
+                return JsonResponse({"message": "Submitted for approval"})
+        except AlreadySubmittedException:
+            batch.send_flow()
+            return JsonResponse({"message": "Already submitted for approval"})
+        except CannotRevokeException as e:
+            return JsonResponse({"message": e.message}, status=409)
+
+
+class DocumentBatchApprovalView(
+    SingleObjectMixin, PermissionRequiredMixin, BaseFormView
+):
+    model = DocumentBatch
+    form_class = BatchJobApproveForm
+    permission_required = [
+        "forsendelsesportal.approve_documentbatch",
+    ]
+
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        batch: DocumentBatch = self.get_object()
+        user = self.request.user
+        assert isinstance(user, User)
+
+        revoke = form.cleaned_data["revoke"]
+        try:
+            batch.approve(user, revoke)
+            batch.send_flow()
+            if revoke:
+                return JsonResponse({"message": "Approval revoked"})
+            else:
+                return JsonResponse({"message": "Approved"})
+        except AlreadyApprovedException:
+            batch.send_flow()
+            return JsonResponse({"message": "Already approved"})
+        except CannotApproveException as e:
+            return JsonResponse({"message": e.message}, status=409)
+        except CannotRevokeException as e:
+            return JsonResponse({"message": e.message})
 
 
 ################################################################################

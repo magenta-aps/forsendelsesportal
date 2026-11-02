@@ -10,12 +10,10 @@ const list_offset = lines_display.offsetTop;
 
 function setLines(l) {
     lines = l.sort();
-    console.log("setlines", lines)
     search_field.removeAttribute("disabled");
 }
 
 function reRenderList(index=0) {
-    console.log("reRenderList")
     if (lines.length === 0) {
         return;
     }
@@ -33,13 +31,11 @@ function reRenderList(index=0) {
 
     // Index i current_lines for det øverste synlige element
     const converted_index = index - current_lines_first_index;
-    console.log("converted_index",converted_index);
 
     let indexed_element;
     let trailing_lines = 0;
     let accumulated_height_after_first_displayed = 0;
     for (let i=0; i<current_lines.length; i++) {
-        console.log("i",i);
         // Begynd at oprette elementer
         let line = current_lines[i];  // Værdi i elementet
         element = createListItem(line);
@@ -60,7 +56,6 @@ function reRenderList(index=0) {
             accumulated_height_after_first_displayed += element.offsetHeight;
         }
     }
-    console.log("indexed_element",indexed_element);
 
     current_lines = lines.slice(0, current_lines_last_index - current_lines_first_index + 1);
     scrolling = true;

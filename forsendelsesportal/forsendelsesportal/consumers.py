@@ -31,3 +31,8 @@ class ChatConsumer(JsonWebsocketConsumer):
     def job_message(self, event):
         # Send message to WebSocket
         self.send(text_data=json.dumps(event))
+
+    # Receive message from room group
+    def model_message(self, event):
+        # Send message to WebSocket
+        self.send(text_data=json.dumps(event))

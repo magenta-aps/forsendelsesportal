@@ -97,7 +97,7 @@ if (create_job_data["recipient_ids"]) {
 
 function setProgress(job_type, pending, completed, failed) {
     const job_progress_state = progress_state[job_type];
-    if (pending !== job_progress_state.values.pending || completed !== job_progress_state.values.completed || failed !== job_progress_state.values.failed) {
+    if (job_progress_state && (pending !== job_progress_state.values.pending || completed !== job_progress_state.values.completed || failed !== job_progress_state.values.failed)) {
         // Only hit the DOM if there's anything to change
         job_progress_state.values.pending = pending;
         job_progress_state.values.completed = completed;
@@ -153,27 +153,35 @@ const jobSocket = new WebSocket(
 jobSocket.addEventListener("message", (e) => {
     const data = JSON.parse(e.data);
 
-    const job_types_now = data["job_type"] === "eboks" ? ["eboks"] : ["total", "eskat", "dafo", "odt", "pdf", "cleanup"];
+    if (data["type"] === "job.message") {
 
-    updateProgress(data["progress"], data["set_key"], job_types_now);
+        const job_types_now = data["job_type"] === "eboks" ? ["eboks"] : ["total", "eskat", "dafo", "odt", "pdf", "cleanup"];
 
-    const document_map = data["return_value"];
-    if (document_map) {
-        const completed_ids = data["completed_ids"];
-        const failed_ids = data["failed_ids"];
-        if (completed_ids) {
-            for (let id of completed_ids) {
-                if (id in document_map) {
-                    completed_document_ids[id] = document_map[id];
+        updateProgress(data["progress"], data["set_key"], job_types_now);
+
+        const document_map = data["return_value"];
+        if (document_map) {
+            const completed_ids = data["completed_ids"];
+            const failed_ids = data["failed_ids"];
+            if (completed_ids) {
+                for (let id of completed_ids) {
+                    if (id in document_map) {
+                        completed_document_ids[id] = document_map[id];
+                    }
+                }
+            }
+            if (failed_ids) {
+                for (let id of failed_ids) {
+                    if (id in document_map) {
+                        failed_document_ids[id] = document_map[id];
+                    }
                 }
             }
         }
-        if (failed_ids) {
-            for (let id of failed_ids) {
-                if (id in document_map) {
-                    failed_document_ids[id] = document_map[id];
-                }
-            }
+    } else if (data["type"] === "model.message") {
+
+        if (data["flow"]) {
+            updateFlow(data["flow"]);
         }
     }
 });
@@ -220,6 +228,8 @@ eboks_button.addEventListener("click", function() {
 
     eboks_progress_container.classList.remove("d-none")
     eboks_button.setAttribute("disabled", "disabled");
+    status_display.innerText = "Sender til eBoks";
+    hide_action_buttons();
 
     const data = new FormData();
     data.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value)
@@ -231,3 +241,229 @@ eboks_button.addEventListener("click", function() {
         });
     });
 });
+
+
+
+// Approval flow
+
+
+
+
+
+
+const send_modal = new bootstrap.Modal('#eboks-confirm');
+const submit_url = JSON.parse(document.getElementById("submit_url").textContent);
+const approve_url = JSON.parse(document.getElementById("approve_url").textContent);
+const user_pk = JSON.parse(document.getElementById("user_pk").textContent);
+
+const action_container = document.getElementById("action");
+const status_display = document.getElementById("status-display");
+const button_container = document.getElementById("flow-buttons");
+const back_button = document.getElementById("flow-back");
+const forward_button = document.getElementById("flow-forward");
+
+const submitters_list = document.getElementById("popover-content-submitters");
+const approvers_list = document.getElementById("popover-content-approvers");
+const senders_list = document.getElementById("popover-content-senders");
+
+let forward_action;
+let back_action;
+let status_popover;
+let back_popover;
+let forward_popover;
+
+const hidden_container = document.getElementById("secret-area");
+
+
+const postSubmit = (level, revoke) => {
+    const data = new FormData();
+    data.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value);
+    data.append(level, "1");
+    if (revoke) {
+        data.append("revoke", "1");
+    }
+    fetch(submit_url, {
+        "method": "POST",
+        "body": data
+    });
+}
+const postApproval = (level, revoke) => {
+    const data = new FormData();
+    data.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value);
+    if (revoke) {
+        data.append("revoke", "1");
+    }
+    fetch(approve_url, {
+        "method": "POST",
+        "body": data
+    });
+}
+
+
+
+const backHandler = () => {
+    back_button.setAttribute("disabled", "disabled");
+    switch (back_action) {
+        case "revoke_approve":
+            postApproval("approve", true);
+            break;
+
+        case "revoke_submit":
+            postSubmit("submit_for_approval", true);
+            break;
+    }
+}
+back_button.addEventListener("click", backHandler);
+back_popover = new bootstrap.Popover(
+    back_button,
+    {
+        trigger: "hover",
+        content: "",
+        title: "Tilbage",
+    }
+)
+back_popover.disable();
+
+
+
+const forwardHandler = () => {
+    switch (forward_action) {
+        case "send":
+            send_modal.show();
+            break;
+
+        case "approve":
+            postApproval("approve", false);
+            break;
+
+        case "submit":
+            postSubmit("submit_for_approval", false);
+            break;
+    }
+}
+forward_button.addEventListener("click", forwardHandler);
+forward_popover = new bootstrap.Popover(
+    forward_button,
+    {
+        trigger: "hover",
+        content: "",
+        title: "Frem",
+    }
+)
+forward_popover.disable();
+
+
+
+function hide_action_buttons() {
+    if (button_container.parentElement !== hidden_container) {
+        hidden_container.appendChild(button_container);
+    }
+}
+function show_action_buttons() {
+    if (button_container.parentElement !== action_container) {
+        action_container.appendChild(button_container);
+    }
+}
+
+
+function updateFlow(flow) {
+    let popover_source = null;
+    const can_submit = flow.can_submit_for_approval.indexOf(user_pk) !== -1;
+    const can_approve = flow.can_approve.indexOf(user_pk) !== -1;
+    const can_send = flow.can_send.indexOf(user_pk) !== -1
+    let back_button_text = null;
+    let forward_button_text = null;
+    forward_action = null;
+    back_action = null;
+
+    if (flow.sent) {
+        status_display.innerText = gettext("Afsendt");
+        hide_action_buttons();
+
+    } else if (flow.sending) {
+
+        status_display.innerText = gettext("Afsender");
+        hide_action_buttons();
+
+    } else if (flow.approved) {
+        status_display.innerText = gettext("Klar til afsendelse");
+        if (can_send) {
+            forward_action = "send";
+            forward_button_text = gettext("Begynd afsendelse");
+
+        } else {
+            popover_source = senders_list;
+        }
+        if (can_approve) {
+            back_action = "revoke_approve";
+            back_button_text = gettext("Annullér godkendelse");
+        }
+
+
+    } else if (flow.submitted_for_approval) {
+        status_display.innerText = gettext("Afventer godkendelse");
+        if (can_approve) {
+            forward_action = "approve";
+            forward_button_text = gettext("Godkend");
+
+        } else {
+            popover_source = approvers_list;
+        }
+        if (can_submit) {
+            back_action = "revoke_submit";
+            back_button_text = gettext("Annullér anmodning om godkendelse");
+        }
+
+
+    } else if (flow.generating) {
+        status_display.innerText = gettext("Opretter");
+
+    } else {
+        status_display.innerText = gettext("Afventer anmodning om godkendelse");
+        if (can_submit) {
+            forward_action = "submit";
+            forward_button_text = gettext("Anmod om godkendelse");
+        } else {
+            popover_source = submitters_list;
+            if (can_approve) {
+                forward_button_text = gettext("Godkend");
+            }
+        }
+    }
+
+    back_button.toggleAttribute("disabled", back_action === null);
+    forward_button.toggleAttribute("disabled", forward_action === null);
+
+    if (status_popover) {
+        status_popover.dispose();
+        status_popover = null;
+    }
+    if (popover_source) {
+        status_popover = new bootstrap.Popover(
+            status_display,
+            {
+                trigger: "hover",
+                title: popover_source.getAttribute("data-title"),
+                html: true,
+                content: popover_source
+            }
+        )
+    }
+
+
+    if (back_button_text) {
+        back_popover.enable();
+        back_popover.setContent({".popover-body":back_button_text});
+    } else {
+        back_popover.disable();
+    }
+
+    if (forward_button_text) {
+        forward_popover.enable();
+        forward_popover.setContent({".popover-body":forward_button_text});
+    } else {
+        forward_popover.disable();
+    }
+}
+
+updateFlow(JSON.parse(document.getElementById("flow").textContent));

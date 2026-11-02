@@ -42,3 +42,15 @@ class TestChatConsumer(
             self.assertEqual(json.loads(response), data)
         finally:
             await communicator.disconnect()
+
+    async def test_model_message(self):
+        communicator = await self.get_communicator(self.admin_user, self.path)
+        await communicator.connect()
+        try:
+            data = {"type": "model.message", "foo": "bar"}
+            channel_layer = get_channel_layer()
+            await channel_layer.group_send(f"batch_{self.documentbatch1.pk}", data)
+            response = await communicator.receive_from()
+            self.assertEqual(json.loads(response), data)
+        finally:
+            await communicator.disconnect()

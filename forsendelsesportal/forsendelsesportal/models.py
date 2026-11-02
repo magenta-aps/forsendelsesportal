@@ -30,7 +30,7 @@ from login.models import User, UserQuerySet
 from redis import Redis
 from rq.job import Dependency, Job, get_current_job
 from simple_history.models import HistoricalRecords
-from watchdog.events import FileCreatedEvent
+from watchdog.events import FileClosedEvent
 from watchdog.observers import Observer
 
 from forsendelsesportal.clients.dafo import DafoClient
@@ -694,7 +694,7 @@ class Document(models.Model):
         )
         document_file_path_full = Path(settings.MEDIA_ROOT) / document_file_path
         os.makedirs(document_file_path_full.parent, exist_ok=True)
-        shutil.move(file_path, document_file_path_full)
+        shutil.copy(file_path, document_file_path_full)
         self.document.name = document_file_path
 
     def path(self, version: int | None = None) -> PurePath:
@@ -885,6 +885,7 @@ class ForsJob(models.Model):
 
     @staticmethod
     def change_status(job, connection, job_class, result: JobResult):
+        print("change_status")
         pipe = connection.pipeline()
         job_id = job.id
         set_key = job.meta["set_key"]
@@ -1067,31 +1068,12 @@ class FillBatchJob(ForsJob):
         recipient_id: str,
         tax_year: int,
         exception: Exception,
+        work_dir: Path,
     ):
-        existing_document: Document | None = Document.objects.filter(
-            batch_id=batch_pk, recipient_id=recipient_id, error=True
-        ).first()
-        if existing_document:
-            with existing_document.document.open("a") as error_dump:
-                TracebackException.from_exception(exception).print(file=error_dump.file)
-            return existing_document
-        else:
-
-            with tempfile.NamedTemporaryFile(
-                "w", dir=settings.MEDIA_ROOT
-            ) as error_dump:
-                error_dump_path = Path(error_dump.name)
-                TracebackException.from_exception(exception).print(file=error_dump)
-                return Document.create(
-                    batch=batch_pk,
-                    template=template_pk,
-                    recipient_id=recipient_id,
-                    tax_year=tax_year,
-                    eskat_registration_date=None,
-                    file_path=error_dump_path,
-                    version=None,
-                    is_error=True,
-                )
+        output_file = work_dir / f"{recipient_id}.error"
+        with output_file.open("a") as error_dump:
+            TracebackException.from_exception(exception).print(file=error_dump)
+        print(f"closed error file for {recipient_id}")
 
     def run(
         self,
@@ -1414,14 +1396,16 @@ class FillBatchJob(ForsJob):
                 f"Failed to get eskat info for {recipient_id} "
                 f"after 10 retries ({latest_exception})"
             )
-            FillBatchJob.error_document(
-                batch_pk, template_pk, recipient_id, tax_year, latest_exception
-            )
-            FillBatchJob.logger.exception(latest_exception)
-            return JobResult(
-                exception=latest_exception,
-                failed_ids=[recipient_id],
-            )
+            # FillBatchJob.error_document(
+            #     batch_pk, template_pk, recipient_id, tax_year,
+            #     latest_exception, work_dir
+            # )
+            # FillBatchJob.logger.exception(latest_exception)
+            # return JobResult(
+            #     exception=latest_exception,
+            #     failed_ids=[recipient_id],
+            # )
+            raise latest_exception
         return JobResult(job_result_data=data, completed_ids=[recipient_id])
 
     @staticmethod
@@ -1440,11 +1424,12 @@ class FillBatchJob(ForsJob):
                     out_file = work_dir / f"{recipient_id}.dafo"
                     out_file.write_bytes(pickle.dumps(data))
             except NotFoundException as e:
-                FillBatchJob.logger.exception(e)
-                return JobResult(
-                    exception=e,
-                    failed_ids=[recipient_id],
-                )
+                # FillBatchJob.logger.exception(e)
+                # return JobResult(
+                #     exception=e,
+                #     failed_ids=[recipient_id],
+                # )
+                raise e
         return JobResult(job_result_data=data, completed_ids=[recipient_id])
 
     @staticmethod
@@ -1516,9 +1501,9 @@ class FillBatchJob(ForsJob):
             )
         except Exception as e:  # pragma: no cover
             FillBatchJob.error_document(
-                batch_pk, template_pk, recipient_id, tax_year, e
+                batch_pk, template_pk, recipient_id, tax_year, e, work_dir
             )
-            FillBatchJob.logger.exception(e)
+            # FillBatchJob.logger.exception(e)
             return JobResult(
                 exception=e,
                 failed_ids=[recipient_id],
@@ -1549,17 +1534,18 @@ class FillBatchJob(ForsJob):
 
         document_pk_map: Dict[str, int] = {}
 
-        for recipient_id in failed_ids:
-            new_document = FillBatchJob.error_document(
-                batch_pk,
-                template_pk,
-                recipient_id,
-                tax_year,
-                InputDataMissingException(
-                    f"Missing ODT file for PDF rendering {recipient_id}"
-                ),
-            )
-            document_pk_map[recipient_id] = new_document.pk
+        # for recipient_id in failed_ids:
+        #     new_document = FillBatchJob.error_document(
+        #         batch_pk,
+        #         template_pk,
+        #         recipient_id,
+        #         tax_year,
+        #         InputDataMissingException(
+        #             f"Missing ODT file for PDF rendering {recipient_id}"
+        #         ),
+        #         work_dir
+        #     )
+        # document_pk_map[recipient_id] = new_document.pk
 
         runs = 5
         while len(odt_paths) > 0 and runs > 0:
@@ -1580,10 +1566,10 @@ class FillBatchJob(ForsJob):
             exception = PdfRenderFailedException(
                 f"Failed to render PDF for recipient id {recipient_id}"
             )
-            new_document = FillBatchJob.error_document(
-                batch_pk, template_pk, recipient_id, tax_year, exception
+            FillBatchJob.error_document(
+                batch_pk, template_pk, recipient_id, tax_year, exception, work_dir
             )
-            document_pk_map[recipient_id] = new_document.pk
+            # document_pk_map[recipient_id] = new_document.pk
             failed_ids.add(recipient_id)
 
         return JobResult(
@@ -1607,55 +1593,86 @@ class FillBatchJob(ForsJob):
         assert current is not None
         observer = Observer()
 
-        def callback(file_path: str, count: int):
-            print("callback", file_path, count)
-            if count >= expected_count:
-                observer.stop()
-            recipient_id: str = file_path.split("/")[-1].split(".")[0]
-            eskat_data = pickle.loads((work_dir / f"{recipient_id}.eskat").read_bytes())
-            registration_date = eskat_data["registration_date"]
-            new_document = Document.create(
-                batch=batch_pk,
-                template=template_pk,
-                recipient_id=recipient_id,
-                tax_year=tax_year,
-                eskat_registration_date=registration_date,
-                file_path=Path(file_path),
-                version=None,
-            )
+        c = {"a": 0}
 
-            ForsJob.change_status(
-                current,
-                connection,
-                FillBatchJob,
-                JobResult(
-                    job_result_data={recipient_id: new_document.pk},
-                    completed_ids=[recipient_id],
-                    failed_ids=[],
-                ),
-            )
-            if (
-                Document.objects.filter(batch_id=batch_pk)
-                .distinct("recipient_id")
-                .count()
-                >= expected_count
-            ):
-                observer.stop()
+        def callback(file_path_raw: str, count: int):
+            c["a"] += 1
+            file_path = Path(file_path_raw)
+            print("callback", file_path, count, expected_count, c["a"])
+            try:
+                if count >= expected_count:
+                    print("stop observer A")
+                    observer.stop()
+                recipient_id: str = file_path.stem
 
-        counter = RunningFileCounter(".pdf", 1, callback)
+                eskat_file = work_dir / f"{recipient_id}.eskat"
+                if eskat_file.is_file():
+                    eskat_data = pickle.loads(eskat_file.read_bytes())
+                    registration_date = eskat_data["registration_date"]
+                else:
+                    registration_date = None
+
+                is_error = file_path.suffix == ".error"
+
+                try:
+                    document: Document = Document.objects.get(
+                        batch=batch_pk,
+                        recipient_id=recipient_id,
+                        tax_year=tax_year,
+                    )
+                    document.set_document(file_path)
+                    document.eskat_registration_date = registration_date
+                    document.save(update_fields=("document", "eskat_registration_date"))
+                except Document.DoesNotExist:
+                    document = Document.create(
+                        batch=batch_pk,
+                        template=template_pk,
+                        recipient_id=recipient_id,
+                        tax_year=tax_year,
+                        eskat_registration_date=registration_date,
+                        file_path=file_path,
+                        version=None,
+                        is_error=is_error,
+                    )
+
+                ForsJob.change_status(
+                    current,
+                    connection,
+                    FillBatchJob,
+                    JobResult(
+                        job_result_data={recipient_id: document.pk},
+                        completed_ids=[recipient_id] if not is_error else [],
+                        failed_ids=[recipient_id] if is_error else [],
+                    ),
+                )
+                if (
+                    Document.objects.filter(batch_id=batch_pk)
+                    .distinct("recipient_id")
+                    .count()
+                    >= expected_count
+                ):
+                    print("stop observer B")
+                    observer.stop()
+            except Exception as e:
+                print("HOVSA")
+                print(e)
+
+        print("CREATE RUNNINGFILECOUNTER")
+        counter = RunningFileCounter([".pdf", ".error"], 1, callback)
         observer.schedule(
             counter,
             str(work_dir),
             recursive=False,
         )
 
-        preexisting_pdf_files = [
-            file for file in work_dir.iterdir() if file.suffix == ".pdf"
-        ]
-
+        # Must start observer before tallying existing files,
+        # to ensure we catch them all
         observer.start()
-        for file in preexisting_pdf_files:
-            counter.on_created(FileCreatedEvent(src_path=str(file)))
+
+        for file in work_dir.iterdir():
+            if file.suffix in (".pdf", ".error"):
+                counter.on_closed(FileClosedEvent(src_path=str(file)))
+
         observer.join()
         print("monitor job ending")
 

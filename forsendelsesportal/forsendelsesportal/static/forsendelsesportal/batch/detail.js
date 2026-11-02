@@ -159,6 +159,7 @@ const jobSocket = new WebSocket(
 );
 jobSocket.addEventListener("message", (e) => {
     const data = JSON.parse(e.data);
+    console.log(data);
 
     if (data["type"] === "job.message") {
 
@@ -169,7 +170,6 @@ jobSocket.addEventListener("message", (e) => {
         const document_map = data["return_value"];
         if (document_map) {
             const completed_ids = data["completed_ids"];
-            const failed_ids = data["failed_ids"];
             if (completed_ids) {
                 for (let id of completed_ids) {
                     if (id in document_map) {
@@ -177,6 +177,7 @@ jobSocket.addEventListener("message", (e) => {
                     }
                 }
             }
+            const failed_ids = data["failed_ids"];
             if (failed_ids) {
                 for (let id of failed_ids) {
                     if (id in document_map) {

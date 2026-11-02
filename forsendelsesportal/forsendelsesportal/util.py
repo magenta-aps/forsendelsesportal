@@ -1,5 +1,5 @@
 import os
-from typing import Any, Callable, Dict
+from typing import Any, Callable, Dict, List
 
 from django.http import HttpResponse
 from watchdog.events import FileSystemEventHandler
@@ -43,21 +43,17 @@ class ResponseThen(HttpResponse):
 
 class RunningFileCounter(FileSystemEventHandler):
 
-    def __init__(self, suffix: str, min_size: int, callback: Callable):
-        self.suffix = suffix
+    def __init__(self, suffixes: List[str], min_size: int, callback: Callable):
+        self.suffixes = suffixes
         self.min_size = min_size
-        self.count = 0
         self.callback = callback
+        self.seen_paths = set()
 
-    def on_created(self, event):
-        if (
-            event.src_path.endswith(self.suffix)
-            and os.path.getsize(event.src_path) >= self.min_size
-        ):  # pragma: no branch
-            self.count += 1
-            self.callback(event.src_path, self.count)
-
-    def on_deleted(self, event):
-        if event.src_path.endswith(self.suffix):  # pragma: no branch
-            self.count -= 1
-            self.callback(event.src_path, self.count)
+    def on_closed(self, event):
+        if any([event.src_path.endswith(suffix) for suffix in self.suffixes]):
+            if os.path.getsize(event.src_path) >= self.min_size:  # pragma: no branch
+                if event.src_path not in self.seen_paths:
+                    self.seen_paths.add(event.src_path)
+                self.callback(event.src_path, len(self.seen_paths))
+            else:
+                print(f"file {event.src_path} too small")

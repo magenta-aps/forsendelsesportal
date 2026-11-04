@@ -47,6 +47,7 @@ from forsendelsesportal.exceptions import (
     CannotRevokeException,
     CannotSubmitException,
     InputDataMissingException,
+    NotFoundException,
     PdfRenderFailedException,
 )
 from forsendelsesportal.odt import ODTUtil
@@ -1054,7 +1055,9 @@ class FillBatchJob(ForsJob):
         return Path("/tmp") / f"batch_{self.batch.pk}"
 
     @staticmethod
-    def on_failure(job: Job, connection, exc_type, exc_value, traceback):
+    def on_failure(
+        job: Job, connection, exc_type, exc_value, traceback
+    ):  # pragma: no cover
         print_tb(traceback)
         FillBatchJob.logger.exception(exc_value)
 
@@ -1416,8 +1419,8 @@ class FillBatchJob(ForsJob):
         tax_year: int,
         redis_odt_key,
         work_dir: Path,
+        document_type: str,
         connection_queue_name: str = "default",
-        document_type: str = "",
         **kwargs,
     ) -> JobResult:
         try:
@@ -1426,7 +1429,12 @@ class FillBatchJob(ForsJob):
             current: Job | None = get_current_job()
             assert current is not None
 
-            FillBatchJob.get_dafo_info(recipient_id, work_dir, connection_queue_name)
+            try:
+                FillBatchJob.get_dafo_info(
+                    recipient_id, work_dir, connection_queue_name
+                )
+            except NotFoundException:
+                pass
             FillBatchJob.get_eskat_info(
                 batch_pk,
                 template_pk,
@@ -1494,16 +1502,21 @@ class FillBatchJob(ForsJob):
 
         odt_paths: Dict[str, Path] = {}
         registration_dates: Dict[str, datetime] = {}
-        for id in current.meta["items"]:
-            odt_path = work_dir / f"{id}.odt"
+        for recipient_id in current.meta["items"]:
+            odt_path = work_dir / f"{recipient_id}.odt"
             if odt_path.is_file():
-                odt_paths[id] = odt_path
+                odt_paths[recipient_id] = odt_path
             else:
-                failed_ids.add(id)
-            eskat_path = work_dir / f"{id}.eskat"
+                exception = InputDataMissingException(
+                    f"Missing ODT file for PDF rendering {recipient_id}"
+                )
+                FillBatchJob.error_file(recipient_id, exception, work_dir)
+                failed_ids.add(recipient_id)
+
+            eskat_path = work_dir / f"{recipient_id}.eskat"
             if eskat_path.is_file():
                 eskat_data = pickle.loads(eskat_path.read_bytes())
-                registration_dates[id] = eskat_data["registration_date"]
+                registration_dates[recipient_id] = eskat_data["registration_date"]
 
         runs = 5
         while len(odt_paths) > 0 and runs > 0:

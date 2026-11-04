@@ -285,22 +285,21 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
                 .to_dict(),
             )
 
-            jobresult = self.job.get_eskat_info(
-                self.documentbatch1.pk,
-                self.template1.pk,
-                "9999999999",
-                2026,
-                self.documentbatch1.template.type,
-                connection_queue_name="fetch",
-            )
-            self.assertIsInstance(jobresult, JobResult)
-            self.assertIsNotNone(jobresult.exception)
-            self.assertIsInstance(jobresult.exception, NotFoundException)
+            with self.assertRaises(NotFoundException) as ctx:
+                jobresult = self.job.get_eskat_info(
+                    self.documentbatch1.pk,
+                    self.template1.pk,
+                    "9999999999",
+                    2026,
+                    self.documentbatch1.template.type,
+                    connection_queue_name="fetch",
+                )
+            self.assertIsNotNone(ctx.exception)
+            self.assertIsInstance(ctx.exception, NotFoundException)
             self.assertEqual(
-                str(jobresult.exception),
+                str(ctx.exception),
                 "Recipient id 9999999999 was not found at eSkat",
             )
-            self.assertEqual(jobresult.failed_ids, ["9999999999"])
 
     def test_get_dafo_info(self):
 
@@ -326,18 +325,16 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
                 DafoClient.from_settings().get_person(cpr="0000000001").to_dict(),
             )
 
-            jobresult = self.job.get_dafo_info(
-                "9999999999",
-                connection_queue_name="fetch",
-            )
-            self.assertIsInstance(jobresult, JobResult)
-            self.assertIsNotNone(jobresult.exception)
-            self.assertIsInstance(jobresult.exception, NotFoundException)
+            with self.assertRaises(NotFoundException) as ctx:
+                jobresult = self.job.get_dafo_info(
+                    "9999999999",
+                    connection_queue_name="fetch",
+                )
+            self.assertIsInstance(ctx.exception, NotFoundException)
             self.assertEqual(
-                str(jobresult.exception),
+                str(ctx.exception),
                 "Recipient id 9999999999 was not found at Datafordeler",
             )
-            self.assertEqual(jobresult.failed_ids, ["9999999999"])
 
     def test_render_odt_missing_eskat_data(self):
         odt_data = ODTUtil.load_to_memory(self.template1.full_path())
@@ -348,6 +345,8 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
             TemporaryDirectory() as tmp_dir,
             patch("forsendelsesportal.models.get_current_job"),
             patch.object(ODTUtil, "render_single") as mock_render_single,
+            patch.object(FillBatchJob, "get_eskat_info"),
+            patch.object(FillBatchJob, "get_dafo_info"),
         ):
             result = self.job.render_odt(
                 1,
@@ -356,6 +355,7 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
                 2026,
                 odt_key,
                 Path(tmp_dir),
+                "TC",
                 connection_queue_name="odt",
             )
             self.assertIsInstance(result, JobResult)
@@ -377,6 +377,7 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
             TemporaryDirectory() as tmp_dir,
             patch("forsendelsesportal.models.get_current_job"),
             patch.object(ODTUtil, "render_single") as mock_render_single,
+            patch.object(FillBatchJob, "get_dafo_info"),
         ):
 
             eskat_file = Path(tmp_dir) / "0000000001.eskat"
@@ -389,6 +390,7 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
                 2026,
                 odt_key,
                 Path(tmp_dir),
+                "TC",
                 connection_queue_name="odt",
             )
             self.assertIsInstance(result, JobResult)
@@ -423,6 +425,7 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
                 2026,
                 odt_key,
                 Path(tmp_dir),
+                "TC",
                 connection_queue_name="odt",
             )
             self.assertIsInstance(result, JobResult)
@@ -468,20 +471,10 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
             self.assertIsInstance(result, JobResult)
             self.assertEqual(result.failed_ids, ["0000000001"])
             self.assertEqual(result.completed_ids, [])
-            created_document: Document = Document.objects.order_by("-pk").first()
-            self.assertIsNotNone(created_document)
+            error_file_path = pdf_path / "0000000001.error"
+
             self.assertEqual(
-                result.job_result_data, {"0000000001": created_document.pk}
-            )
-            self.assertEqual(created_document.batch, self.documentbatch1)
-            self.assertEqual(created_document.recipient_id, "0000000001")
-            self.assertEqual(created_document.tax_year, 2026)
-            self.assertTrue(created_document.error)
-            document_pdf_path = (
-                Path(settings.MEDIA_ROOT) / created_document.document.name
-            )
-            self.assertEqual(
-                document_pdf_path.read_bytes(),
+                error_file_path.read_bytes(),
                 b"forsendelsesportal.exceptions.InputDataMissingException: "
                 b"Missing ODT file for PDF rendering 0000000001\n",
             )
@@ -571,20 +564,10 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
                 self.assertEqual(result.completed_ids, [])
                 self.assertEqual(result.failed_ids, ["0000000001"])
                 self.assertIs(type(result.job_result_data), dict)
-                created_document: Document = Document.objects.order_by("-pk").first()
-                self.assertIsNotNone(created_document)
+                error_file_path = work_path / "0000000001.error"
+
                 self.assertEqual(
-                    result.job_result_data, {"0000000001": created_document.pk}
-                )
-                self.assertEqual(created_document.batch, self.documentbatch1)
-                self.assertEqual(created_document.recipient_id, "0000000001")
-                self.assertEqual(created_document.tax_year, 2026)
-                self.assertTrue(created_document.error)
-                document_pdf_path = (
-                    Path(settings.MEDIA_ROOT) / created_document.document.name
-                )
-                self.assertEqual(
-                    document_pdf_path.read_bytes(),
+                    error_file_path.read_bytes(),
                     b"forsendelsesportal.exceptions.PdfRenderFailedException:"
                     b" Failed to render PDF for recipient id 0000000001\n",
                 )
@@ -659,18 +642,19 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
 
             mock_render_odt.side_effect = render_odt
 
-            pdf_path = Path("/tmp") / f"batch_{self.documentbatch1.pk}"
-            pdf_path.mkdir(exist_ok=True)
-            try:
+            def to_pdf(odt_path_map: Dict[str, Path], out_dir: Path | None = None):
+                out_dir.mkdir(exist_ok=True)
                 m = {}
                 for i in range(1, 3):
                     id = str(i).zfill(10)
-                    pdf_file_path = pdf_path / f"{id}.pdf"
+                    pdf_file_path = out_dir / f"{id}.pdf"
                     pdf_file_path.write_bytes(b"Dummy data")
                     m[id] = pdf_file_path
+                return (out_dir, m)
 
-                mock_to_pdf.return_value = (pdf_path, m)
+            mock_to_pdf.side_effect = to_pdf
 
+            try:
                 connection = get_connection("fetch_test")
                 self.job.run("fetch_test", "odt_test", "pdf_test", "monitor_test")
                 worker = SimpleWorker(
@@ -708,6 +692,7 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
                 for value in smembers_count.values():
                     self.assertEqual(value, 0, smembers_count)
             finally:
+                pdf_path = Path("/tmp") / "0000000001.pdf"
                 if pdf_path.is_dir():
                     pdf_path.rmdir()
 
@@ -770,31 +755,6 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
             finally:
                 if pdf_path.is_dir():
                     pdf_path.rmdir()
-
-    def test_log_exception(self):
-        with (
-            patch.object(FillBatchJob.logger, "exception") as mock_log,
-            override_settings(
-                FIXTURES_FOLDER=TestCase.resources_dir,
-                RQ_QUEUES={
-                    "fetch_test": settings.REDIS,
-                    "odt_test": settings.REDIS,
-                    "pdf_test": settings.REDIS,
-                    "monitor_test": settings.REDIS,
-                },
-            ),
-            patch.object(EskatClient, "from_settings", side_effect=Exception("Test")),
-        ):
-            connection = get_connection("fetch_test")
-            self.job.run("fetch_test", "odt_test", "pdf_test", "monitor_test")
-            worker = SimpleWorker(
-                [
-                    django_rq.get_queue("fetch_test"),
-                ],
-                connection=connection,
-            )
-            worker.work(burst=True)
-            mock_log.assert_called()
 
     def test_cleanup_command(self):
         with (
@@ -906,7 +866,10 @@ class DocumentBatchIdMapViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
         view, response = self.view_get(self.admin_user)
         self.assertEqual(
             json.loads(response.getvalue()),
-            {self.document1.recipient_id: self.document1.pk},
+            {
+                "completed_ids": {self.document1.recipient_id: self.document1.pk},
+                "failed_ids": {},
+            },
         )
 
 

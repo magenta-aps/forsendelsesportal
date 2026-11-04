@@ -34,6 +34,7 @@ services:
       - ./fixtures/:/data:ro
       - file-data:/storage:rw
       - test-data:/tmp/storage-test:rw
+      - static-cache:/static/CACHE:rw
     environment:
       - MAKE_MIGRATIONS=true
       - MIGRATE=true
@@ -76,6 +77,7 @@ services:
       - cache-fontconfig:/home/forsendelsesportal/.cache/fontconfig:rw
       - config-libreoffice:/home/forsendelsesportal/.config/libreoffice:rw
       - tmp:/tmp:rw
+      - static-cache:/static/CACHE:rw
     environment:
       - ECHO_INTERFACE=http://localhost:8160
       - REDIS_HOST=forsendelsesportal-redis
@@ -198,6 +200,7 @@ volumes:
   cache-dconf:
   cache-fontconfig:
   config-libreoffice:
+  static-cache:
 
 
 networks:

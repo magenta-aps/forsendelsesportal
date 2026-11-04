@@ -226,7 +226,7 @@ function createListItem(value) {
 
     const icon = document.createElement("i");
     icon.classList.add("material-icons");
-    updateListIcon(icon, value);
+    updateListIcon(line_display, icon, value);
     line_display.appendChild(icon);
     lines_display.append(line_display);
     return line_display;
@@ -240,18 +240,24 @@ function updateListItem(element, value, selected) {
             child.textContent = value;
         }
         if (child.nodeName === "I") {
-            updateListIcon(child, value);
+            updateListIcon(element, child, value);
         }
     }
 }
 
-function updateListIcon(icon, value) {
+function updateListIcon(container, icon, value) {
     if (value in completed_document_ids) {
         icon.textContent = "check";
+        container.classList.add("completed");
+        container.classList.remove("failed");
     } else if (value in failed_document_ids) {
         icon.textContent = "priority_high";
+        container.classList.add("failed");
+        container.classList.remove("completed");
     } else {
         icon.textContent = "";
+        container.classList.remove("completed");
+        container.classList.remove("failed");
     }
 }
 
@@ -261,7 +267,7 @@ function updateListIcons(ids) {
         if (element !== null) {
             for (let child of element.childNodes.values()) {
                 if (child.nodeName === "I") {
-                    updateListIcon(child, id);
+                    updateListIcon(element, child, id);
                 }
             }
         }
@@ -293,12 +299,6 @@ eboks_button.addEventListener("click", function() {
 
 
 // Approval flow
-
-
-
-
-
-
 const send_modal = new bootstrap.Modal('#eboks-confirm');
 const submit_url = JSON.parse(document.getElementById("submit_url").textContent);
 const approve_url = JSON.parse(document.getElementById("approve_url").textContent);

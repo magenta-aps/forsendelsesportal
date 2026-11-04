@@ -1,6 +1,6 @@
 import logging
 import os
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, List, Set
 
 from django.http import HttpResponse
 from watchdog.events import FileSystemEventHandler
@@ -50,7 +50,7 @@ class RunningFileCounter(FileSystemEventHandler):
         self.suffixes = suffixes
         self.min_size = min_size
         self.callback = callback
-        self.seen_paths = set()
+        self.seen_paths: Set[str] = set()
 
     def on_closed(self, event):
         if any([event.src_path.endswith(suffix) for suffix in self.suffixes]):

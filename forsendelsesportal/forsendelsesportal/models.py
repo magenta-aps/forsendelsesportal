@@ -47,6 +47,7 @@ from forsendelsesportal.exceptions import (
     CannotRevokeException,
     CannotSubmitException,
     InputDataMissingException,
+    MessageException,
     NotFoundException,
     PdfRenderFailedException,
 )
@@ -1502,6 +1503,7 @@ class FillBatchJob(ForsJob):
 
         odt_paths: Dict[str, Path] = {}
         registration_dates: Dict[str, datetime] = {}
+        exception: MessageException
         for recipient_id in current.meta["items"]:
             odt_path = work_dir / f"{recipient_id}.odt"
             if odt_path.is_file():

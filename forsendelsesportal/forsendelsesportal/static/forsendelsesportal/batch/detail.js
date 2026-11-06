@@ -159,7 +159,6 @@ const jobSocket = new WebSocket(
 );
 jobSocket.addEventListener("message", (e) => {
     const data = JSON.parse(e.data);
-    console.log(data);
 
     if (data["type"] === "job.message") {
 

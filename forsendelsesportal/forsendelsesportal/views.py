@@ -396,7 +396,15 @@ class DocumentBatchDetailView(LoginRequiredMixin, PermissionRequiredMixin, Detai
 
         completed_document_ids = {
             item["recipient_id"]: item["pk"]
-            for item in self.object.document_set.values("pk", "recipient_id")
+            for item in self.object.document_set.filter(error=False).values(
+                "pk", "recipient_id"
+            )
+        }
+        failed_document_ids = {
+            item["recipient_id"]: item["pk"]
+            for item in self.object.document_set.filter(error=True).values(
+                "pk", "recipient_id"
+            )
         }
 
         context["create_job_data"] = {
@@ -405,6 +413,7 @@ class DocumentBatchDetailView(LoginRequiredMixin, PermissionRequiredMixin, Detai
                 "forsendelsesportal:batch_eboks", kwargs={"pk": batch.pk}
             ),
             "completed_document_ids": completed_document_ids,
+            "failed_document_ids": failed_document_ids,
             "total_counts": {"eboks": len(completed_document_ids)},
         }
         try:
@@ -419,9 +428,9 @@ class DocumentBatchDetailView(LoginRequiredMixin, PermissionRequiredMixin, Detai
                         "forsendelsesportal:batch_id_map", kwargs={"pk": batch.pk}
                     ),
                     "total_counts": {
-                        "total": 4 * count,  # eskat+dafo+odt+pdf
-                        "eskat": count,
-                        "dafo": count,
+                        "total": 2 * count,  # odt+pdf
+                        # "eskat": count,
+                        # "dafo": count,
                         "odt": count,
                         "pdf": count,
                         "cleanup": 1,
@@ -430,8 +439,8 @@ class DocumentBatchDetailView(LoginRequiredMixin, PermissionRequiredMixin, Detai
                 }
             )
             context["progress_bars"] = [
-                ("eskat", "eSkat"),
-                ("dafo", "Datafordeler"),
+                # ("eskat", "eSkat"),
+                # ("dafo", "Datafordeler"),
                 ("odt", _("Brevfletning")),
                 ("pdf", _("PDF-rendering")),
                 ("cleanup", _("Oprydning")),
@@ -451,8 +460,18 @@ class DocumentBatchIdMapView(BaseListView):
     def render_to_response(self, context):
         return JsonResponse(
             {
-                item["recipient_id"]: item["pk"]
-                for item in context["object_list"].values("pk", "recipient_id")
+                "completed_ids": {
+                    item["recipient_id"]: item["pk"]
+                    for item in context["object_list"]
+                    .filter(error=False)
+                    .values("pk", "recipient_id")
+                },
+                "failed_ids": {
+                    item["recipient_id"]: item["pk"]
+                    for item in context["object_list"]
+                    .filter(error=True)
+                    .values("pk", "recipient_id")
+                },
             }
         )
 

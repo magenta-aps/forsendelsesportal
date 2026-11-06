@@ -27,3 +27,15 @@ path = [
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Magenta ApS <info@magenta.dk>"
 SPDX-License-Identifier = "MPL-2.0"
+
+[[annotations]]
+path = "forsendelsesportal/common/static/bootstrap/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2011-2021 The Bootstrap Authors (https://github.com/twbs/bootstrap/graphs/contributors)"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "forsendelsesportal/common/static/figtree/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)"
+SPDX-License-Identifier = "OFL-1.1"

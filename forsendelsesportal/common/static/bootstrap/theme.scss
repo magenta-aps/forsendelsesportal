@@ -670,7 +670,27 @@ body:has(.vertical-filler), html:has(.vertical-filler) {
   }
 }
 
+.recipient_id_list {
+  button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    &.completed {
+      i {
+        color: #008000;
+      }
+    }
+    &.failed {
+      i {
+        color: #800000;
+      }
+    }
+  }
+}
+
 .list-group-item-action {
+
 
   &:has(button.btn) {
     padding: 0;
@@ -678,6 +698,13 @@ body:has(.vertical-filler), html:has(.vertical-filler) {
   button {
     margin: 0;
 
+    color: #000 !important;
+    &:hover {
+      color: var(--bs-btn-hover-color);
+    }
+    &:disabled {
+      opacity: 0.65;
+    }
     &:not(:first-child) {
       border-top-left-radius: 0;
       border-bottom-left-radius: 0;
@@ -688,21 +715,10 @@ body:has(.vertical-filler), html:has(.vertical-filler) {
     }
   }
 
-
   &:last-child {
     button {
       border-top-left-radius: 0;
       border-top-right-radius: 0;
-    }
-  }
-
-  button {
-    color: #000 !important;
-    &:hover {
-      color: var(--bs-btn-hover-color);
-    }
-    &:disabled {
-      opacity: 0.65;
     }
   }
 }

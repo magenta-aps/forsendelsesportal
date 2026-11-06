@@ -1,5 +1,6 @@
 import json
 from decimal import Decimal
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
@@ -13,7 +14,6 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils.formats import localize
 from django.utils.timezone import get_default_timezone
-from six import BytesIO
 from unittest_parametrize import ParametrizedTestCase, parametrize
 
 from forsendelsesportal.clients import DafoClient, EskatClient

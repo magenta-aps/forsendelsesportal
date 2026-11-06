@@ -103,6 +103,7 @@ class Command(BaseCommand):
             readonly_group,
             *self.get_permissions(
                 (DocumentBatch, ("list", "view", "add", "submit", "send")),
+                (Document, ("view",)),
             ),
         )
 

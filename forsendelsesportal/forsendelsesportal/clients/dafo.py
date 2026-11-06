@@ -21,7 +21,7 @@ class DafoClient(PituClient):
             raise NotFoundException("Datafordeler", cpr_cvr) from http_error
         raise FetchFailedException(
             f"Got HTTP error {http_error.response.status_code} "
-            f"when trying to fetch from eSkat.\n"
+            f"when trying to fetch from Datafordeler.\n"
             f"URL: {http_error.request.url}"
         ) from http_error
 

@@ -278,6 +278,25 @@ class TemplateRenderFormViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
             + "?name=Tester&amount=100&cpr=0000000001",
         )
 
+    def test_post_version(self):
+        params = {"pk": self.template1.pk}
+        view, response = self.request_post(
+            self.admin_user,
+            reverse("forsendelsesportal:template_render_form", kwargs=params)
+            + "?version=1",
+            data={"cpr": "0000000001", "name": "Tester", "amount": 100},
+            **params,
+        )
+        response.render()
+        soup = BeautifulSoup(response.content, "html.parser")
+        pdf_iframe = soup.find(id="pdf-iframe")
+        self.assertIsNotNone(pdf_iframe)
+        self.assertEqual(
+            pdf_iframe.attrs["src"],
+            reverse("forsendelsesportal:template_render", kwargs=params)
+            + "?name=Tester&amount=100&cpr=0000000001&version=1",
+        )
+
 
 @override_settings(FIXTURES_FOLDER=TestCase.resources_dir)
 class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):

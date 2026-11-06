@@ -215,17 +215,18 @@ class TemplateRenderFormView(
         return super().post(request, *args, **kwargs)
 
     def form_valid(self, form):
-
+        version = opt_int(self.request.GET.get("version"))
+        url_data = {
+            key: value
+            for key, value in form.cleaned_data.items()
+            if value not in ("", None)
+        }
+        if version is not None:
+            url_data["version"] = version
         pdf_url = (
             reverse("forsendelsesportal:template_render", kwargs={"pk": self.object.pk})
             + "?"
-            + urlencode(
-                {
-                    key: value
-                    for key, value in form.cleaned_data.items()
-                    if value not in ("", None)
-                }
-            )
+            + urlencode(url_data)
         )
         return self.render_to_response(
             self.get_context_data(form=form, pdf_url=pdf_url)
@@ -250,7 +251,9 @@ class TemplateRenderOutputView(
         return super().get(request, *args, **kwargs)
 
     def render_to_response(self, context, **response_kwargs):
+        print(self.request.GET)
         version = opt_int(self.request.GET.get("version"))
+        print("version", version)
         recipient_id = self.request.GET.get("recipient_id")
         tax_year = opt_int(self.request.GET.get("tax_year"))
         if recipient_id is not None and tax_year is not None:

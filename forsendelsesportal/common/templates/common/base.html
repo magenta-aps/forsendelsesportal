@@ -16,7 +16,6 @@ SPDX-License-Identifier: MPL-2.0
 
     <link href="{% static 'material-design/filled.css' %}" rel="stylesheet" nonce="{{ request.csp_nonce }}"/>
     <script src="{% static 'bootstrap/bootstrap.bundle.min.js' %}" nonce="{{ request.csp_nonce }}"></script>
-    <script src="{% static 'jquery/jquery-3.7.1.min.js' %}" nonce="{{ request.csp_nonce }}"></script>
     <script src="{% url 'javascript-catalog' %}" nonce="{{ request.csp_nonce }}"></script>
     {% compress css %}
     <link type="text/x-scss" href="{% static 'bootstrap/theme.scss' %}" rel="stylesheet" media="screen">

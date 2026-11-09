@@ -251,9 +251,7 @@ class TemplateRenderOutputView(
         return super().get(request, *args, **kwargs)
 
     def render_to_response(self, context, **response_kwargs):
-        print(self.request.GET)
         version = opt_int(self.request.GET.get("version"))
-        print("version", version)
         recipient_id = self.request.GET.get("recipient_id")
         tax_year = opt_int(self.request.GET.get("tax_year"))
         if recipient_id is not None and tax_year is not None:

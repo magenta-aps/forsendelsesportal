@@ -28,7 +28,7 @@ from forsendelsesportal.clients.eboks import (
     MessageCollisionException,
     MessageFailureException,
 )
-from forsendelsesportal.exceptions import InputDataMissingException
+from forsendelsesportal.exceptions import EboksSendingFailed, InputDataMissingException
 from forsendelsesportal.models import (
     Document,
     DocumentStatus,
@@ -174,8 +174,9 @@ class SendTest(EboksTestMixin, DocumentTestMixin, TestCase):
         mock_sleep.return_value = None
         mock_request.side_effect = self.mock_request("exempt", "pending", 0, 419)
 
-        with self.assertRaises(MessageCollisionException):
+        with self.assertRaises(EboksSendingFailed) as ctx:
             self.document1.send()
+        self.assertIsInstance(ctx.exception.__cause__, MessageCollisionException)
         mock_sleep.assert_not_called()
         self.assertEqual(self.document1.status, DocumentStatus.FAILED)
 
@@ -185,15 +186,17 @@ class SendTest(EboksTestMixin, DocumentTestMixin, TestCase):
         mock_sleep.return_value = None
         mock_request.side_effect = self.mock_request("exempt", "pending", 0, 400)
 
-        with self.assertRaises(MessageFailureException):
+        with self.assertRaises(EboksSendingFailed) as ctx:
             self.document1.send()
+        self.assertIsInstance(ctx.exception.__cause__, MessageFailureException)
         mock_sleep.assert_not_called()
         self.assertEqual(self.document1.status, DocumentStatus.FAILED)
 
         mock_request.side_effect = self.mock_request("exempt", "pending", 0, 403)
 
-        with self.assertRaises(MessageFailureException):
+        with self.assertRaises(EboksSendingFailed) as ctx:
             self.document1.send()
+        self.assertIsInstance(ctx.exception.__cause__, MessageFailureException)
         mock_sleep.assert_not_called()
         self.assertEqual(self.document1.status, DocumentStatus.FAILED)
 
@@ -229,8 +232,9 @@ class SendTest(EboksTestMixin, DocumentTestMixin, TestCase):
             mock_sleep.return_value = None
             mock_request.side_effect = self.mock_request("exempt", "pending", 0, 500)
 
-            with self.assertRaises(MessageFailureException):
+            with self.assertRaises(EboksSendingFailed) as ctx:
                 self.document1.send()
+            self.assertIsInstance(ctx.exception.__cause__, MessageFailureException)
             message = self.document1.eboksmessage_set.order_by("-pk").first()
             mock_request.assert_called_with(
                 "PUT",

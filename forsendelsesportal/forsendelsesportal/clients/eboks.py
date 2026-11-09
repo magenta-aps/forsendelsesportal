@@ -36,6 +36,8 @@ class MessageFailureException(Exception):
         cause: Exception,
         text: str | None = None,
     ):
+        if cause and not text:
+            text = str(cause)
         super().__init__(text)
         self.message_id = message_id
         self.message = message

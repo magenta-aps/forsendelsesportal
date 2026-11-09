@@ -42,6 +42,7 @@ from forsendelsesportal.exceptions import (
     AlreadySubmittedException,
     CannotApproveException,
     CannotRevokeException,
+    MessageException,
 )
 from forsendelsesportal.filters import DocumentBatchFilter, DocumentFilter
 from forsendelsesportal.forms import (
@@ -646,7 +647,10 @@ class DocumentSendView(
             f"User '{self.request.user.username}' requested document "
             f"{document.pk} to be sent"
         )
-        document.send()
+        try:
+            document.send()
+        except MessageException as e:
+            return show_error(self.request, e.message, e.__class__.__name__)
         return redirect(form.cleaned_data["success_url"])
 
 

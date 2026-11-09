@@ -46,6 +46,7 @@ from forsendelsesportal.exceptions import (
     CannotApproveException,
     CannotRevokeException,
     CannotSubmitException,
+    EboksSendingFailed,
     InputDataMissingException,
     MessageException,
     NotFoundException,
@@ -787,7 +788,7 @@ class EboksMessage(EboksMessageType, models.Model):
             except MessageFailureException as e:
                 self.status = DocumentStatus.FAILED
                 self.message_id = e.message_id
-                raise
+                raise EboksSendingFailed(str(e)) from e
             else:
                 response_json = response.json()
                 self.message_id = response_json["message_id"]

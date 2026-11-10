@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
@@ -372,6 +373,7 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
                         "smart": True,
                         "country_code": "GL",
                         "amount": Decimal("1234.56"),
+                        "generated_date": date.today(),
                     }
                 },
                 version=None,

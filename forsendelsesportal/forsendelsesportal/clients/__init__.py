@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import date
 from typing import TYPE_CHECKING
 
 from forsendelsesportal.clients.dafo import DafoClient
@@ -9,7 +10,7 @@ if TYPE_CHECKING:
 
 
 def fetch_multiple(recipient_id: str, tax_year: int, eskat_type: "DocumentType"):
-    data = {"tax_year": tax_year}
+    data = {"tax_year": tax_year, "generated_date": date.today()}
     futures = []
     with (
         DafoClient.from_settings() as dafo_client,

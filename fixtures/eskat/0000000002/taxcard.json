@@ -16,7 +16,7 @@
       "deductionPerDay": "10000.00",
       "deductionPerWeek": "10000.00",
       "deductionPerMonth": "10000.00",
-      "freeCardAmount": "10000.00",
+      "freeCardAmount": "10.000",
       "taxPercent": "10000.00",
       "catchSalePercent": "10000.00",
       "sentToEmployer": "10000.00",

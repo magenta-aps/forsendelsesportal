@@ -17,6 +17,7 @@ from unittest_parametrize import ParametrizedTestCase, parametrize
 
 from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eskat import EskatClient
+from forsendelsesportal.exceptions import EboksSendingFailed
 from forsendelsesportal.forms import DocumentCreateSingleForm
 from forsendelsesportal.models import (
     Document,
@@ -505,6 +506,21 @@ class DocumentSendViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
                 f"User 'admin' requested document {self.document1.pk} to be sent"
             )
             mock_send.assert_called()
+
+    def test_send_fail(self):
+        with (
+            patch.object(
+                Document, "send", side_effect=EboksSendingFailed("Test error")
+            ),
+        ):
+            view, response = self.view_post(self.admin_user)
+            self.assertEqual(response.status_code, 500)
+            self.assertIsInstance(response, TemplateResponse)
+            self.assertEqual(response.template_name, "common/error.html")
+            self.assertEqual(
+                response.context_data,
+                {"error_message": "Test error", "error_title": "EboksSendingFailed"},
+            )
 
     def test_access_reader(self):
         with (

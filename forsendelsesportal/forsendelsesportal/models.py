@@ -6,7 +6,7 @@ import tempfile
 import zipfile
 from collections import defaultdict
 from dataclasses import field
-from datetime import datetime
+from datetime import date, datetime
 from functools import cached_property
 from hashlib import sha256
 from pathlib import Path, PurePath
@@ -1471,6 +1471,7 @@ class FillBatchJob(ForsJob):
                 contexts.get(FillBatchJob.TYPE_DAFO, {}),
                 contexts[FillBatchJob.TYPE_ESKAT],
             )
+            context["generated_date"] = date.today()
             registration_date = context.get("registration_date")
             odt_raw = connection.get(redis_odt_key)
             assert type(odt_raw) is bytes

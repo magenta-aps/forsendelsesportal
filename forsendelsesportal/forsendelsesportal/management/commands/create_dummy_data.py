@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: MPL-2.0
 from collections import defaultdict
+from datetime import date
 from uuid import uuid4
 
 from django.core.management.base import BaseCommand
@@ -42,10 +43,12 @@ class Command(BaseCommand):
                 "0000000001": dict_merge(
                     dafo_dummydata[DafoPerson.__name__]["0000000001"].to_dict(),
                     eskat_dummydata[EskatTaxCard.__name__]["0000000001"].to_dict(),
+                    {"generated_date": date.today()},
                 ),
                 "0000000002": dict_merge(
                     dafo_dummydata[DafoPerson.__name__]["0000000002"].to_dict(),
                     eskat_dummydata[EskatTaxCard.__name__]["0000000002"].to_dict(),
+                    {"generated_date": date.today()},
                 ),
             },
             tax_year=2026,
@@ -97,10 +100,12 @@ class Command(BaseCommand):
                 "0000000001": {
                     **eskat_dummydata[EskatTaxCard.__name__]["0000000001"].to_dict(),
                     **dafo_dummydata[DafoPerson.__name__]["0000000001"].to_dict(),
+                    "generated_date": date.today(),
                 },
                 "0000000002": {
                     **eskat_dummydata[EskatTaxCard.__name__]["0000000002"].to_dict(),
                     **dafo_dummydata[DafoPerson.__name__]["0000000002"].to_dict(),
+                    "generated_date": date.today(),
                 },
             },
             tax_year=2027,

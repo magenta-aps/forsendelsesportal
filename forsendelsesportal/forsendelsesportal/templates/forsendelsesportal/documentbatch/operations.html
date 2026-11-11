@@ -2,7 +2,7 @@
 {% load permission_tags %}
 
 {% if user|has_permissions:"forsendelsesportal.list_document" %}
-<a class="btn btn-primary" href="{% url 'forsendelsesportal:document_list' %}?batch={{record.pk}}">
-  {% translate "Vis dokumentliste" %}
+<a class="btn btn-primary" href="{% url 'forsendelsesportal:batch_view' pk=record.pk %}">
+    {% translate "Vis" %}
 </a>
 {% endif %}

@@ -9,6 +9,6 @@ def language_picker(context):
     return {"request": context["request"]}  # pragma: no cover
 
 
-@register.inclusion_tag("common/templatetags/confirm.html", takes_context=True)
-def confirm_modal(context):
+@register.inclusion_tag("common/templatetags/modal.html", takes_context=True)
+def modal(context):
     return {"request": context["request"]}  # pragma: no cover

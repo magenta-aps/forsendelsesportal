@@ -17,7 +17,23 @@
 {% endif %}
 
 {% if user|has_permissions:"forsendelsesportal.send_document" %}
-<form method="POST" action="{% url 'forsendelsesportal:document_send' pk=record.pk %}">
+<form method="POST" action="{% url 'forsendelsesportal:document_send' pk=record.pk %}"
+      {% if record.this_version_sent %}
+      data-confirm-event="submit"
+      data-confirm-title="{% translate 'Dokument allerede sendt' %}"
+      data-confirm-body="{% translate 'Dokumentet er allerede blevet sendt til e-boks. Vil du sende igen?' %}"
+      {% elif record.status == DocumentStatus.QUEUED %}
+      data-confirm-event="submit"
+      data-confirm-title="{% translate 'Dokument allerede i afsendelseskø' %}"
+      data-confirm-body="{% translate 'Dokumentet er allerede lagt i kø til afsendelse med e-boks.' %}"
+      data-confirm-block="1"
+      data-confirm-hide-cancel="1"
+      {% elif record.prior_version_sent %}
+      data-confirm-event="submit"
+      data-confirm-title="{% translate 'Dokument allerede sendt' %}"
+      data-confirm-body="{% translate 'En tidligere version af dokumentet er allerede blevet sendt til e-boks. Vil du sende igen?' %}"
+      {% endif %}
+>
     <button class="btn btn-primary" type="submit">
         {% if record.this_version_sent %}
         {% translate "Send igen" %}

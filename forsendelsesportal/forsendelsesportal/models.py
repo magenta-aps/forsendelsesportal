@@ -1273,6 +1273,7 @@ class FillBatchJob(ForsJob):
                 func=FillBatchJob.monitor_pdf,
                 job_id=f"{self.job_prefix}-monitor",
                 result_ttl=3600,
+                timeout=48 * 60 * 60,
                 meta={
                     "set_key": self.set_key,
                     "job_type": FillBatchJob.TYPE_PDF,
@@ -1523,6 +1524,7 @@ class FillBatchJob(ForsJob):
                 registration_dates[recipient_id] = eskat_data["registration_date"]
 
         runs = 5
+        document_pk_map: Dict[str, int] = {}
         while len(odt_paths) > 0 and runs > 0:
             runs -= 1
             pdf_dir, pdf_path_map = ODTUtil.to_pdf(odt_paths, work_dir)
@@ -1531,6 +1533,25 @@ class FillBatchJob(ForsJob):
                 if pdf_path.exists():
                     # monitor_pdf will pick up the generated pdf file
                     # and create a Document
+
+                    try:
+                        new_document = Document.objects.get(
+                            batch_id=batch_pk, recipient_id=recipient_id, error=False
+                        )
+                    except Document.DoesNotExist:
+                        # In the rare event that monitorjob does not create a document,
+                        # create one here as a fallback.
+                        new_document = Document.create(
+                            batch=batch_pk,
+                            template=template_pk,
+                            recipient_id=recipient_id,
+                            tax_year=tax_year,
+                            eskat_registration_date=registration_dates[recipient_id],
+                            file_path=pdf_path,
+                            version=None,
+                        )
+                    document_pk_map[recipient_id] = new_document.pk
+
                     completed_ids.append(recipient_id)
             for id in completed_ids:
                 if id in odt_paths:  # pragma: no branch
@@ -1545,7 +1566,7 @@ class FillBatchJob(ForsJob):
             failed_ids.add(recipient_id)
 
         return JobResult(
-            job_result_data={},
+            job_result_data=document_pk_map,
             completed_ids=[],  # completed_ids,
             failed_ids=list(failed_ids),
         )

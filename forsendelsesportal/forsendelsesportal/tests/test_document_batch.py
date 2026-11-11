@@ -517,19 +517,73 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
                 self.assertTrue(pdf_file.is_file())
                 self.assertEqual(pdf_file.read_bytes(), b"Dummy data")
 
-                # created_document: Document = Document.objects.order_by("-pk").first()
-                # self.assertIsNotNone(created_document)
-                # self.assertEqual(
-                #     result.job_result_data, {"0000000001": created_document.pk}
-                # )
-                # self.assertEqual(created_document.batch, self.documentbatch1)
-                # self.assertEqual(created_document.recipient_id, "0000000001")
-                # self.assertEqual(created_document.tax_year, 2026)
-                # self.assertFalse(created_document.error)
-                # document_pdf_path = (
-                #     Path(settings.MEDIA_ROOT) / created_document.document.name
-                # )
-                # self.assertEqual(document_pdf_path.read_bytes(), b"Dummy data")
+                created_document: Document = Document.objects.order_by("-pk").first()
+                self.assertIsNotNone(created_document)
+                self.assertEqual(
+                    result.job_result_data, {"0000000001": created_document.pk}
+                )
+                self.assertEqual(created_document.batch, self.documentbatch1)
+                self.assertEqual(created_document.recipient_id, "0000000001")
+                self.assertEqual(created_document.tax_year, 2026)
+                self.assertFalse(created_document.error)
+                document_pdf_path = (
+                    Path(settings.MEDIA_ROOT) / created_document.document.name
+                )
+                self.assertEqual(document_pdf_path.read_bytes(), b"Dummy data")
+            finally:
+                odt_path.unlink()
+
+    def test_render_pdf_success_monitor_created_document(self):
+        with (
+            patch(
+                "forsendelsesportal.models.get_current_job", return_value=MagicMock()
+            ) as mock_get_current_job,
+            patch.object(ODTUtil, "to_pdf") as mock_to_pdf,
+            patch.object(Redis, "scard", return_value=0),
+        ):
+            work_dir = TemporaryDirectory()
+            work_path = Path(work_dir.name)
+            odt_path = work_path / "0000000001.odt"
+            odt_path.touch()
+            try:
+                pdf_file_path = work_path / "0000000001.pdf"
+                pdf_file_path.write_bytes(b"Dummy data")
+                mock_to_pdf.return_value = (work_path, {"0000000001": pdf_file_path})
+
+                eskat_file = Path(work_dir.name) / "0000000001.eskat"
+                eskat_file.write_bytes(
+                    pickle.dumps({"registration_date": datetime.now()})
+                )
+
+                mock_get_current_job.return_value.meta = {"items": ["0000000001"]}
+
+                document = Document.create(
+                    batch=self.documentbatch1,
+                    template=self.documentbatch1.template,
+                    recipient_id="0000000001",
+                    tax_year=2026,
+                    eskat_registration_date=datetime.now(),
+                    file_path=pdf_file_path,
+                    version=None,
+                )
+
+                result = self.job.render_pdf_chunk(
+                    self.documentbatch1.pk,
+                    1,
+                    2026,
+                    work_path,
+                    connection_queue_name="pdf",
+                )
+
+                self.assertIsInstance(result, JobResult)
+                self.assertIs(type(result.job_result_data), dict)
+                pdf_file = work_path / "0000000001.pdf"
+                self.assertTrue(pdf_file.is_file())
+                self.assertEqual(pdf_file.read_bytes(), b"Dummy data")
+
+                created_document: Document = Document.objects.order_by("-pk").first()
+                self.assertEqual(created_document.pk, document.pk)
+
             finally:
                 odt_path.unlink()
 

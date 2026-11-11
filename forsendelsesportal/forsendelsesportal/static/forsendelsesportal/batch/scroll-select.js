@@ -13,12 +13,29 @@ function setLines(l) {
     search_field.removeAttribute("disabled");
 }
 
-function reRenderList(index=0) {
-    if (lines.length === 0) {
-        return;
+function reRenderList(index=0, keepScroll=false) {
+    let keep_id = null;
+    let keep_offset = 0;
+    if (!index && keepScroll) {
+        let h = lines_display.scrollTop;
+        for (let child of lines_display.children) {
+            h -= child.offsetHeight;
+            if (h <= 0) {
+                keep_id = child.getAttribute("data-id");
+                keep_offset = h;
+                index = findPrefixIndex(lines, keep_id);
+                break;
+            }
+        }
     }
+
     while (lines_display.lastChild) {
         lines_display.removeChild(lines_display.lastChild);
+    }
+    if (lines.length === 0) {
+        current_lines_first_index = 0;
+        current_lines_last_index = 0;
+        return;
     }
     // Hvilket liste-index vil vi lade repræsentere af det første element?
     current_lines_first_index = Math.max(0, index-elements_outside_border);
@@ -38,7 +55,7 @@ function reRenderList(index=0) {
     for (let i=0; i<current_lines.length; i++) {
         // Begynd at oprette elementer
         let line = current_lines[i];  // Værdi i elementet
-        element = createListItem(line);
+        let element = createListItem(line);
         if (i === converted_index) {
             // Første element som skal være synligt
             indexed_element = element;
@@ -59,7 +76,15 @@ function reRenderList(index=0) {
 
     current_lines = lines.slice(0, current_lines_last_index - current_lines_first_index + 1);
     scrolling = true;
-    lines_display.scrollTo(0, indexed_element.offsetTop - list_offset);
+
+    if (indexed_element) {
+        let fudge = 0;
+        if (keepScroll) {
+            fudge = keep_offset + indexed_element.offsetHeight - 1;
+        }
+
+        lines_display.scrollTo(0, indexed_element.offsetTop - list_offset + fudge);
+    }
     return indexed_element;
 }
 
@@ -117,19 +142,23 @@ lines_display.addEventListener("scroll", (event) => {
     }
 });
 
-search_field.addEventListener("keyup", (event) => {
+function search(event) {
     const searched_id = search_field.value;
     if (searched_id.length > 0) {
         const index = findPrefixIndex(lines, searched_id);
         if (index !== -1) {
             const element = reRenderList(index);
-            if (event.key === "Enter") {
+            if (element && event && event.key === "Enter") {
                 event.preventDefault();
                 event.stopPropagation();
                 element.click();
             }
         }
     }
+}
+
+search_field.addEventListener("keyup", (event) => {
+    search(event);
 });
 
 search_field.addEventListener("keydown", (event) => {

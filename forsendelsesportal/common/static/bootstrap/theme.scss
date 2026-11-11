@@ -350,7 +350,7 @@ table tbody > tr:last-child > td {
 }
 
 .form-select {
-  border-radius: 50 * $spacer;
+  border-radius: var(--bs-border-radius);
 }
 
 .form-label {
@@ -397,6 +397,10 @@ input[type="number"]::-webkit-outer-spin-button {
 
 .dark-icon {
   color: $dark-primary;
+}
+
+.transparent {
+  background-color: transparent;
 }
 
 .hidden {

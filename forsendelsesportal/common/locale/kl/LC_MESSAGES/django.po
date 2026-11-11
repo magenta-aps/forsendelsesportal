@@ -25,10 +25,10 @@ msgstr ""
 msgid "Log out"
 msgstr ""
 
-#: common/templates/common/templatetags/confirm.html
+#: common/templates/common/templatetags/modal.html
 msgid "Annullér"
 msgstr ""
 
-#: common/templates/common/templatetags/confirm.html
+#: common/templates/common/templatetags/modal.html
 msgid "OK"
 msgstr ""

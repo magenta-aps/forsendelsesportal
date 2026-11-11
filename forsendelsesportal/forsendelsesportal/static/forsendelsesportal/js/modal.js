@@ -1,21 +1,21 @@
-const confirm_modal = (() => {
-    const confirmModal = document.getElementById('confirm-modal');
-    const confirmModalObject = new bootstrap.Modal(confirmModal, {});
-    const confirmTitle = document.getElementById("confirm-title");
-    const confirmBody = document.getElementById("confirm-body");
-    const confirmOk = document.getElementById("confirm-ok");
-    const confirmCancel = document.getElementById("confirm-cancel");
+const modal = (() => {
+    const modal = document.getElementById('modal');
+    const modalObject = new bootstrap.Modal(modal, {});
+    const modalTitle = document.getElementById("modal-title");
+    const modalBody = document.getElementById("modal-body");
+    const modalOk = document.getElementById("modal-ok");
+    const modalCancel = document.getElementById("modal-cancel");
     let okHandler = null;
     let cancelHandler = null;
 
-    confirmModal.addEventListener("hidden.bs.modal", (event) => {
+    modal.addEventListener("hidden.bs.modal", (event) => {
         if (cancelHandler) {
             okHandler = null;
             cancelHandler();
             cancelHandler = null;
         }
     });
-    confirmOk.addEventListener("click", () => {
+    modalOk.addEventListener("click", () => {
         if (okHandler) {
             cancelHandler = null;
             okHandler();
@@ -23,24 +23,23 @@ const confirm_modal = (() => {
         }
     });
 
-    function confirm_modal(title, body, hideOk, hideCancel) {
+    return function(title, body, hideOk, hideCancel) {
         return new Promise((resolve) => {
-            confirmTitle.textContent = title;
-            confirmBody.textContent = body;
-            confirmOk.classList.toggle("d-none", hideOk);
-            confirmCancel.classList.toggle("d-none", hideCancel);
+            modalTitle.textContent = title;
+            modalBody.textContent = body;
+            modalOk.classList.toggle("d-none", hideOk);
+            modalCancel.classList.toggle("d-none", hideCancel);
             okHandler = () => {
                 resolve(true);
-                confirmModalObject.hide();
+                modalObject.hide();
             };
             cancelHandler = () => {
                 resolve(false);
-                confirmModalObject.hide();
+                modalObject.hide();
             };
-            confirmModalObject.show();
+            modalObject.show();
         });
     }
-    return confirm_modal;
 
 })();
 
@@ -57,7 +56,7 @@ const confirm_modal = (() => {
         const handler = (event) => {
             event.preventDefault();
             element.removeEventListener(eventType, handler);
-            confirm_modal(title, body, hideOk, hideCancel).then((confirmed) => {
+            modal(title, body, hideOk, hideCancel).then((confirmed) => {
                 if (confirmed && !blockOk) {
                     element.dispatchEvent(new Event(eventType, {bubbles:true, cancelable:true}));
                 }

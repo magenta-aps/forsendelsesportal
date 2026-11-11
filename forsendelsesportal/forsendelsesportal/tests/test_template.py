@@ -10,7 +10,7 @@ from bs4 import BeautifulSoup
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import FileResponse
-from django.http.response import JsonResponse
+from django.http.response import HttpResponse, JsonResponse
 from django.test import override_settings
 from django.urls import reverse
 from django.utils.formats import localize
@@ -18,6 +18,7 @@ from django.utils.timezone import get_default_timezone
 from unittest_parametrize import ParametrizedTestCase, parametrize
 
 from forsendelsesportal.clients import DafoClient, EskatClient
+from forsendelsesportal.exceptions import MessageException
 from forsendelsesportal.models import Template
 from forsendelsesportal.tests.base import (
     TemplateTestMixin,
@@ -378,6 +379,28 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
                 },
                 version=None,
             )
+
+    def test_error(self):
+        self.template1.template_file.save(
+            "template.odt", BytesIO(self.testresource_data())
+        )
+        params = {"pk": self.template1.pk}
+        with patch.object(
+            Template, "render", side_effect=MessageException("TestException")
+        ):
+            temp_dir = TemporaryDirectory()
+            temp_path = Path(temp_dir.name)
+            temp_fullpath = temp_path / "test.pdf"
+            temp_fullpath.write_bytes(b"Rendered output")
+            view, response = self.request_get(
+                self.admin_user,
+                reverse("forsendelsesportal:template_render", kwargs=params)
+                + "?name=Tester&amount=100&cpr=0000000001",
+                kwargs=params,
+            )
+            self.assertEqual(type(response), HttpResponse)
+            self.assertEqual(response.headers["Content-Type"], "text/plain")
+            self.assertEqual(response.getvalue(), b"TestException")
 
 
 @override_settings(FIXTURES_FOLDER=TestCase.resources_dir)

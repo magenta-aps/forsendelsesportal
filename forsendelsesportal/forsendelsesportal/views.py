@@ -13,6 +13,7 @@ from django.db.models import Count, F, Func, OuterRef, Subquery, Window
 from django.db.models.functions import DenseRank
 from django.http.response import (
     FileResponse,
+    HttpResponse,
     HttpResponseBadRequest,
     JsonResponse,
 )
@@ -252,25 +253,33 @@ class TemplateRenderOutputView(
         return super().get(request, *args, **kwargs)
 
     def render_to_response(self, context, **response_kwargs):
-        version = opt_int(self.request.GET.get("version"))
-        recipient_id = self.request.GET.get("recipient_id")
-        tax_year = opt_int(self.request.GET.get("tax_year"))
-        if recipient_id is not None and tax_year is not None:
-            data = fetch_multiple(recipient_id, tax_year, self.object.type)
-        else:
-            data = context["form"].cleaned_data
-
-        temp_dir, pdf_path_map = self.object.render({"default": data}, version=version)
         try:
-            pdf_file_path = pdf_path_map["default"]
-            return FileResponse(
-                streaming_content=File(open(pdf_file_path, "rb")),
-                filename="preview.pdf",
+            version = opt_int(self.request.GET.get("version"))
+            recipient_id = self.request.GET.get("recipient_id")
+            tax_year = opt_int(self.request.GET.get("tax_year"))
+            if recipient_id is not None and tax_year is not None:
+                data = fetch_multiple(recipient_id, tax_year, self.object.type)
+            else:
+                data = context["form"].cleaned_data
+
+            temp_dir, pdf_path_map = self.object.render(
+                {"default": data}, version=version
             )
-        finally:
-            for file in temp_dir.iterdir():
-                file.unlink()
-            temp_dir.rmdir()
+            try:
+                pdf_file_path = pdf_path_map["default"]
+                return FileResponse(
+                    streaming_content=File(open(pdf_file_path, "rb")),
+                    filename="preview.pdf",
+                )
+            finally:
+                for file in temp_dir.iterdir():
+                    file.unlink()
+                temp_dir.rmdir()
+        except MessageException as e:
+            return HttpResponse(
+                content=e.message.encode("utf-8"),
+                content_type="text/plain",
+            )
 
 
 class TemplateRenderPresetView(LoginRequiredMixin, FormView):

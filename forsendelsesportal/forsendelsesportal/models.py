@@ -536,6 +536,7 @@ class Document(models.Model):
             contexts.append(dafo_item.to_dict())
 
         context = dict_merge(*contexts)
+        context["generated_date"] = date.today()
 
         if should_rerender:
             template = self.batch.template

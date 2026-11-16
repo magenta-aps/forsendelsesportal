@@ -282,26 +282,15 @@ class DocumentAPI:
         eskat_client = EskatClient.from_settings()
         eskat_data: EskatResponse | None
         try:
-            if template.type == DocumentType.TAX_CARD:  # pragma: no branch
-                eskat_data = eskat_client.get_taxcard(
-                    year=payload.tax_year, cpr=payload.recipient_id
+            try:
+                eskat_data = eskat_client.fetch(
+                    id=payload.recipient_id, year=payload.tax_year, type=template.type
                 )
-
-            elif template.type == DocumentType.FINAL_SETTLEMENT:  # pragma: no branch
-                eskat_data = eskat_client.get_taxcard(
-                    year=payload.tax_year, cpr=payload.recipient_id
-                )
-
-            elif template.type == DocumentType.ADVANCE_TAX_REGISTRATION:
-                eskat_data = eskat_client.get_advance_tax_registration(
-                    year=payload.tax_year, cpr=payload.recipient_id
-                )
-
-            else:
+            except ValueError as e:
                 raise MessageException(
-                    f"Eskat data fetch is not implemented for "
-                    f"document type {template.type}"
-                )
+                    f"Eskat data fetch is not implemented "
+                    f"for document type {template.type}"
+                ) from e
 
             if eskat_data is None:
                 return Status(

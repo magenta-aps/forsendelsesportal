@@ -57,11 +57,12 @@ from forsendelsesportal.util import RunningFileCounter, dict_merge
 
 
 class DocumentType(models.TextChoices):
-    FINAL_SETTLEMENT = "FS", _("Årsopgørelse")
+    ADVANCE_TAX_REGISTRATION = "AR", _("Forskudsskema - F1")
     TAX_CARD = "TC", _("Skattekort - F4")
     SECONDARY_TAX_CARD = "SC", _("Bikort - F5")
+    LANDING_TAX_CARD = "LC", _("Indhandlingstrækkort - F10")
+    FINAL_SETTLEMENT = "FS", _("Årsopgørelse")
     INFORMATION_LETTER = "IL", _("Informationsbrev")
-    ADVANCE_TAX_REGISTRATION = "AR", _("Forskudsskema - F1")
     TAX_RETURN = "TR", _("Selvangivelse")
 
 
@@ -501,6 +502,10 @@ class Document(models.Model):
             return f"Skattekort {year}"
         if document_type == DocumentType.TAX_RETURN:
             return f"Returopgørelse {year}"
+        if document_type == DocumentType.SECONDARY_TAX_CARD:
+            return f"Bikort {year}"
+        if document_type == DocumentType.LANDING_TAX_CARD:
+            return f"Indhandlingstrækkort {year}"
         raise ValueError(f"Document type '{document_type}' is not a valid DocumentType")
 
     def update_from_data(self) -> "Tuple[Document, bool]":

@@ -43,7 +43,7 @@ msgid "Vælg et skatteår"
 msgstr ""
 
 #: forsendelsesportal/models.py
-msgid "Årsopgørelse"
+msgid "Forskudsskema - F1"
 msgstr ""
 
 #: forsendelsesportal/models.py
@@ -55,11 +55,15 @@ msgid "Bikort - F5"
 msgstr ""
 
 #: forsendelsesportal/models.py
-msgid "Informationsbrev"
+msgid "Indhandlingstrækkort - F10"
 msgstr ""
 
 #: forsendelsesportal/models.py
-msgid "Forskudsskema - F1"
+msgid "Årsopgørelse"
+msgstr ""
+
+#: forsendelsesportal/models.py
+msgid "Informationsbrev"
 msgstr ""
 
 #: forsendelsesportal/models.py

@@ -18,6 +18,24 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: forsendelsesportal/static/forsendelsesportal/batch/create.js
+msgid "Flere skatteår defineret"
+msgstr ""
+
+#: forsendelsesportal/static/forsendelsesportal/batch/create.js
+msgid "Den valgte csv-fil har flere end ét skatteår defineret (%(years)s)"
+msgstr ""
+
+#: forsendelsesportal/static/forsendelsesportal/batch/create.js
+msgid "Forkert skatteår defineret"
+msgstr ""
+
+#: forsendelsesportal/static/forsendelsesportal/batch/create.js
+msgid ""
+"Den valgte csv-fil definerer skatteår %(csv_year)s, men skatteår %"
+"(form_year)s er valgt i formularen"
+msgstr ""
+
 #: forsendelsesportal/static/forsendelsesportal/batch/detail.js
 msgid "Afsendt"
 msgstr ""

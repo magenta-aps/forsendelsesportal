@@ -19,13 +19,53 @@ renderer.addEventListener("load", () => {
 file_input.addEventListener("change", () => {
     if (file_input.files.length > 0) {
         const file = file_input.files[0];
-        reader = new FileReader();
+        const reader = new FileReader();
         reader.addEventListener("load", () => {
-            setLines(
-                reader.result.split(/\r?\n/).filter(
-                    (line) => (line.length > 0 && recipient_check.test(line))
-                )
+            tax_year_input.readOnly = false;
+            const years = new Set();
+            let parsed_lines = reader.result.split(/\r?\n/).filter(
+                (line) => (line.length > 0 && line.at(0) >= "0" && line.at(0) <= "9")
             );
+            parsed_lines.forEach((line) => {
+                if (line.includes(";")) {
+                    years.add(line.split(";")[0])
+                }
+            })
+            const recipient_ids = parsed_lines.map(
+                (line) => line.includes(";") ? line.split(";")[1] : line
+            ).filter(
+                (line) => recipient_check.test(line)
+            );
+
+            const years_list = Array.from(years).sort();
+
+            if (years_list.length > 1) {
+                modal(
+                    gettext("Flere skatteår defineret"),
+                    gettext("Den valgte csv-fil har flere end ét skatteår defineret (%(years)s)").replace("%(years)s", years_list.join(",")),
+                    false,
+                    true
+                );
+                return;
+            } else if (years_list.length === 1) {
+                const csv_year = years_list[0];
+                const form_year = tax_year_input.value;
+                if (csv_year !== form_year) {
+                    if (form_year.length > 1) {
+                        modal(
+                            gettext("Forkert skatteår defineret"),
+                            gettext("Den valgte csv-fil definerer skatteår %(csv_year)s, men skatteår %(form_year)s er valgt i formularen").replace("%(csv_year)s", csv_year).replace("%(form_year)s", form_year),
+                            false,
+                            true
+                        );
+                        return;
+                    } else {
+                        tax_year_input.value = csv_year;
+                        tax_year_input.readOnly = true;
+                    }
+                }
+            }
+            setLines(recipient_ids);
             lines_input.value = lines.join(",");
             reRenderList(0);
         });

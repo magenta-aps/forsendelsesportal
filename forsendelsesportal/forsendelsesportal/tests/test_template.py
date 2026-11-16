@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import FileResponse
@@ -26,6 +26,7 @@ from forsendelsesportal.tests.base import (
     ViewTestMixin,
 )
 from forsendelsesportal.views import (
+    TemplateCreateView,
     TemplateDetailView,
     TemplateDownloadView,
     TemplateGuideView,
@@ -74,6 +75,44 @@ class TemplateListViewTest(TemplateTestMixin, ViewTestMixin, TestCase):
                 [["Årsopgørelse"], ["1"], ["Åbn"]],
             ],
         )
+
+
+class TemplateCreateViewTest(ViewTestMixin, TestCase):
+    view_class = TemplateCreateView
+
+    def test_render(self):
+        view, response = self.request_get(
+            self.admin_user,
+            reverse("forsendelsesportal:template_create"),
+        )
+        response.render()
+        soup = BeautifulSoup(response.content, "html.parser")
+        type_select = soup.find(id="id_type")
+        child_values = [
+            option.attrs["value"]
+            for option in type_select.children
+            if isinstance(option, Tag)
+        ]
+        self.assertEqual(child_values, ["SC", "AR", "LC", "IL", "TR", "TC", "FS"])
+
+    def test_submit(self):
+        template_count = Template.objects.count()
+        view, response = self.request_post(
+            self.admin_user,
+            reverse("forsendelsesportal:template_create"),
+            {
+                "type": "IL",
+                "template_file": SimpleUploadedFile(
+                    name="new.odt",
+                    content=b"TestSkabelon",
+                    content_type="application/vnd.oasis.opendocument.text",
+                ),
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Template.objects.count(), template_count + 1)
+        created_template: Template = Template.objects.get(type="IL")
+        self.assertEqual(created_template.template_file.readlines(), [b"TestSkabelon"])
 
 
 class TemplateDetailViewTest(TemplateTestMixin, ViewTestMixin, TestCase):

@@ -1,0 +1,30 @@
+{% extends "common/page.html" %}
+{% load i18n %}
+
+{% load django_bootstrap5 %}
+{% load render_table from django_tables2 %}
+{% load static %}
+{% load permission_tags %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{% url 'forsendelsesportal:template_list' %}">{% translate "Skabeloner" %}</a></li>
+<li class="breadcrumb-item">{% translate "Opret" %}</li>
+{% endblock %}
+
+{% block content %}
+
+<div class="mt-1 mb-3">
+    <a id="guide" href="{% url 'forsendelsesportal:template_guide' %}" class="btn btn-primary">
+        {% translate "Guide til redigering" %}
+    </a>
+</div>
+
+<div class="mt-1 mb-3">
+    <form action="" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% bootstrap_form form %}
+        <button type="submit" class="btn btn-primary">{% translate "Gem" %}</button>
+    </form>
+</div>
+
+{% endblock %}

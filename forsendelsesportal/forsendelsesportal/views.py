@@ -19,7 +19,7 @@ from django.http.response import (
 )
 from django.shortcuts import redirect
 from django.template import defaultfilters
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.utils.decorators import method_decorator
 from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
@@ -52,6 +52,7 @@ from forsendelsesportal.forms import (
     BatchJobCreateForm,
     BatchJobSubmitForApproveForm,
     DocumentCreateSingleForm,
+    TemplateCreateForm,
     TemplateForm,
     TemplatePresetForm,
     TemplateRenderForm,
@@ -93,12 +94,29 @@ class TemplateListView(LoginRequiredMixin, PermissionRequiredMixin, SingleTableV
     table_class = TemplateTable
     permission_required = ["forsendelsesportal.list_template"]
 
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(
+            **{
+                **kwargs,
+                "can_create": self.user.has_perm("forsendelsesportal.add_template")
+                and len(TemplateCreateForm.available_types()) > 0,
+            }
+        )
+
     def get_queryset(self):
         return (
             Template.objects.all()
             .annotate(versions=Count("history_items"))
             .order_by("name")
         )
+
+
+class TemplateCreateView(LoginRequiredMixin, PermissionRequiredMixin, CreateView):
+    model = Template
+    template_name = "forsendelsesportal/template/create.html"
+    form_class = TemplateCreateForm
+    permission_required = ["forsendelsesportal.add_template"]
+    success_url = reverse_lazy("forsendelsesportal:template_list")
 
 
 class TemplateDetailView(

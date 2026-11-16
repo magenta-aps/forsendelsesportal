@@ -10,5 +10,8 @@
 {% endblock %}
 
 {% block content %}
+{% if can_create %}
+<a class="btn btn-primary" href="{% url 'forsendelsesportal:template_create' %}">{% translate "Opret" %}</a>
+{% endif %}
 {% render_table table %}
 {% endblock %}

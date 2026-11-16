@@ -11,6 +11,7 @@ from django.forms import (
 )
 from django.forms.fields import (
     BooleanField,
+    ChoiceField,
     DecimalField,
     Field,
     IntegerField,
@@ -18,10 +19,10 @@ from django.forms.fields import (
 from django.forms.widgets import FileInput, HiddenInput, Select
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
-from dynamic_forms import DynamicFormMixin
+from dynamic_forms import DynamicField, DynamicFormMixin
 
 from forsendelsesportal.clients.eskat import EskatClient
-from forsendelsesportal.models import DocumentBatch, Template
+from forsendelsesportal.models import DocumentBatch, DocumentType, Template
 from forsendelsesportal.validation import validate_recipient_id
 
 
@@ -42,6 +43,43 @@ class TemplateForm(ModelForm):
         ),
         required=True,
     )
+
+
+class TemplateCreateForm(DynamicFormMixin, ModelForm):
+    class Meta:
+        model = Template
+        fields = (
+            "type",
+            "template_file",
+        )
+
+    @staticmethod
+    def available_types():
+        return sorted(
+            [
+                (document_type.value, document_type.label)
+                for document_type in set(DocumentType)
+                - set(Template.objects.values_list("type", flat=True).distinct())
+            ],
+            key=lambda pair: pair[1],
+        )
+
+    type = DynamicField(
+        ChoiceField,
+        label=_("Dokumenttype"),
+        choices=lambda form: form.available_types(),
+    )
+    template_file = FileField(
+        label=_("Dokument"),
+        widget=FileInput(
+            attrs={"class": "form-control", "accept": ".odt", "required": "true"}
+        ),
+        required=True,
+    )
+
+    def save(self, commit=True):
+        self.instance.name = self.instance.template_file.name.rsplit(".")[0]
+        return super().save(commit)
 
 
 class TemplateRenderForm(DynamicFormMixin, Form):

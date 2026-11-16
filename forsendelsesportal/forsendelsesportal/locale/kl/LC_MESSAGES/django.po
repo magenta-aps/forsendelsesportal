@@ -17,7 +17,8 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: forsendelsesportal/filters.py forsendelsesportal/models.py
+#: forsendelsesportal/filters.py forsendelsesportal/forms.py
+#: forsendelsesportal/models.py
 msgid "Dokumenttype"
 msgstr ""
 
@@ -28,6 +29,10 @@ msgstr ""
 
 #: forsendelsesportal/forms.py
 msgid "Indlæs ny version"
+msgstr ""
+
+#: forsendelsesportal/forms.py
+msgid "Dokument"
 msgstr ""
 
 #: forsendelsesportal/forms.py forsendelsesportal/tables.py
@@ -275,6 +280,8 @@ msgid "Send"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/create.html
+#: forsendelsesportal/templates/forsendelsesportal/template/create.html
+#: forsendelsesportal/templates/forsendelsesportal/template/list.html
 msgid "Opret"
 msgstr ""
 
@@ -344,6 +351,7 @@ msgstr ""
 msgid "Eboks-afsendelser"
 msgstr ""
 
+#: forsendelsesportal/templates/forsendelsesportal/template/create.html
 #: forsendelsesportal/templates/forsendelsesportal/template/detail.html
 #: forsendelsesportal/templates/forsendelsesportal/template/guide.html
 #: forsendelsesportal/templates/forsendelsesportal/template/list.html
@@ -351,12 +359,18 @@ msgstr ""
 msgid "Skabeloner"
 msgstr ""
 
+#: forsendelsesportal/templates/forsendelsesportal/template/create.html
 #: forsendelsesportal/templates/forsendelsesportal/template/detail.html
-msgid "Aktuel version"
+msgid "Guide til redigering"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/template/create.html
+#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
+msgid "Gem"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/template/detail.html
-msgid "Guide til redigering"
+msgid "Aktuel version"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/template/detail.html
@@ -365,10 +379,6 @@ msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/template/detail.html
 msgid "Upload ny version"
-msgstr ""
-
-#: forsendelsesportal/templates/forsendelsesportal/template/detail.html
-msgid "Gem"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/template/detail.html

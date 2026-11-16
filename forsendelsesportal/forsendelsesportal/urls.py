@@ -20,6 +20,7 @@ from forsendelsesportal.views import (
     DocumentView,
     EboksMessageListView,
     RootView,
+    TemplateCreateView,
     TemplateDetailView,
     TemplateDownloadView,
     TemplateGuideView,
@@ -34,6 +35,7 @@ app_name = "forsendelsesportal"
 urlpatterns: List[URLResolver | URLPattern] = [
     path("", RootView.as_view(), name="root"),
     path("template", TemplateListView.as_view(), name="template_list"),
+    path("template/create", TemplateCreateView.as_view(), name="template_create"),
     path("template/<int:pk>", TemplateDetailView.as_view(), name="template_detail"),
     path(
         "template/<int:pk>/download",

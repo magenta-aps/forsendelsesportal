@@ -59,6 +59,7 @@ from forsendelsesportal.util import RunningFileCounter, dict_merge
 class DocumentType(models.TextChoices):
     FINAL_SETTLEMENT = "FS", _("Årsopgørelse")
     TAX_CARD = "TC", _("Skattekort - F4")
+    SECONDARY_TAX_CARD = "SC", _("Bikort - F5")
     INFORMATION_LETTER = "IL", _("Informationsbrev")
     ADVANCE_TAX_REGISTRATION = "AR", _("Forskudsskema - F1")
     TAX_RETURN = "TR", _("Selvangivelse")

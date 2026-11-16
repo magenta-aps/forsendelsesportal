@@ -51,6 +51,10 @@ msgid "Skattekort - F4"
 msgstr ""
 
 #: forsendelsesportal/models.py
+msgid "Bikort - F5"
+msgstr ""
+
+#: forsendelsesportal/models.py
 msgid "Informationsbrev"
 msgstr ""
 

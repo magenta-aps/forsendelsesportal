@@ -56,12 +56,13 @@ class EskatClient(DataClient):
 
         type: DocumentType = kwargs["type"]
         year: int = kwargs["year"]
-        if type == DocumentType.TAX_CARD:
+        if type in (DocumentType.TAX_CARD, DocumentType.SECONDARY_TAX_CARD):
             return self.get_taxcard(year, id)
         if type == DocumentType.ADVANCE_TAX_REGISTRATION:
             return self.get_advance_tax_registration(year, id)
         raise ValueError(
-            f"type must be {DocumentType.TAX_CARD} or "
+            f"type must be {DocumentType.TAX_CARD}, "
+            f"{DocumentType.SECONDARY_TAX_CARD} or "
             f"{DocumentType.ADVANCE_TAX_REGISTRATION}"
         )  # pragma: no cover
 

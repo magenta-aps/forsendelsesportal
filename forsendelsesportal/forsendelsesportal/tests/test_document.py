@@ -89,10 +89,24 @@ class DocumentModelTest(DocumentTestMixin, TestCase):
         self.assertEqual(document5.eboks_title, f"Returopgørelse {year}")
 
         document6 = Document(
+            batch=DocumentBatch(
+                template=Template(type=DocumentType.SECONDARY_TAX_CARD)
+            ),
+            tax_year=year,
+        )
+        self.assertEqual(document6.eboks_title, f"Bikort {year}")
+
+        document7 = Document(
+            batch=DocumentBatch(template=Template(type=DocumentType.LANDING_TAX_CARD)),
+            tax_year=year,
+        )
+        self.assertEqual(document7.eboks_title, f"Indhandlingstrækkort {year}")
+
+        documentA = Document(
             batch=DocumentBatch(template=Template(type="nonexisting")), tax_year=year
         )
         with self.assertRaises(ValueError) as ctx:
-            document6.eboks_title
+            documentA.eboks_title
         self.assertEqual(
             str(ctx.exception),
             "Document type 'nonexisting' is not a valid DocumentType",

@@ -66,7 +66,7 @@ class DocumentBatchTable(Table):
 
 class DocumentTable(Table):
     batch = Column(
-        verbose_name=_("Dokumentbundt"),
+        verbose_name=_("Afsendelse"),
     )
     status = Column(verbose_name=_("Status"))
     sent_time = Column(verbose_name=_("Afsendt tidspunkt"))

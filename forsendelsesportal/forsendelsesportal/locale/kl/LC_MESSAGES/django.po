@@ -112,7 +112,7 @@ msgid "Status"
 msgstr ""
 
 #: forsendelsesportal/models.py forsendelsesportal/tables.py
-msgid "Dokumentbundt"
+msgid "Afsendelse"
 msgstr ""
 
 #: forsendelsesportal/models.py forsendelsesportal/tables.py
@@ -180,9 +180,6 @@ msgid "Fjernprintsstatus"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/document/create_single.html
-#: forsendelsesportal/templates/forsendelsesportal/documentbatch/create.html
-#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
-#: forsendelsesportal/templates/forsendelsesportal/documentbatch/list.html
 msgid "Dokumentbundter"
 msgstr ""
 
@@ -258,6 +255,10 @@ msgstr ""
 msgid "Send til E-boks"
 msgstr ""
 
+#: forsendelsesportal/templates/forsendelsesportal/document/list.html
+msgid "Søg"
+msgstr ""
+
 #: forsendelsesportal/templates/forsendelsesportal/document/operations.html
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/operations.html
 msgid "Vis"
@@ -277,6 +278,12 @@ msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/document/operations.html
 msgid "Send"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/create.html
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/list.html
+msgid "Afsendelser"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/create.html

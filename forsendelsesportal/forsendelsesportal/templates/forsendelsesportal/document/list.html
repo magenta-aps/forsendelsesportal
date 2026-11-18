@@ -13,7 +13,8 @@
 {% if filter %}
 <form action="" method="get" class="form form-inline mb-3">
     {% bootstrap_form filter.form %}
-    {% bootstrap_button 'Søg' %}
+    {% translate "Søg" as button_label %}
+    {% bootstrap_button button_label %}
 </form>
 {% endif %}
 {% render_table table %}

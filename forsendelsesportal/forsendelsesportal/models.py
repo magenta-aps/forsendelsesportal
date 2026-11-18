@@ -453,10 +453,10 @@ class Document(models.Model):
     )
     batch = models.ForeignKey(  # TODO: annoteret m2m, med version
         DocumentBatch,
+        verbose_name=_("Afsendelse"),
         null=False,
         blank=False,
         on_delete=models.CASCADE,
-        verbose_name=_("Dokumentbundt"),
     )
     recipient_id = models.CharField(
         verbose_name=_("Modtager"),

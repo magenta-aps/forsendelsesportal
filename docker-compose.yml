@@ -48,6 +48,7 @@ services:
       - LOAD_FIXTURES=true
       - TEST=false
       - REDIS_HOST=forsendelsesportal-redis
+      - LOG_FILE=/log/forsendelsesportal/init.log
     command: [ "true" ]
     networks:
       - default
@@ -66,7 +67,7 @@ services:
         condition: service_completed_successfully
     volumes:
       - ./forsendelsesportal/:/app
-      - ./log/forsendelsesportal.log:/log/forsendelsesportal.log:rw
+      - ./log:/log/forsendelsesportal:rw
       - ./dev-environment/cert:/ssl:ro
       - ./mypy.ini:/mypy.ini:ro
       - ./fixtures/:/data:ro
@@ -81,6 +82,7 @@ services:
     environment:
       - ECHO_INTERFACE=http://localhost:8160
       - REDIS_HOST=forsendelsesportal-redis
+      - LOG_FILE=/log/forsendelsesportal/web.log
     networks:
       - default
       - database
@@ -116,7 +118,7 @@ services:
     volumes:
       - ./forsendelsesportal/:/app
       - file-data:/storage:ro
-      - ./log/cron.log:/log/cron.log:rw
+      - ./log:/log/forsendelsesportal:rw
       - ./dev-environment/crontab:/crontab:ro
       - cache-dconf:/home/forsendelsesportal/.cache/dconf:rw
       - cache-fontconfig:/home/forsendelsesportal/.cache/fontconfig:rw
@@ -125,6 +127,7 @@ services:
     environment:
       - PULL_IDP_METADATA=false
       - TEST=false
+      - LOG_FILE=/log/forsendelsesportal/cron.log
     command: [ "supercronic", "/crontab" ]
     networks:
       - default
@@ -166,7 +169,7 @@ services:
         condition: service_completed_successfully
     volumes:
       - ./forsendelsesportal/:/app
-      - ./log/forsendelsesportal.log:/log/forsendelsesportal.log:rw
+      - ./log:/log/forsendelsesportal:rw
       - ./dev-environment/cert:/ssl:ro
       - ./mypy.ini:/mypy.ini:ro
       - ./fixtures/:/data:ro
@@ -178,6 +181,7 @@ services:
       - tmp:/tmp:rw
     environment:
       - REDIS_HOST=forsendelsesportal-redis
+      - LOG_FILE=/log/forsendelsesportal/worker.log
     networks:
       - default
       - database

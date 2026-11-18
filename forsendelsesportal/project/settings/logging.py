@@ -63,7 +63,7 @@ LOGGING: dict = {
     },
 }
 
-log_filename = "/forsendelsesportal.log"
+log_filename = os.environ.get("LOG_FILE", "/log/forsendelsesportal/app.log")
 if os.path.isfile(log_filename) and ENVIRONMENT != "development":
     LOGGING["handlers"]["file"] = {
         "class": "logging.FileHandler",  # eller WatchedFileHandler

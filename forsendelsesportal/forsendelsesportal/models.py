@@ -49,7 +49,6 @@ from forsendelsesportal.exceptions import (
     EboksSendingFailed,
     InputDataMissingException,
     MessageException,
-    NotFoundException,
     PdfRenderFailedException,
 )
 from forsendelsesportal.odt import ODTUtil
@@ -1443,7 +1442,8 @@ class FillBatchJob(ForsJob):
                 FillBatchJob.get_dafo_info(
                     recipient_id, work_dir, connection_queue_name
                 )
-            except NotFoundException:
+            except Exception:
+                # Selv hvis vi ikke kan tilgå dafo, skal det ikke stoppe os
                 pass
             FillBatchJob.get_eskat_info(
                 batch_pk,

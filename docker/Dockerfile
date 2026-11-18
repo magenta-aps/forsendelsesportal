@@ -13,13 +13,14 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 RUN mkdir /app && \
     mkdir /static && \
+    mkdir /log && \
     mkdir -p /storage && \
     mkdir -p /tmp/storage-test && \
     #gid/uid from salt
     groupadd --gid 75210 --system forsendelsesportal && \
     groupadd --gid 75100 --system certificate_exporter && \
     useradd --uid 75210 --no-log-init --create-home --system --gid forsendelsesportal --groups certificate_exporter forsendelsesportal && \
-    chown -R forsendelsesportal:forsendelsesportal /static /storage /tmp/storage-test
+    chown -R forsendelsesportal:forsendelsesportal /static /storage /log /tmp/storage-test
 
 # libreoffice directories
 RUN mkdir -p /home/forsendelsesportal/.cache/fontconfig /home/forsendelsesportal/.cache/dconf /home/forsendelsesportal/.config/libreoffice && \

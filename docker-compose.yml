@@ -7,7 +7,7 @@ services:
     image: traefik:v3.7
     container_name: forsendelsesportal-traefik
     ports:
-      - "8080:8080" # Traefik Dashboard
+      - "8081:8080" # Traefik Dashboard
     volumes:
       - ./dev-environment/cert:/ssl:ro
       - ./dev-environment/traefik_static.yaml:/etc/traefik/traefik.yaml:ro

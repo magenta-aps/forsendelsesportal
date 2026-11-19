@@ -60,10 +60,15 @@ LOGGING: dict = {
             "filters": ["skip_client_errors"],
             "propagate": False,
         },
+        "forsendelsesportal": {
+            "handlers": ["gunicorn"],
+            "level": "INFO",
+            "propagate": False,
+        },
     },
 }
 
-log_filename = os.environ.get("LOG_FILE", "/log/forsendelsesportal/app.log")
+log_filename = os.environ.get("LOG_FILE", "/log/app.log")
 if os.path.isfile(log_filename) and ENVIRONMENT != "development":
     LOGGING["handlers"]["file"] = {
         "class": "logging.FileHandler",  # eller WatchedFileHandler
@@ -75,6 +80,7 @@ if os.path.isfile(log_filename) and ENVIRONMENT != "development":
         "level": "INFO",
     }
     LOGGING["loggers"]["django"]["handlers"].append("file")
+    LOGGING["loggers"]["forsendelsesportal"]["handlers"].append("file")
 
 
 # Make logging shut up during testing

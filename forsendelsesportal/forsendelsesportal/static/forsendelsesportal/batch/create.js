@@ -31,11 +31,11 @@ file_input.addEventListener("change", () => {
                     years.add(line.split(";")[0])
                 }
             })
-            const recipient_ids = parsed_lines.map(
+            const recipient_ids = new Set(parsed_lines.map(
                 (line) => line.includes(";") ? line.split(";")[1] : line
             ).filter(
                 (line) => recipient_check.test(line)
-            );
+            ));
 
             const years_list = Array.from(years).sort();
 
@@ -65,7 +65,7 @@ file_input.addEventListener("change", () => {
                     }
                 }
             }
-            setLines(recipient_ids);
+            setLines(Array.from(recipient_ids));
             lines_input.value = lines.join(",");
             reRenderList(0);
         });

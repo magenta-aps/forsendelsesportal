@@ -49,5 +49,5 @@ rq-dashboard
 tblib==3.2.2
 types-requests==2.33.0.20261030
 unittest-parametrize==1.9.0
-watchdog==7.1.0
+watchdog==7.1.1
 whitenoise==6.12.0

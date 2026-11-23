@@ -315,6 +315,22 @@ msgid "Eboks-afsendelse"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Alle"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Afventende"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Gennemførte"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Fejlede"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
 msgid "Brugere som kan anmode om godkendelse"
 msgstr ""
 

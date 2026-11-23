@@ -53,7 +53,8 @@ class Command(BaseCommand):
             },
             tax_year=2026,
         )
-        document1_1 = batch1.document_set.all()[0]
+        qs = batch1.document_set.order_by("recipient_id")
+        document1_1 = qs[0]
         EboksMessage.objects.create(
             document=document1_1,
             status=DocumentStatus.FAILED,
@@ -75,7 +76,7 @@ class Command(BaseCommand):
             )
         )
 
-        document1_2 = batch1.document_set.all()[1]
+        document1_2 = qs[1]
         EboksMessage.objects.create(
             document=document1_2,
             status=DocumentStatus.SENT,

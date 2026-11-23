@@ -4,8 +4,8 @@ const protocol = window.location.protocol === "https:" ? "wss" : "ws";
 let currently_selected_value;
 let all_lines;
 
+const list_item_prototype = document.getElementById("list-item-prototype");
 const filter = document.getElementById("filter");
-
 
 const job_types = [];
 for (let element of document.querySelectorAll("[data-progress-bar-for]")) {
@@ -30,6 +30,8 @@ renderer.addEventListener("load", () => {
 const progress_state = {};
 const completed_document_ids = create_job_data["completed_document_ids"] || {};
 const failed_document_ids = create_job_data["failed_document_ids"] || {};
+const sent_document_ids = new Set(create_job_data["sent_document_ids"] || []);
+const failed_send_document_ids = new Set(create_job_data["failed_send_document_ids"] || []);
 
 
 for (let job_type of job_types) {
@@ -197,25 +199,33 @@ jobSocket.addEventListener("message", (e) => {
         }
 
         const document_map = data["return_value"];
-        if (document_map) {
-            const completed_ids = data["completed_ids"];
-            if (completed_ids) {
-                for (let id of completed_ids) {
-                    if (id in document_map) {
+        const completed_ids = data["completed_ids"] || [];
+        if (completed_ids.length) {
+            for (let id of completed_ids) {
+                    if (data.job_type === "eboks") {
+                        sent_document_ids.add(id);
+                    } else if (document_map && id in document_map) {
                         completed_document_ids[id] = document_map[id];
                     }
-                }
             }
-            const failed_ids = data["failed_ids"];
-            if (failed_ids) {
-                for (let id of failed_ids) {
-                    if (id in document_map) {
+        }
+        const failed_ids = data["failed_ids"] || [];
+        if (failed_ids.length) {
+            for (let id of failed_ids) {
+                if (id in document_map) {
+                    if (data.job_type === "eboks") {
+                        failed_send_document_ids.add(id);
+                    } else if (document_map && id in document_map) {
                         failed_document_ids[id] = document_map[id];
                     }
                 }
             }
+        }
+        if (completed_ids.length || failed_ids.length) {
             updateListIcons([...completed_ids, ...failed_ids]);
         }
+
+
     } else if (data["type"] === "model.message") {
 
         if (data["flow"]) {
@@ -224,12 +234,12 @@ jobSocket.addEventListener("message", (e) => {
     }
 });
 
-
 function createListItem(value) {
-    let line_display = document.createElement("button");
-    line_display.setAttribute("type", "button");
+    let line_display = list_item_prototype.cloneNode(true);
+    line_display.classList.remove("d-none");
+    line_display.removeAttribute("id");
+
     line_display.setAttribute("data-id", value);
-    line_display.classList.add("list-group-item", "list-group-item-action");
     line_display.addEventListener("click", function() {
 
         let id = this.getAttribute("data-id");
@@ -247,16 +257,11 @@ function createListItem(value) {
             renderer_loading.classList.remove("d-none");
         }
     });
-    const label = document.createElement("span");
+    const label = line_display.querySelector(".list-item-text")
     label.textContent = value;
-    line_display.appendChild(label);
 
+    updateListIcon(line_display, value);
 
-
-    const icon = document.createElement("i");
-    icon.classList.add("material-icons");
-    updateListIcon(line_display, icon, value);
-    line_display.appendChild(icon);
     lines_display.append(line_display);
     return line_display;
 }
@@ -264,30 +269,38 @@ function createListItem(value) {
 function updateListItem(element, value, selected) {
     element.setAttribute("data-id", value);
     element.classList.toggle("active", selected);
-    for (let child of element.childNodes.values()) {
-        if (child.nodeName === "SPAN") {
-            child.textContent = value;
-        }
-        if (child.nodeName === "I") {
-            updateListIcon(element, child, value);
-        }
-    }
+    const text_element = element.querySelector(".list-item-text");
+    text_element.textContent = value;
+    updateListIcon(element, value);
+
 }
 
-function updateListIcon(container, icon, value) {
-    if (value in completed_document_ids) {
-        icon.textContent = "check";
-        container.classList.add("completed");
-        container.classList.remove("failed");
-    } else if (value in failed_document_ids) {
-        icon.textContent = "priority_high";
-        container.classList.add("failed");
-        container.classList.remove("completed");
-    } else {
-        icon.textContent = "";
-        container.classList.remove("completed");
-        container.classList.remove("failed");
-    }
+function updateListIcon(container, value) {
+    const create_icon_container = container.querySelector(".list-item-icon-container-create");
+    // const create_icon_type = create_icon_container.querySelector(".list-item-icon-type");
+    const create_icon_status = create_icon_container.querySelector(".list-item-icon-status");
+
+    const create_success = (value in completed_document_ids);
+    const create_failure = (value in failed_document_ids);
+
+    create_icon_container.classList.toggle("d-none", !(create_success || create_failure));
+    create_icon_container.classList.toggle("completed", create_success);
+    create_icon_container.classList.toggle("failed", create_failure);
+    create_icon_status.textContent = (create_success || create_failure) ? (create_success ? "check": "clear") : "";
+
+
+    const send_icon_container = container.querySelector(".list-item-icon-container-send");
+    // const send_icon_type = send_icon_container.querySelector(".list-item-icon-type");
+    const send_icon_status = send_icon_container.querySelector(".list-item-icon-status");
+
+    const send_success = sent_document_ids.has(value);
+    const send_failure = failed_send_document_ids.has(value);
+
+    send_icon_container.classList.toggle("d-none", !(send_success || send_failure));
+    send_icon_container.classList.toggle("completed", send_success);
+    send_icon_container.classList.toggle("failed", send_failure);
+    send_icon_status.textContent = (send_success || send_failure) ? (send_success ? "check": "clear") : "";
+
 }
 
 function updateListIcons(ids) {
@@ -297,11 +310,7 @@ function updateListIcons(ids) {
         const element = document.querySelector(`[data-id="${id}"]`);
         if (element !== null) {
             if (filterOne(id)) {
-                for (let child of element.childNodes.values()) {
-                    if (child.nodeName === "I") {
-                        updateListIcon(element, child, id);
-                    }
-                }
+                updateListIcon(element, id);
             } else {
                 should_rerender = true;
             }

@@ -152,7 +152,7 @@ Lint Javascript:
   services:
     - name: postgres:18
       alias: forsendelsesportal-db
-    - name: redis:8.10
+    - name: redis:8.12
   variables:
     # Simulate development environment while running tests so we use mockup data
     DJANGO_SECRET_KEY: dev-environment-key

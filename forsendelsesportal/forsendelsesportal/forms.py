@@ -124,7 +124,7 @@ class DocumentCreateSingleForm(Form):
 
     type = CharField()
     tax_year = IntegerField(
-        validators=(MinValueValidator(2025), MaxValueValidator(3000))
+        validators=(MinValueValidator(2025), MaxValueValidator(2026))
     )
     recipient_id = CharField(validators=(validate_recipient_id,), required=True)
 

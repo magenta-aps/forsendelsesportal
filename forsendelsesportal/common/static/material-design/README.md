@@ -1,1 +1,1 @@
-https://marella.me/material-icons/demo/
+https://marella.github.io/material-icons/demo/

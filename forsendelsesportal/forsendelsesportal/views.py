@@ -435,6 +435,20 @@ class DocumentBatchDetailView(LoginRequiredMixin, PermissionRequiredMixin, Detai
                 "pk", "recipient_id"
             )
         }
+        sent_document_recipient_ids = list(
+            self.object.document_set.filter(
+                status__in=(
+                    DocumentStatus.PRINTED,
+                    DocumentStatus.PRINT_QUEUED,
+                    DocumentStatus.SENT,
+                )
+            ).values_list("recipient_id", flat=True)
+        )
+        failed_send_document_ids = list(
+            self.object.document_set.filter(status=DocumentStatus.FAILED).values_list(
+                "recipient_id", flat=True
+            )
+        )
 
         context["create_job_data"] = {
             "batch_pk": batch.pk,
@@ -443,6 +457,8 @@ class DocumentBatchDetailView(LoginRequiredMixin, PermissionRequiredMixin, Detai
             ),
             "completed_document_ids": completed_document_ids,
             "failed_document_ids": failed_document_ids,
+            "sent_document_ids": sent_document_recipient_ids,
+            "failed_send_document_ids": failed_send_document_ids,
             "total_counts": {"eboks": len(completed_document_ids)},
         }
         try:

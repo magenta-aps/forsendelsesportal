@@ -540,6 +540,14 @@ footer a:hover {
   display: none;
 }
 
+.material-icons,
+.material-icons-outlined,
+.material-icons-round,
+.material-icons-sharp,
+.material-icons-two-tone {
+  font-size: 18px !important;
+}
+
 .btn.material-icons {
   /* bootstrap .btn overrides font-family etc, which material-icons needs */
   font-family: "Material Icons" !important;
@@ -680,13 +688,29 @@ body:has(.vertical-filler), html:has(.vertical-filler) {
     justify-content: space-between;
     align-items: center;
 
-    &.completed {
-      i {
+    .list-item-icon-container {
+      position: relative;
+      width: 18px;
+      height: 18px;
+
+      i.list-item-icon {
+        &.list-item-icon-type {
+          position: absolute;
+          top: 0;
+          left: 0;
+        }
+
+        &.list-item-icon-status {
+          position: absolute;
+          font-size: 13px !important;
+          top: 30%;
+          left: 30%;
+        }
+    }
+      &.completed {
         color: #008000;
       }
-    }
-    &.failed {
-      i {
+      &.failed {
         color: #800000;
       }
     }
@@ -726,4 +750,3 @@ body:has(.vertical-filler), html:has(.vertical-filler) {
     }
   }
 }
-

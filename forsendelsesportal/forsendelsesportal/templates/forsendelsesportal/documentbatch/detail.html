@@ -47,16 +47,28 @@
 
             <div class="list-group list-group-flush bordered mb-2 ">
                 <select id="filter" class="form-select list-group-item transparent">
-                    <option value="all">Alle</option>
-                    <option value="pending">Afventende</option>
-                    <option value="completed">Gennemførte</option>
-                    <option value="failed">Fejlede</option>
+                    <option value="all">{% translate "Alle" %}</option>
+                    <option value="pending">{% translate "Afventende" %}</option>
+                    <option value="completed">{% translate "Gennemførte" %}</option>
+                    <option value="failed">{% translate "Fejlede" %}</option>
                 </select>
                 <input id="recipient-search" type="text" class="form-control list-group-item transparent" placeholder="{% translate 'Søg modtager' %}" disabled/>
             </div>
 
             <ul id="recipient_id_list" class="list-group list-group-flush bordered overflow-y-auto flex-grow-1 vertical-grower recipient_id_list">
             </ul>
+
+            <button id="list-item-prototype" type="button" class="d-none list-group-item list-group-item-action">
+                <span class="list-item-text flex-grow-1"></span>
+                <div class="list-item-icon-container list-item-icon-container-create d-none">
+                    <i class="list-item-icon list-item-icon-type material-icons-outlined">insert_drive_file</i>
+                    <i class="list-item-icon list-item-icon-status material-icons-outlined">check</i>
+                </div>
+                <div class="list-item-icon-container list-item-icon-container-send d-none">
+                    <i class="list-item-icon list-item-icon-type material-icons-outlined">mail</i>
+                    <i class="list-item-icon list-item-icon-status material-icons-outlined">check</i>
+                </div>
+            </button>
             {% csrf_token %}
 
 

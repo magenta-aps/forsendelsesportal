@@ -1809,6 +1809,7 @@ class EboksSendJob(ForsJob):
                         "job_pk": self.pk,
                         "items": [recipient_id],
                         "in_total": True,
+                        "forward_return_value": True,
                     },
                     kwargs={
                         "batch_pk": self.batch_id,

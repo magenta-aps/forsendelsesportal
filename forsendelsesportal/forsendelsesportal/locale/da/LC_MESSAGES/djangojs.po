@@ -37,6 +37,22 @@ msgid ""
 msgstr ""
 
 #: forsendelsesportal/static/forsendelsesportal/batch/detail.js
+msgid "Dokumentoprettelse gennemført"
+msgstr ""
+
+#: forsendelsesportal/static/forsendelsesportal/batch/detail.js
+msgid "%(completed)s oprettede, %(failed)s fejlede"
+msgstr ""
+
+#: forsendelsesportal/static/forsendelsesportal/batch/detail.js
+msgid "Eboks-afsendelse gennemført"
+msgstr ""
+
+#: forsendelsesportal/static/forsendelsesportal/batch/detail.js
+msgid "%(completed)s afsendte, %(failed)s fejlede"
+msgstr ""
+
+#: forsendelsesportal/static/forsendelsesportal/batch/detail.js
 msgid "Afsendt"
 msgstr ""
 

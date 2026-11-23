@@ -91,7 +91,7 @@ if (create_job_data["recipient_ids"]) {
     // Initial progress data
     const progress_data = create_job_data["progress_data"];
     if (progress_data) {
-        updateProgress(progress_data, create_job_data["set_key"], ["total", "eskat", "dafo", "odt", "pdf", "cleanup"]);
+        updateProgress(progress_data, create_job_data["set_key"], ["total", "eskat", "dafo", "odt", "pdf", "create-cleanup"]);
     }
 
 } else {
@@ -149,10 +149,12 @@ function updateProgress(data, set_key, job_types_now) {
             total_completed += completed;
             total_failed += failed;
         }
-        if (job_types_now.includes("total")) {
-            setProgress("total", total_pending, total_completed, total_failed);
-        }
     }
+
+    if (job_types_now.includes("total")) {
+        setProgress("total", total_pending, total_completed, total_failed);
+    }
+
 }
 
 
@@ -166,9 +168,33 @@ jobSocket.addEventListener("message", (e) => {
 
     if (data["type"] === "job.message") {
 
-        const job_types_now = data["job_type"] === "eboks" ? ["eboks"] : ["total", "eskat", "dafo", "odt", "pdf", "cleanup"];
+        const job_types_now = data["job_type"] === "eboks" ? ["eboks"] : ["total", "eskat", "dafo", "odt", "pdf", "create-cleanup"];
 
         updateProgress(data["progress"], data["set_key"], job_types_now);
+
+        if (data["job_type"] === "create-cleanup") {
+            const completed = data["progress"][data["set_key"] + ":pdf:completed"];
+            const failed = data["progress"][data["set_key"] + ":pdf:failed"];
+            toast(
+                gettext("Dokumentoprettelse gennemført"),
+                gettext("%(completed)s oprettede, %(failed)s fejlede")
+                    .replace("%(completed)s", completed)
+                    .replace("%(failed)s", failed)
+            );
+        }
+        if (data["job_type"] === "eboks-cleanup") {
+            const pending = data["progress"][data["set_key"] + ":eboks:pending"];
+            const completed = data["progress"][data["set_key"] + ":eboks:completed"];
+            const failed = data["progress"][data["set_key"] + ":eboks:failed"];
+            if (pending === 0) {
+                toast(
+                    gettext("Eboks-afsendelse gennemført"),
+                    gettext("%(completed)s afsendte, %(failed)s fejlede")
+                        .replace("%(completed)s", completed)
+                        .replace("%(failed)s", failed)
+                );
+            }
+        }
 
         const document_map = data["return_value"];
         if (document_map) {

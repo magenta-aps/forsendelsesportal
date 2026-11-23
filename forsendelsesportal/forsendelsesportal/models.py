@@ -998,7 +998,7 @@ class FillBatchJob(ForsJob):
     TYPE_DAFO = "dafo"
     TYPE_ODT = "odt"
     TYPE_PDF = "pdf"
-    TYPE_CLEANUP = "cleanup"
+    TYPE_CLEANUP = "create-cleanup"
 
     logger = logging.getLogger("FillBatchJob")
 
@@ -1711,7 +1711,7 @@ class EboksSendJob(ForsJob):
     logger = logging.getLogger("EboksSendJob")
 
     TYPE_EBOKS = "eboks"
-    TYPE_CLEANUP = "cleanup"
+    TYPE_CLEANUP = "eboks-cleanup"
 
     batch = models.ForeignKey(
         DocumentBatch,

@@ -39,3 +39,9 @@ class User(AbstractUser):
         max_length=100,
     )
     needs_totp = BooleanField(default=True)
+    uxp_client = CharField(
+        null=True,
+        blank=True,
+        max_length=100,
+        unique=True,
+    )

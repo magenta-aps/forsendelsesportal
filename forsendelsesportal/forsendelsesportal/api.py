@@ -1,8 +1,11 @@
+import logging
 import re
 from datetime import date
 from typing import Annotated, Any, Dict, Tuple
 
+from django.conf import settings
 from django.contrib.auth.hashers import check_password
+from django.http import HttpRequest
 from django.http.response import (
     FileResponse,
     Http404,
@@ -10,6 +13,7 @@ from django.http.response import (
 from login.models import User
 from ninja import Field, Query, Schema, Status
 from ninja.security import APIKeyHeader
+from ninja.security.base import AuthBase
 from ninja_extra import api_controller, permissions, route
 from ninja_jwt.authentication import JWTAuth
 from pydantic import AfterValidator
@@ -34,6 +38,7 @@ from forsendelsesportal.validation import (
 )
 
 recipient_id_pattern = re.compile(r"^\d{8}(?:\d{2})?$")
+logger = logging.getLogger(__name__)
 
 
 class APIKeyAuth(APIKeyHeader):
@@ -48,9 +53,48 @@ class APIKeyAuth(APIKeyHeader):
         return None
 
 
+class PituAuth(AuthBase):
+    openapi_type: str = "header"
+
+    def __call__(self, request: HttpRequest) -> Any | None:
+        return self.authenticate(request)
+
+    def authenticate(self, request):
+        # Pitu-serveren udfylder denne
+        uxp_client = request.headers.get("Uxp-Client")
+        # Traefik skal udfylde denne header med data fra
+        # det indkommende klientcertifikat
+        client_cert_info = request.headers.get("X-Forwarded-Tls-Client-Cert-Info")
+        # Traefik skal udfylde denne med klientens IP-adresse
+        client_ip = request.headers.get("X-Forwarded-For")
+        print(f"uxp_client: {uxp_client}")
+        print(f"client_cert_info: {client_cert_info}")
+        print(f"client_ip: {client_ip}")
+
+        if uxp_client is None:
+            return None
+
+        if client_ip is None:
+            logger.info("Incoming request with Uxp-Client, without X-Forwarded-For")
+            return None
+
+        if client_ip not in settings.PITU["accepted_client_ips"]:
+            logger.info(
+                f"Incoming request from IP {client_ip} that is not in whitelist"
+            )
+            return None
+
+        try:
+            user = User.objects.get(uxp_client=uxp_client)
+        except User.DoesNotExist:
+            return None
+        request.user = user
+        return user
+
+
 def get_auth_methods():
     """This function defines the authentication methods available for this API."""
-    return JWTAuth(), APIKeyAuth()
+    return JWTAuth(), APIKeyAuth(), PituAuth()
 
 
 def validate_recipient_id(value: str) -> str:
@@ -304,9 +348,13 @@ class DocumentAPI:
             context.update(eskat_data.to_dict())
 
             # Look up their data in Datafordeler
-            with DafoClient.from_settings() as dafo_client:
-                dafo_person = dafo_client.get_person(cpr=payload.recipient_id)
-            context.update(dafo_person.to_dict())
+            try:
+                with DafoClient.from_settings() as dafo_client:
+                    dafo_person = dafo_client.get_person(cpr=payload.recipient_id)
+                context.update(dafo_person.to_dict())
+            except Exception as e:
+                # Failure to look up in dafo should not stop the entire process
+                logger.exception(e)
 
             context.update({"generated_date": date.today()})
             batch: DocumentBatch = DocumentBatch.objects.create(

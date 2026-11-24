@@ -5,8 +5,10 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.core.exceptions import ValidationError
+from django.http import HttpRequest
 from django.http.response import FileResponse, Http404
 from django.test import override_settings
 from django.utils import timezone
@@ -21,12 +23,14 @@ from forsendelsesportal.api import (
     DocumentAPI,
     DocumentQuerySchema,
     DocumentStatusSchema,
+    PituAuth,
 )
 from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eskat import EskatClient
 from forsendelsesportal.exceptions import (
     EboksSendingFailed,
     EskatMultipleObjectsReturned,
+    NotFoundException,
 )
 from forsendelsesportal.models import Document, DocumentStatus, Template
 from forsendelsesportal.tests.base import (
@@ -44,7 +48,7 @@ from forsendelsesportal.tests.base import (
     ESKAT_VERIFY=False,
     FIXTURES_FOLDER=TestCase.resources_dir,
 )
-class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
+class AuthTest(DocumentTestMixin, EskatTestMixin, ParametrizedTestCase, TestCase):
 
     def test_api_key_auth(self):
         user = User.objects.create(
@@ -203,6 +207,45 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIsInstance(response, FileResponse)
                 self.assertEqual(response.getvalue(), b"New dummydata")
+
+    def test_pitu_auth_ok(self):
+        user = User.objects.create(username="tester", uxp_client="PITU:TEST")
+        auth_obj = PituAuth()
+
+        request = HttpRequest()
+        request.META["HTTP_UXP_CLIENT"] = "PITU:TEST"
+        request.META["HTTP_X_FORWARDED_FOR"] = "1.2.3.4"
+
+        with override_settings(
+            PITU={**settings.PITU, "accepted_client_ips": ["1.2.3.4"]}
+        ):
+            authenticated_user = auth_obj.authenticate(request)
+            self.assertIsNotNone(authenticated_user)
+            self.assertEqual(authenticated_user, user)
+
+    @parametrize(
+        "header",
+        [
+            ({"HTTP_UXP_CLIENT": "PITU:OTHER"},),
+            ({"HTTP_UXP_CLIENT": None},),
+            ({"HTTP_X_FORWARDED_FOR": "5.6.7.8"}),
+            ({"HTTP_X_FORWARDED_FOR": None}),
+        ],
+    )
+    def test_pitu_auth_fail(self, header):
+        User.objects.create(username="tester", uxp_client="PITU:TEST")
+        auth_obj = PituAuth()
+
+        request = HttpRequest()
+        request.META["HTTP_UXP_CLIENT"] = "PITU:TEST"
+        request.META["HTTP_X_FORWARDED_FOR"] = "1.2.3.4"
+        request.META.update(header)
+
+        with override_settings(
+            PITU={**settings.PITU, "accepted_client_ips": ["1.2.3.4"]}
+        ):
+            authenticated_user = auth_obj.authenticate(request)
+            self.assertIsNone(authenticated_user)
 
 
 class DocumentQuerySchemaTest(ParametrizedTestCase, TestCase):
@@ -460,6 +503,68 @@ class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestC
                     "0000000002": {
                         **taxreport.to_dict(),
                         **person.to_dict(),
+                        "generated_date": date.today(),
+                    }
+                },
+                self.documentbatch1.template_version,
+            )
+            document_count_after = Document.objects.count()
+            self.assertEqual(document_count_after - document_count_before, 1)
+            document = Document.objects.order_by("-pk").first()
+            self.assertEqual(
+                response.value.message,
+                "\n".join(
+                    [
+                        f"New document (pk={document.pk}) for 0000000002",
+                        f"Document sent at {now}.",
+                    ]
+                ),
+            )
+            self.assertEqual(document.recipient_id, "0000000002")
+            self.assertEqual(document.status, DocumentStatus.SENT)
+
+    def test_create_new_dafo_fail(self):
+        now = timezone.now()
+        taxreport = self.get_taxreport("0000000002", 2026)
+        with (
+            patch.object(
+                EskatClient, "get_taxcard", return_value=taxreport
+            ) as mock_get_taxcard,
+            patch.object(
+                DafoClient,
+                "get_person",
+                side_effect=NotFoundException("Dafo", "0000000002"),
+            ) as mock_get_person,
+            patch.object(Document, "send", autospec=True) as mock_send,
+            patch.object(Template, "render") as mock_render,
+            freeze_time(now),
+        ):
+            document_count_before = Document.objects.count()
+            mock_send.side_effect = self.mock_send
+
+            temp_dir = TemporaryDirectory()
+            temp_path = Path(temp_dir.name)
+            temp_fullpath = temp_path / "test.pdf"
+            temp_fullpath.write_bytes(b"Rendered output")
+            mock_render.return_value = (temp_path, {"0000000002": temp_fullpath})
+
+            api = DocumentAPI()
+            response = api.create_single(
+                DocumentQuerySchema(
+                    recipient_id="0000000002",
+                    tax_year=2026,
+                    document_type=self.template1.type,
+                )
+            )
+            self.assertIsInstance(response, Status)
+            self.assertEqual(response.status_code, 200, response.value)
+            self.assertIsInstance(response.value, DocumentStatusSchema)
+            mock_get_taxcard.assert_called()
+            mock_get_person.assert_called()
+            mock_render.assert_called_with(
+                {
+                    "0000000002": {
+                        **taxreport.to_dict(),
                         "generated_date": date.today(),
                     }
                 },

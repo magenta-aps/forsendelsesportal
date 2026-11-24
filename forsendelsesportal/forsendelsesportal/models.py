@@ -1383,6 +1383,7 @@ class FillBatchJob(ForsJob):
             retries = 10
             while retries > 0:  # pragma: no branch
                 with limiter:
+                    FillBatchJob.logger.info("opening eskat connection")
                     try:
                         data = eskat_client.fetch(
                             id=recipient_id,
@@ -1396,6 +1397,8 @@ class FillBatchJob(ForsJob):
                     except Exception as e:
                         retries -= 1
                         latest_exception = e
+                    finally:
+                        FillBatchJob.logger.info("closing eskat connection")
         if latest_exception is not None:
             # Normally we would catch and log exception here,
             # but we run this inside the odt job, which does that for us

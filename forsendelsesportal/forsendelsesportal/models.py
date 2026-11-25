@@ -1404,6 +1404,7 @@ class FillBatchJob(ForsJob):
                         if work_dir is not None:  # pragma: no cover
                             out_file = work_dir / f"{recipient_id}.eskat"
                             out_file.write_bytes(pickle.dumps(data))
+                        latest_exception = None
                         break
                     except Exception as e:
                         FillBatchJob.logger.info(

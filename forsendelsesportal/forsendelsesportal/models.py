@@ -1378,23 +1378,11 @@ class FillBatchJob(ForsJob):
             expiry=30,
             connection=connection,
         )
-        # limiter = SyncTokenBucket(
-        #     name="eskat",
-        #     capacity=1,
-        #     refill_frequency=1,
-        #     refill_amount=1,
-        #     max_sleep=0,
-        #     connection=connection,
-        # )
 
         with EskatClient.from_settings() as eskat_client:
             retries = 10
             while retries > 0:  # pragma: no branch
                 with limiter:
-                    FillBatchJob.logger.info(
-                        f"Fetching eskat data for {recipient_id}, retries: {retries}"
-                    )
-                    FillBatchJob.logger.info("opening eskat connection")
                     try:
                         data = eskat_client.fetch(
                             id=recipient_id,
@@ -1407,13 +1395,8 @@ class FillBatchJob(ForsJob):
                         latest_exception = None
                         break
                     except Exception as e:
-                        FillBatchJob.logger.info(
-                            f"Got exception {type(e)} {str(e)} with retries {retries}"
-                        )
                         retries -= 1
                         latest_exception = e
-                    finally:
-                        FillBatchJob.logger.info("closing eskat connection")
         if latest_exception is not None:
             # Normally we would catch and log exception here,
             # but we run this inside the odt job, which does that for us

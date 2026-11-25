@@ -804,13 +804,13 @@ class DocumentCreateTest(EskatTestMixin, DafoTestMixin, DocumentTestMixin, TestC
             DocumentQuerySchema(
                 recipient_id="0000000001",
                 tax_year=2026,
-                document_type="IL",
+                document_type="TR",
             )
         )
         self.assertEqual(status.status_code, 500)
         self.assertEqual(
             status.value.message,
-            "Eskat data fetch is not implemented for document type IL",
+            "Eskat data fetch is not implemented for document type TR",
         )
 
     def test_create_new_advance_registration(self):

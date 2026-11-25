@@ -59,6 +59,7 @@ class EskatClient(DataClient):
         if type in (
             DocumentType.TAX_CARD,
             DocumentType.SECONDARY_TAX_CARD,
+            DocumentType.INFORMATION_LETTER,
             DocumentType.LANDING_TAX_CARD,
             DocumentType.FINAL_SETTLEMENT,  # TODO: skift til en anden get-metode
         ):
@@ -68,6 +69,7 @@ class EskatClient(DataClient):
         raise ValueError(
             f"type must be {DocumentType.TAX_CARD}, "
             f"{DocumentType.SECONDARY_TAX_CARD}, "
+            f"{DocumentType.INFORMATION_LETTER}, "
             f"{DocumentType.LANDING_TAX_CARD} or "
             f"{DocumentType.ADVANCE_TAX_REGISTRATION}"
         )  # pragma: no cover

@@ -12,11 +12,17 @@ from django.forms import (
 from django.forms.fields import (
     BooleanField,
     ChoiceField,
+    DateField,
     DecimalField,
     Field,
     IntegerField,
 )
-from django.forms.widgets import FileInput, HiddenInput, Select
+from django.forms.widgets import DateInput as DjangoDateInput
+from django.forms.widgets import (
+    FileInput,
+    HiddenInput,
+    Select,
+)
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
 from dynamic_forms import DynamicField, DynamicFormMixin
@@ -29,6 +35,10 @@ from forsendelsesportal.validation import validate_recipient_id
 class TemplateChoiceField(ModelChoiceField):
     def label_from_instance(self, obj: Template):
         return obj.document_type.label
+
+
+class DateInput(DjangoDateInput):
+    input_type = "date"
 
 
 class TemplateForm(ModelForm):
@@ -137,14 +147,21 @@ class BatchJobCreateForm(ModelForm):
         field_classes = {"template": TemplateChoiceField}
         widgets = {
             "template": Select(
-                attrs={"data-required-message": _("Vælg en dokumenttype fra listen")}
+                attrs={
+                    "data-required-message": _("Vælg en dokumenttype fra listen"),
+                }
             )
         }
 
     tax_year = IntegerField(
         label=_("Skatteår"),
         validators=(MinValueValidator(2025), MaxValueValidator(3000)),
-        widget=NumberInput(attrs={"data-required-message": _("Vælg et skatteår")}),
+        widget=NumberInput(
+            attrs={
+                "data-required-message": _("Vælg et skatteår"),
+                "data-use-in-preview": "true",
+            }
+        ),
     )
     recipient_ids = CharField(widget=HiddenInput)
 
@@ -155,6 +172,12 @@ class BatchJobCreateForm(ModelForm):
                 lambda id: len(id) > 0, self.cleaned_data["recipient_ids"].split(",")
             )
         )
+
+    # Felter til brugerdefinerede data
+    custom_fields = ("generated_date",)
+    generated_date = DateField(
+        widget=DateInput(attrs={"data-use-in-preview": "true"}), required=False
+    )
 
 
 class BatchJobSubmitForApproveForm(Form):

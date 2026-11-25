@@ -52,7 +52,12 @@ from forsendelsesportal.exceptions import (
     PdfRenderFailedException,
 )
 from forsendelsesportal.odt import ODTUtil
-from forsendelsesportal.util import RunningFileCounter, dict_merge
+from forsendelsesportal.util import (
+    RunningFileCounter,
+    TaggedJSONDecoder,
+    TaggedJSONEncoder,
+    dict_merge,
+)
 
 
 class DocumentType(models.TextChoices):
@@ -1022,6 +1027,12 @@ class FillBatchJob(ForsJob):
 
     complete = models.BooleanField(default=False)
 
+    extra_context = models.JSONField(
+        encoder=TaggedJSONEncoder,
+        decoder=TaggedJSONDecoder,
+        null=True,
+    )
+
     @property
     def recipient_ids(self) -> List[str]:
         return self.recipient_id_list.split(",")
@@ -1130,6 +1141,7 @@ class FillBatchJob(ForsJob):
                 "redis_odt_key": odt_key,
                 "set_key": self.set_key,
                 "connection_queue_name": fetch_queue_name,
+                "extra_context": self.extra_context,
             }
 
             """
@@ -1481,6 +1493,9 @@ class FillBatchJob(ForsJob):
                 contexts[FillBatchJob.TYPE_ESKAT],
             )
             context["generated_date"] = date.today()
+            extra_context = kwargs.get("extra_context")
+            if extra_context:
+                context.update(extra_context)
             registration_date = context.get("registration_date")
             odt_raw = connection.get(redis_odt_key)
             assert type(odt_raw) is bytes

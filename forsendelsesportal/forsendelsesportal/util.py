@@ -1,5 +1,7 @@
+import json
 import logging
 import os
+from datetime import date, datetime
 from typing import Any, Callable, Dict, List, Set
 
 from django.http import HttpResponse
@@ -64,3 +66,26 @@ class RunningFileCounter(FileSystemEventHandler):
                     f"File {event.src_path} too small ({size} < {self.min_size}). "
                     f"Not triggering callback"
                 )
+
+
+class TaggedJSONEncoder(json.JSONEncoder):
+    def default(self, obj):
+        if isinstance(obj, datetime):
+            return {"$type": "datetime", "value": obj.isoformat()}
+        if isinstance(obj, date):
+            return {"$type": "date", "value": obj.isoformat()}
+        return super().default(obj)
+
+
+class TaggedJSONDecoder(json.JSONDecoder):
+    def __init__(self, *args, **kwargs):
+        super().__init__(object_hook=self._hook, *args, **kwargs)
+
+    @staticmethod
+    def _hook(tagged_dict):
+        tag = tagged_dict.get("$type")
+        if tag == "datetime":
+            return datetime.fromisoformat(tagged_dict["value"])
+        if tag == "date":
+            return date.fromisoformat(tagged_dict["value"])
+        return tagged_dict

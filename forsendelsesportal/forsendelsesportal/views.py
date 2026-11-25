@@ -396,6 +396,11 @@ class DocumentBatchCreateView(LoginRequiredMixin, PermissionRequiredMixin, Creat
             batch=self.object,
             recipient_ids=form.recipient_id_list,
             tax_year=form.cleaned_data["tax_year"],
+            extra_context={
+                name: form.cleaned_data[name]
+                for name in form.custom_fields
+                if form.cleaned_data[name] is not None
+            },
         )
         job.save()
         # Vi oplever at selvom job.run() burde returnere hurtigt, lader det til at

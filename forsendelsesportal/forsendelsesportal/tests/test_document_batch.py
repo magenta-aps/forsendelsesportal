@@ -1,7 +1,7 @@
 import json
 import pickle
 import shutil
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path, PosixPath
 from tempfile import TemporaryDirectory
 from typing import Dict
@@ -427,6 +427,51 @@ class BatchCreateJobTest(DocumentBatchTestMixin, DafoTestMixin, TestCase):
                 Path(tmp_dir),
                 "TC",
                 connection_queue_name="odt",
+            )
+            self.assertIsInstance(result, JobResult)
+            self.assertEqual(result.completed_ids, ["0000000001"])
+            self.assertIs(type(result.job_result_data), dict)
+            self.assertEqual(result.job_result_data["recipient_id"], "0000000001")
+            self.assertIs(type(result.job_result_data["out_filename"]), PosixPath)
+            self.assertEqual(
+                result.job_result_data["out_filename"].name,
+                (Path(tmp_dir) / "0000000001.odt").name,
+            )
+            mock_render_single.assert_called()
+
+    def test_render_odt_success_extra_data(self):
+        odt_data = ODTUtil.load_to_memory(self.template1.full_path())
+        odt_key = "shared:odt:test"
+        redis_conn = get_connection("odt")
+        redis_conn.set(odt_key, pickle.dumps(odt_data), ex=60 * 60)
+
+        with (
+            TemporaryDirectory() as tmp_dir,
+            patch(
+                "forsendelsesportal.models.get_current_job", return_value=MagicMock()
+            ),
+            patch.object(ODTUtil, "render_single") as mock_render_single,
+        ):
+            eskat_file = Path(tmp_dir) / "0000000001.eskat"
+            eskat_file.write_bytes(pickle.dumps({"foo": "bar"}))
+
+            dafo_file = Path(tmp_dir) / "0000000001.dafo"
+            dafo_file.write_bytes(pickle.dumps({"foo": "bar"}))
+
+            self.job.extra_context = {"generated_date": date(2026, 1, 1)}
+            self.job.save()
+            self.job.refresh_from_db()
+
+            result = self.job.render_odt(
+                1,
+                1,
+                "0000000001",
+                2026,
+                odt_key,
+                Path(tmp_dir),
+                "TC",
+                connection_queue_name="odt",
+                extra_context=self.job.extra_context,
             )
             self.assertIsInstance(result, JobResult)
             self.assertEqual(result.completed_ids, ["0000000001"])

@@ -83,6 +83,9 @@ for (let element of document.querySelectorAll("[data-required-message]")) {
 }
 
 
+const data_fields = document.querySelectorAll("[data-use-in-preview='true']");
+
+
 function createListItem(value) {
     let line_display = document.createElement("button");
     line_display.setAttribute("type", "button");
@@ -91,18 +94,25 @@ function createListItem(value) {
     line_display.textContent = value;
     line_display.addEventListener("click", function() {
         const template_id = template_input.value;
-        const tax_year = tax_year_input.value;
-        let id = this.getAttribute("data-id");
-        currently_selected_value = id;
+        currently_selected_value = this.getAttribute("data-id");
         for (let child of this.parentElement.children) {
             child.classList.remove("active");
         }
         this.classList.add("active");
 
-        if (template_id && tax_year) {
+        const values = {};
+        let allRequiredPresent = true;
+        for (let input of data_fields) {
+            if (input.required && !input.value) {
+                allRequiredPresent = false;
+            }
+            values[input.name] = input.value;
+        }
+
+        if (template_id && allRequiredPresent) {
             let url = renderer_base.replace("0", template_id);
-            url += `?recipient_id=${id}&tax_year=${tax_year}`;
-            renderer.src = url;
+            url += "?" + new URLSearchParams(values).toString();
+            renderer.src = url.toString();
             renderer.classList.add("d-none");
             renderer_placeholder.classList.add("d-none");
             renderer_loading.classList.remove("d-none");

@@ -1,11 +1,19 @@
+import json
 import os
+from datetime import date, datetime
 from pathlib import Path
 from unittest import TestCase
 
 from django.http import HttpResponseRedirect
 from watchdog.observers import Observer
 
-from forsendelsesportal.util import ResponseThen, RunningFileCounter, dict_merge
+from forsendelsesportal.util import (
+    ResponseThen,
+    RunningFileCounter,
+    TaggedJSONDecoder,
+    TaggedJSONEncoder,
+    dict_merge,
+)
 
 
 class UtilTest(TestCase):
@@ -190,3 +198,53 @@ class RunningFileCounterTest(TestCase):
             for file in work_dir.iterdir():
                 file.unlink()
             work_dir.rmdir()
+
+
+class TaggedJSONEncoderTest(TestCase):
+    def test_encode_date(self):
+        self.assertEqual(
+            json.dumps({"foo": date(2026, 1, 2)}, cls=TaggedJSONEncoder),
+            '{"foo": {"$type": "date", "value": "2026-01-02"}}',
+        )
+
+    def test_encode_datetime(self):
+        self.assertEqual(
+            json.dumps({"foo": datetime(2026, 1, 2, 3, 4, 5)}, cls=TaggedJSONEncoder),
+            '{"foo": {"$type": "datetime", "value": "2026-01-02T03:04:05"}}',
+        )
+
+    def test_encode_string(self):
+        self.assertEqual(
+            json.dumps({"foo": "2026-01-02"}, cls=TaggedJSONEncoder),
+            '{"foo": "2026-01-02"}',
+        )
+
+    def test_encode_unencodeable(self):
+        with self.assertRaises(TypeError):
+            json.dumps({"foo": self}, cls=TaggedJSONEncoder)
+
+
+class TaggedJSONDecoderTest(TestCase):
+    def test_decode_date(self):
+        self.assertEqual(
+            json.loads(
+                '{"foo": {"$type": "date", "value": "2026-01-02"}}',
+                cls=TaggedJSONDecoder,
+            ),
+            {"foo": date(2026, 1, 2)},
+        )
+
+    def test_decode_datetime(self):
+        self.assertEqual(
+            json.loads(
+                '{"foo": {"$type": "datetime", "value": "2026-01-02T03:04:05"}}',
+                cls=TaggedJSONDecoder,
+            ),
+            {"foo": datetime(2026, 1, 2, 3, 4, 5)},
+        )
+
+    def test_decode_string(self):
+        self.assertEqual(
+            json.loads('{"foo": "2026-01-02"}', cls=TaggedJSONDecoder),
+            {"foo": "2026-01-02"},
+        )

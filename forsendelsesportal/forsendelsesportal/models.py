@@ -1374,8 +1374,8 @@ class FillBatchJob(ForsJob):
         limiter = SyncSemaphore(
             name="eskat",
             capacity=1,
-            max_sleep=30,
-            expiry=30,
+            max_sleep=300,
+            expiry=300,
             connection=connection,
         )
 

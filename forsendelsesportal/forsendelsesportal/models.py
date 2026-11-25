@@ -25,7 +25,7 @@ from django.db.models import Max, QuerySet
 from django.db.models.enums import TextChoices
 from django.utils.translation import gettext_lazy as _
 from django_rq import get_connection
-from limiters import SyncTokenBucket
+from limiters import SyncSemaphore
 from login.models import User, UserQuerySet
 from redis import Redis
 from rq.job import Dependency, Job, get_current_job
@@ -1371,21 +1371,21 @@ class FillBatchJob(ForsJob):
 
         connection: Redis = get_connection(connection_queue_name)
         FillBatchJob.check_has_run(connection)
-        # limiter = SyncSemaphore(
-        #     name="eskat",
-        #     capacity=1,
-        #     max_sleep=30,
-        #     expiry=30,
-        #     connection=connection,
-        # )
-        limiter = SyncTokenBucket(
+        limiter = SyncSemaphore(
             name="eskat",
             capacity=1,
-            refill_frequency=1,
-            refill_amount=1,
-            max_sleep=0,
+            max_sleep=30,
+            expiry=30,
             connection=connection,
         )
+        # limiter = SyncTokenBucket(
+        #     name="eskat",
+        #     capacity=1,
+        #     refill_frequency=1,
+        #     refill_amount=1,
+        #     max_sleep=0,
+        #     connection=connection,
+        # )
 
         with EskatClient.from_settings() as eskat_client:
             retries = 10

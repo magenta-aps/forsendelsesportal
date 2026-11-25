@@ -1374,8 +1374,8 @@ class FillBatchJob(ForsJob):
         limiter = SyncSemaphore(
             name="eskat",
             capacity=1,
-            max_sleep=30,
-            expiry=30,
+            max_sleep=300,
+            expiry=300,
             connection=connection,
         )
 
@@ -1392,6 +1392,7 @@ class FillBatchJob(ForsJob):
                         if work_dir is not None:  # pragma: no cover
                             out_file = work_dir / f"{recipient_id}.eskat"
                             out_file.write_bytes(pickle.dumps(data))
+                        latest_exception = None
                         break
                     except Exception as e:
                         retries -= 1

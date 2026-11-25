@@ -25,7 +25,7 @@ from django.db.models import Max, QuerySet
 from django.db.models.enums import TextChoices
 from django.utils.translation import gettext_lazy as _
 from django_rq import get_connection
-from limiters import SyncSemaphore
+from limiters import SyncTokenBucket
 from login.models import User, UserQuerySet
 from redis import Redis
 from rq.job import Dependency, Job, get_current_job
@@ -1371,11 +1371,19 @@ class FillBatchJob(ForsJob):
 
         connection: Redis = get_connection(connection_queue_name)
         FillBatchJob.check_has_run(connection)
-        limiter = SyncSemaphore(
+        # limiter = SyncSemaphore(
+        #     name="eskat",
+        #     capacity=1,
+        #     max_sleep=30,
+        #     expiry=30,
+        #     connection=connection,
+        # )
+        limiter = SyncTokenBucket(
             name="eskat",
             capacity=1,
-            max_sleep=30,
-            expiry=30,
+            refill_frequency=1,
+            refill_amount=1,
+            max_sleep=0,
             connection=connection,
         )
 
@@ -1383,6 +1391,9 @@ class FillBatchJob(ForsJob):
             retries = 10
             while retries > 0:  # pragma: no branch
                 with limiter:
+                    FillBatchJob.logger.info(
+                        f"Fetching eskat data for {recipient_id}, retries: {retries}"
+                    )
                     FillBatchJob.logger.info("opening eskat connection")
                     try:
                         data = eskat_client.fetch(
@@ -1395,6 +1406,9 @@ class FillBatchJob(ForsJob):
                             out_file.write_bytes(pickle.dumps(data))
                         break
                     except Exception as e:
+                        FillBatchJob.logger.info(
+                            f"Got exception {type(e)} {str(e)} with retries {retries}"
+                        )
                         retries -= 1
                         latest_exception = e
                     finally:

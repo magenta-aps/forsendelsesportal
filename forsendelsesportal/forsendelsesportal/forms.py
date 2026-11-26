@@ -106,6 +106,8 @@ class TemplateRenderForm(DynamicFormMixin, Form):
                     required=True,
                     widget=Select(choices=((cpr, cpr) for cpr in cpr_choices)),
                 )
+            elif field_name == "generated_date":
+                form_field = DateField(required=False)
             elif field_type == float:
                 form_field = DecimalField(step_size=0.01, required=False)
             else:

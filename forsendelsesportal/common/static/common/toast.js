@@ -10,3 +10,10 @@ const toast = (() => {
         bootstrap.Toast.getOrCreateInstance(toast).show();
     };
 })();
+
+const toast_messages = document.getElementById("toast-messages");
+if (toast_messages) {
+    for (let child of toast_messages.children) {
+        toast("", child.textContent);
+    }
+}

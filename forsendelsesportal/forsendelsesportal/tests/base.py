@@ -3,6 +3,7 @@ import os
 from io import BytesIO
 from pathlib import Path
 from typing import Any, Dict, Tuple
+from unittest.mock import MagicMock
 
 from channels.auth import AuthMiddlewareStack
 from channels.routing import URLRouter
@@ -227,6 +228,8 @@ class ViewTestMixin:
             data = {}
         request = self.request_factory.post(path, data)
         request.user = user
+        if not hasattr(request, "_messages"):
+            request._messages = MagicMock()
         view = self.view_class()
         view.setup(request, **params)
         try:

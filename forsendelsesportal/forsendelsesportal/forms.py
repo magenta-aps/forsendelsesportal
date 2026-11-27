@@ -182,9 +182,15 @@ class BatchJobCreateForm(ModelForm):
     )
 
 
-class BatchJobSubmitForApproveForm(Form):
+class DocumentBatchSubmitForApproveForm(Form):
     revoke = BooleanField(required=False)
 
 
-class BatchJobApproveForm(Form):
+class DocumentBatchApproveForm(Form):
     revoke = BooleanField(required=False)
+
+
+class DocumentBatchEboksTitleForm(ModelForm):
+    class Meta:
+        model = DocumentBatch
+        fields = ["eboks_title"]

@@ -314,6 +314,14 @@ msgid "Eboks-afsendelse"
 msgstr ""
 
 #: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Indtast titel til eboks-besked"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
+msgid "Mangler en eboks-titel"
+msgstr ""
+
+#: forsendelsesportal/templates/forsendelsesportal/documentbatch/detail.html
 msgid "Alle"
 msgstr ""
 

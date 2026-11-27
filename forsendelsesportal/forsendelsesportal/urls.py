@@ -10,6 +10,7 @@ from forsendelsesportal.views import (
     DocumentBatchCreateView,
     DocumentBatchDetailView,
     DocumentBatchEboksSendView,
+    DocumentBatchEboksTitleView,
     DocumentBatchIdMapView,
     DocumentBatchListView,
     DocumentBatchSubmitForApprovalView,
@@ -96,6 +97,11 @@ urlpatterns: List[URLResolver | URLPattern] = [
         "documentbatch/<int:pk>/approve",
         DocumentBatchApprovalView.as_view(),
         name="batch_approve",
+    ),
+    path(
+        "documentbatch/<int:pk>/title",
+        DocumentBatchEboksTitleView.as_view(),
+        name="batch_title",
     ),
     path(
         "document/<int:pk>",

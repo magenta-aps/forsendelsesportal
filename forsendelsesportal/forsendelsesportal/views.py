@@ -277,9 +277,11 @@ class TemplateRenderOutputView(
             tax_year = opt_int(self.request.GET.get("tax_year"))
             if recipient_id is not None and tax_year is not None:
                 data = fetch_multiple(recipient_id, tax_year, self.object.type)
+                for key, value in context["form"].cleaned_data.items():
+                    if value not in ("", None):
+                        data[key] = value
             else:
                 data = context["form"].cleaned_data
-
             temp_dir, pdf_path_map = self.object.render(
                 {"default": data}, version=version
             )

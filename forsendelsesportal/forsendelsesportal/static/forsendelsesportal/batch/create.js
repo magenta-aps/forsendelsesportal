@@ -100,7 +100,7 @@ function createListItem(value) {
         }
         this.classList.add("active");
 
-        const values = {};
+        const values = {"recipient_id": currently_selected_value};
         let allRequiredPresent = true;
         for (let input of data_fields) {
             if (input.required && !input.value) {

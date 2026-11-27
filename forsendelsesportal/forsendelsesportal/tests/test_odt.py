@@ -29,6 +29,7 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
             "smart": True,
             "country_code": "GL",
             "amount": Decimal("1234.56"),
+            "generated_date": date.today(),
         }
 
     @parametrize("op", [("==",), ("EQ",)])
@@ -350,6 +351,7 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
                     "smart": True,
                     "country_code": "GL",
                     "amount": Decimal("1234.56"),
+                    "generated_date": date.today(),
                 },
                 "test2": {
                     "cpr": "0000000002",
@@ -357,6 +359,7 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
                     "smart": False,
                     "country_code": "DK",
                     "amount": Decimal("1234.56"),
+                    "generated_date": date.today(),
                 },
             },
         )
@@ -564,7 +567,13 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
             )
         self.assertEqual(
             ODTUtil.get_fields(self.resources_dir / "templates" / "template.odt"),
-            {"cpr": str, "name": str, "amount": float, "smart": str},
+            {
+                "cpr": str,
+                "name": str,
+                "amount": float,
+                "smart": str,
+                "generated_date": str,
+            },
         )
 
     def test_get_all_operands(self):

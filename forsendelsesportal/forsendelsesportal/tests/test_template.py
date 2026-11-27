@@ -312,7 +312,7 @@ class TemplateRenderFormViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
         response.render()
         soup = BeautifulSoup(response.content, "html.parser")
         pdf_iframe = soup.find(id="pdf-iframe")
-        self.assertIsNotNone(pdf_iframe)
+        self.assertIsNotNone(pdf_iframe, response.content)
         self.assertEqual(
             pdf_iframe.attrs["src"],
             reverse("forsendelsesportal:template_render", kwargs=params)
@@ -331,7 +331,7 @@ class TemplateRenderFormViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
         response.render()
         soup = BeautifulSoup(response.content, "html.parser")
         pdf_iframe = soup.find(id="pdf-iframe")
-        self.assertIsNotNone(pdf_iframe)
+        self.assertIsNotNone(pdf_iframe, response.content)
         self.assertEqual(
             pdf_iframe.attrs["src"],
             reverse("forsendelsesportal:template_render", kwargs=params)
@@ -368,6 +368,7 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
                         "amount": Decimal("100"),
                         "cpr": "0000000001",
                         "smart": "",
+                        "generated_date": None,
                     }
                 },
                 version=None,
@@ -400,7 +401,7 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
             view, response = self.request_get(
                 self.admin_user,
                 reverse("forsendelsesportal:template_render", kwargs=params)
-                + "?tax_year=2026&recipient_id=0000000001",
+                + "?tax_year=2026&recipient_id=0000000001&amount=7890.00",
                 kwargs=params,
             )
             self.assertEqual(type(response), FileResponse)
@@ -412,7 +413,7 @@ class TemplateRenderOutputViewTest(ViewTestMixin, TemplateTestMixin, TestCase):
                         "name": "Tester",
                         "smart": True,
                         "country_code": "GL",
-                        "amount": Decimal("1234.56"),
+                        "amount": Decimal("7890.00"),
                         "generated_date": date.today(),
                     }
                 },

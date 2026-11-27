@@ -62,10 +62,7 @@ class Command(BaseCommand):
             *self.get_permissions(
                 (
                     DocumentBatch,
-                    (
-                        "view",
-                        "create_from_link",
-                    ),
+                    ("view", "create_from_link", "change"),
                 ),
                 (
                     Document,
@@ -83,7 +80,7 @@ class Command(BaseCommand):
         self.set_group_permissions(
             readonly_group,
             *self.get_permissions(
-                (DocumentBatch, ("approve", "view")),
+                (DocumentBatch, ("approve", "view", "change")),
             ),
         )
 
@@ -102,7 +99,7 @@ class Command(BaseCommand):
         self.set_group_permissions(
             readonly_group,
             *self.get_permissions(
-                (DocumentBatch, ("list", "view", "add", "submit", "send")),
+                (DocumentBatch, ("list", "view", "add", "submit", "send", "change")),
                 (Document, ("view",)),
             ),
         )

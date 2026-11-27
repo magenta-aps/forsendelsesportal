@@ -399,6 +399,37 @@ eboks_button.addEventListener("click", function() {
 });
 
 
+// Title update
+const eboks_title_field = document.getElementById("eboks-title");
+eboks_title_field.addEventListener("change", () => {
+    const data = new FormData();
+    data.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value);
+    data.append("eboks_title", eboks_title_field.value);
+    eboks_title_field.classList.remove("is-invalid");
+    if (eboks_title_field.value) {
+        title_popover.disable();
+    } else {
+        title_popover.enable();
+    }
+    fetch(eboks_title_field.getAttribute("data-url"), {
+        "method": "POST",
+        "body": data
+    })
+});
+title_popover = new bootstrap.Popover(
+    eboks_title_field,
+    {
+        trigger: "hover",
+        content: eboks_title_field.getAttribute("data-required-message"),
+    }
+)
+title_popover.toggleEnabled(!eboks_title_field.value);
+if (eboks_title_field.value) {
+    title_popover.disable();
+} else {
+    title_popover.enable();
+}
+
 
 // Approval flow
 const send_modal = new bootstrap.Modal('#eboks-confirm');
@@ -438,15 +469,20 @@ const postSubmit = (level, revoke) => {
     });
 }
 const postApproval = (level, revoke) => {
-    const data = new FormData();
-    data.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value);
-    if (revoke) {
-        data.append("revoke", "1");
+    if (!revoke && !eboks_title_field.value) {
+        eboks_title_field.classList.add("is-invalid");
+    } else {
+        eboks_title_field.toggleAttribute("readonly", !revoke);
+        const data = new FormData();
+        data.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value);
+        if (revoke) {
+            data.append("revoke", "1");
+        }
+        fetch(approve_url, {
+            "method": "POST",
+            "body": data
+        });
     }
-    fetch(approve_url, {
-        "method": "POST",
-        "body": data
-    });
 }
 
 

@@ -17,8 +17,10 @@ from django.http import JsonResponse
 from django.test import override_settings
 from django.urls import reverse
 from django_rq.connection_utils import get_connection
+from login.models import User
 from redis import Redis
 from rq import SimpleWorker
+from unittest_parametrize import ParametrizedTestCase, parametrize
 
 from forsendelsesportal.clients import DafoClient, EskatClient
 from forsendelsesportal.exceptions import (
@@ -52,6 +54,7 @@ from forsendelsesportal.views import (
     DocumentBatchCreateView,
     DocumentBatchDetailView,
     DocumentBatchEboksSendView,
+    DocumentBatchEboksTitleView,
     DocumentBatchIdMapView,
     DocumentBatchListView,
     DocumentBatchSubmitForApprovalView,
@@ -1266,3 +1269,55 @@ class DocumentBatchApprovalFlowTest(DocumentTestMixin, ViewTestMixin, TestCase):
         )
         self.documentbatch1.refresh_from_db()
         self.assertIsNone(self.documentbatch1.approved_by_id)
+
+
+class DocumentBatchEboksTitleViewTest(
+    DocumentTestMixin, ViewTestMixin, ParametrizedTestCase, TestCase
+):
+    view_class = DocumentBatchEboksTitleView
+
+    def view_post(self, user, data):
+        params = {"pk": self.documentbatch1.pk}
+        return self.request_post(
+            user,
+            reverse("forsendelsesportal:batch_title", kwargs=params),
+            data,
+            **params,
+        )
+
+    def test_update(self):
+        view, response = self.view_post(self.admin_user, {"eboks_title": "TestTitle"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b'{"message": "Title updated"}')
+        self.documentbatch1.refresh_from_db()
+        self.assertEqual(self.documentbatch1.eboks_title, "TestTitle")
+
+    @parametrize(
+        "username",
+        [
+            ("admin",),
+            ("caseworker",),
+            ("approver",),
+            ("sender",),
+        ],
+    )
+    def test_has_access(self, username):
+        view, response = self.view_post(
+            User.objects.get(username=username), {"eboks_title": "TestTitle"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b'{"message": "Title updated"}')
+
+    @parametrize(
+        "username",
+        [
+            ("reader",),
+            ("editor",),
+        ],
+    )
+    def test_has_no_access(self, username):
+        view, response = self.view_post(
+            User.objects.get(username=username), {"eboks_title": "TestTitle"}
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.content, b"")

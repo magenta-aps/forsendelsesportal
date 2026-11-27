@@ -269,6 +269,7 @@ class DocumentBatch(models.Model):
         on_delete=models.SET_NULL,
         related_name="approves",
     )
+    eboks_title = models.CharField(max_length=60, null=False, default="")
 
     def create_documents(
         self,
@@ -770,7 +771,7 @@ class EboksMessage(EboksMessageType, models.Model):
 
     @property
     def title(self):
-        return self.document.eboks_title
+        return self.document.batch.eboks_title or self.document.eboks_title
 
     @property
     def pdf_data(self):

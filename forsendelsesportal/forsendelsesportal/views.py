@@ -48,9 +48,10 @@ from forsendelsesportal.exceptions import (
 from forsendelsesportal.filters import DocumentBatchFilter, DocumentFilter
 from forsendelsesportal.forms import (
     ActionForm,
-    BatchJobApproveForm,
     BatchJobCreateForm,
-    BatchJobSubmitForApproveForm,
+    DocumentBatchApproveForm,
+    DocumentBatchEboksTitleForm,
+    DocumentBatchSubmitForApproveForm,
     DocumentCreateSingleForm,
     TemplateCreateForm,
     TemplateForm,
@@ -559,7 +560,7 @@ class DocumentBatchSubmitForApprovalView(
     SingleObjectMixin, PermissionRequiredMixin, BaseFormView
 ):
     model = DocumentBatch
-    form_class = BatchJobSubmitForApproveForm
+    form_class = DocumentBatchSubmitForApproveForm
     permission_required = [
         "forsendelsesportal.submit_documentbatch",
     ]
@@ -592,7 +593,7 @@ class DocumentBatchApprovalView(
     SingleObjectMixin, PermissionRequiredMixin, BaseFormView
 ):
     model = DocumentBatch
-    form_class = BatchJobApproveForm
+    form_class = DocumentBatchApproveForm
     permission_required = [
         "forsendelsesportal.approve_documentbatch",
     ]
@@ -621,6 +622,20 @@ class DocumentBatchApprovalView(
             return JsonResponse({"message": e.message}, status=409)
         except CannotRevokeException as e:
             return JsonResponse({"message": e.message})
+
+
+class DocumentBatchEboksTitleView(PermissionRequiredMixin, UpdateView):
+    model = DocumentBatch
+    form_class = DocumentBatchEboksTitleForm
+    permission_required = [
+        "forsendelsesportal.change_documentbatch",
+    ]
+    # TODO: Begræns så nogle brugere kun kan opdatere deres egne
+
+    def form_valid(self, form):
+        """If the form is valid, save the associated model."""
+        self.object = form.save()
+        return JsonResponse({"message": "Title updated"})
 
 
 ################################################################################

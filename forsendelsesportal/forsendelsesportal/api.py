@@ -64,10 +64,12 @@ class PituAuth(AuthBase):
         uxp_client = request.headers.get("Uxp-Client")
         # Traefik skal udfylde denne header med data fra
         # det indkommende klientcertifikat
+        client_cert = request.headers.get("X-Forwarded-Tls-Client-Cert")
         client_cert_info = request.headers.get("X-Forwarded-Tls-Client-Cert-Info")
         # Traefik skal udfylde denne med klientens IP-adresse
         client_ip = request.headers.get("X-Forwarded-For")
         print(f"uxp_client: {uxp_client}")
+        print(f"client_cert: {client_cert}")
         print(f"client_cert_info: {client_cert_info}")
         print(f"client_ip: {client_ip}")
 

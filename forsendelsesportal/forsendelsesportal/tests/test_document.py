@@ -4,15 +4,18 @@ from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 from urllib.parse import urlencode
 
 from django.conf import settings
+from django.contrib import messages
+from django.contrib.messages import INFO
 from django.core.exceptions import ValidationError
 from django.core.files.base import File
 from django.http import FileResponse, HttpResponseBadRequest
 from django.template.response import TemplateResponse
 from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
 from unittest_parametrize import ParametrizedTestCase, parametrize
 
 from forsendelsesportal.clients.dafo import DafoClient
@@ -512,6 +515,7 @@ class DocumentSendViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
         with (
             patch("forsendelsesportal.views.logger.info") as mock_log,
             patch.object(Document, "send") as mock_send,
+            patch.object(messages, "add_message") as mock_add_message,
         ):
             view, response = self.view_post(self.admin_user)
             self.assertEqual(response.status_code, 302)
@@ -520,6 +524,9 @@ class DocumentSendViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
                 f"User 'admin' requested document {self.document1.pk} to be sent"
             )
             mock_send.assert_called()
+            mock_add_message.assert_called_with(
+                ANY, INFO, _("Dokumentet blev sendt"), fail_silently=True
+            )
 
     def test_send_fail(self):
         with (

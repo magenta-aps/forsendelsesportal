@@ -458,6 +458,10 @@ msgstr ""
 msgid "Udfyld formularen for at se en renderet skabelon"
 msgstr ""
 
+#: forsendelsesportal/tests/test_document.py forsendelsesportal/views.py
+msgid "Dokumentet blev sendt"
+msgstr ""
+
 #: forsendelsesportal/views.py
 msgid "Brevfletning"
 msgstr ""

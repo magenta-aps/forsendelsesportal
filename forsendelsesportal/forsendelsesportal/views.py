@@ -7,7 +7,9 @@ from typing import Any
 
 from common.views import show_error
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
+from django.contrib.messages import INFO
 from django.core.files.base import File
 from django.db.models import Count, F, Func, OuterRef, Subquery, Window
 from django.db.models.functions import DenseRank
@@ -714,6 +716,9 @@ class DocumentSendView(
         )
         try:
             document.send()
+            messages.add_message(
+                self.request, INFO, _("Dokumentet blev sendt"), fail_silently=True
+            )
         except MessageException as e:
             return show_error(self.request, e.message, e.__class__.__name__)
         return redirect(form.cleaned_data["success_url"])

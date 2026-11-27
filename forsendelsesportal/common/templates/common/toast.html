@@ -10,4 +10,12 @@
     <div class="toast-body"></div>
 </div>
 
+{% if messages %}
+<ul id="toast-messages" class="d-none">
+    {% for message in messages %}
+    <li>{{ message }}</li>
+    {% endfor %}
+</ul>
+{% endif %}
+
 <script nonce="{{request.csp_nonce}}" src="{% static 'common/toast.js' %}"></script>

@@ -559,6 +559,14 @@ class Document(models.Model):
                 contexts={self.recipient_id: context},
                 version=batch.template_version,
             )
+            new_version = (
+                Document.get_newest_version_number(
+                    self.recipient_id,
+                    self.tax_year,
+                    template.id,
+                )
+                + 1
+            )
 
             try:
                 pdf_path: Path = pdf_mapping[self.recipient_id]
@@ -569,7 +577,7 @@ class Document(models.Model):
                     self.tax_year,
                     new_eskat_registration_date,
                     pdf_path,
-                    self.version + 1,
+                    new_version,
                 )
                 return new_document, True
             finally:
@@ -578,6 +586,17 @@ class Document(models.Model):
                 pdf_out_dir.rmdir()
         else:
             return self, False
+
+    @staticmethod
+    def get_newest_version_number(recipient_id, tax_year, template_id) -> int:
+        return (
+            Document.objects.filter(
+                recipient_id=recipient_id,
+                tax_year=tax_year,
+                batch__template_id=template_id,
+            ).aggregate(m=Max("version"))["m"]
+            or 0
+        )
 
     @staticmethod
     def create(
@@ -603,14 +622,14 @@ class Document(models.Model):
         )
 
         if version is None:
-            newest_version = Document.objects.filter(
-                recipient_id=recipient_id,
-                tax_year=tax_year,
-                batch__template_id=template_id,
-            ).aggregate(m=Max("version"))["m"]
-            if newest_version is None:
-                newest_version = 0
-            version = newest_version + 1
+            version = (
+                Document.get_newest_version_number(
+                    recipient_id,
+                    tax_year,
+                    template_id,
+                )
+                + 1
+            )
 
         new_document = Document(
             status=DocumentStatus.GENERATED,

@@ -15,7 +15,8 @@ from login.models import User
 from ninja import Field, Query, Schema, Status
 from ninja.security import APIKeyHeader
 from ninja.security.base import AuthBase
-from ninja_extra import api_controller, permissions, route
+from ninja_extra import ControllerBase, api_controller, permissions, route
+from ninja_extra.permissions import BasePermission, IsAuthenticated
 from ninja_jwt.authentication import JWTAuth
 from pydantic import AfterValidator
 
@@ -111,6 +112,20 @@ class PituAuth(AuthBase):
 def get_auth_methods():
     """This function defines the authentication methods available for this API."""
     return JWTAuth(), APIKeyAuth(), PituAuth()
+
+
+class AddDocument(BasePermission):
+    def has_permission(
+        self, request: HttpRequest, controller: "ControllerBase"
+    ) -> bool:
+        return request.user.has_perm("forsendelsesportal.add_document")
+
+
+class ViewDocument(BasePermission):
+    def has_permission(
+        self, request: HttpRequest, controller: "ControllerBase"
+    ) -> bool:
+        return request.user.has_perm("forsendelsesportal.view_document")
 
 
 def validate_recipient_id(value: str) -> str:
@@ -301,6 +316,7 @@ class DocumentAPI:
         url_name="document_get",
         auth=get_auth_methods(),
         openapi_extra=pdf_response_spec,
+        permissions=[IsAuthenticated, ViewDocument],
     )
     def get(self, query: Query[DocumentQuerySchema]):
         document = self.get_document(query)
@@ -326,6 +342,7 @@ class DocumentAPI:
             409: DocumentStatusSchema,
             500: DocumentStatusSchema,
         },
+        permissions=[IsAuthenticated, AddDocument],
     )
     def create_single(
         self, payload: DocumentQuerySchema

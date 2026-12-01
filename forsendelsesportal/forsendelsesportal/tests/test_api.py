@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
+from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
 from django.http import HttpRequest
 from django.http.response import FileResponse, Http404
@@ -19,11 +20,13 @@ from ninja import Status
 from unittest_parametrize import ParametrizedTestCase, parametrize
 
 from forsendelsesportal.api import (
+    AddDocument,
     APIKeyAuth,
     DocumentAPI,
     DocumentQuerySchema,
     DocumentStatusSchema,
     PituAuth,
+    ViewDocument,
 )
 from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eskat import EskatClient
@@ -67,7 +70,10 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, ParametrizedTestCase, TestCase
         self.assertEqual(authenticated_user, user)
 
     def test_get_with_api_key(self):
-        User.objects.create(username="tester", api_key_hash=make_password("test1234"))
+        user: User = User.objects.create(
+            username="tester", api_key_hash=make_password("test1234")
+        )
+        user.user_permissions.add(Permission.objects.get(codename="view_document"))
         url = "/api/document?" + urlencode(
             {
                 "recipient_id": self.document1.recipient_id,
@@ -114,6 +120,7 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, ParametrizedTestCase, TestCase
         user = User.objects.create(username="tester")
         user.set_password("test1234")
         user.save()
+        user.user_permissions.add(Permission.objects.get(codename="view_document"))
         url = "/api/document?" + urlencode(
             {
                 "recipient_id": self.document1.recipient_id,
@@ -272,6 +279,36 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, ParametrizedTestCase, TestCase
         ):
             authenticated_user = auth_obj.authenticate(request)
             self.assertIsNone(authenticated_user)
+
+    def test_add_document_fail(self):
+        user = User.objects.create(username="tester")
+        permission_checker = AddDocument()
+        request = HttpRequest()
+        request.user = user
+        self.assertFalse(permission_checker.has_permission(request, None))
+
+    def test_add_document_success(self):
+        user = User.objects.create(username="tester")
+        permission_checker = AddDocument()
+        user.user_permissions.add(Permission.objects.get(codename="add_document"))
+        request = HttpRequest()
+        request.user = user
+        self.assertTrue(permission_checker.has_permission(request, None))
+
+    def test_view_document_fail(self):
+        user = User.objects.create(username="tester")
+        permission_checker = ViewDocument()
+        request = HttpRequest()
+        request.user = user
+        self.assertFalse(permission_checker.has_permission(request, None))
+
+    def test_view_document_success(self):
+        user = User.objects.create(username="tester")
+        permission_checker = ViewDocument()
+        user.user_permissions.add(Permission.objects.get(codename="view_document"))
+        request = HttpRequest()
+        request.user = user
+        self.assertTrue(permission_checker.has_permission(request, None))
 
 
 class DocumentQuerySchemaTest(ParametrizedTestCase, TestCase):

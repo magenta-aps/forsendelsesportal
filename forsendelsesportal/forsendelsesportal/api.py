@@ -212,7 +212,7 @@ class DocumentAPI:
                 batch__template__type=payload.document_type,
                 recipient_id=payload.recipient_id,
             )
-            .order_by("-version")
+            .order_by("-version", "-pk")
             .first()
         )
 

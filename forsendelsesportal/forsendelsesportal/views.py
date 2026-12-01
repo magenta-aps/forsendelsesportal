@@ -749,7 +749,7 @@ class DocumentCreateSingleView(
                     tax_year=tax_year,
                     batch__template__type=template_type,
                 )
-                .order_by("-eskat_registration_date")
+                .order_by("-eskat_registration_date", "-pk")
                 .first()
             )
             if existing_document is not None:

@@ -1,6 +1,7 @@
 import logging
 import re
 from datetime import date
+from pathlib import Path
 from typing import Annotated, Any, Dict, Tuple
 
 from django.conf import settings
@@ -40,6 +41,19 @@ from forsendelsesportal.validation import (
 recipient_id_pattern = re.compile(r"^\d{8}(?:\d{2})?$")
 logger = logging.getLogger(__name__)
 
+ACCEPTED_CLIENT_CERT = (
+    (
+        Path(settings.PITU.get("accepted_client_cert"))  # type: ignore[misc]
+        .read_text()
+        .replace("-----BEGIN CERTIFICATE-----", "")
+        .replace("-----END CERTIFICATE-----", "")
+        .replace("\n", "")
+        .strip()
+    )
+    if settings.PITU.get("accepted_client_cert")  # type: ignore[misc]
+    else None
+)
+
 
 class APIKeyAuth(APIKeyHeader):
     param_name = "X-API-Key"
@@ -54,7 +68,7 @@ class APIKeyAuth(APIKeyHeader):
 
 
 class PituAuth(AuthBase):
-    openapi_type: str = "header"
+    openapi_type: str = "mutualTLS"
 
     def __call__(self, request: HttpRequest) -> Any | None:
         return self.authenticate(request)
@@ -65,13 +79,9 @@ class PituAuth(AuthBase):
         # Traefik skal udfylde denne header med data fra
         # det indkommende klientcertifikat
         client_cert = request.headers.get("X-Forwarded-Tls-Client-Cert")
-        client_cert_info = request.headers.get("X-Forwarded-Tls-Client-Cert-Info")
+        # client_cert_info = request.headers.get("X-Forwarded-Tls-Client-Cert-Info")
         # Traefik skal udfylde denne med klientens IP-adresse
         client_ip = request.headers.get("X-Forwarded-For")
-        print(f"uxp_client: {uxp_client}")
-        print(f"client_cert: {client_cert}")
-        print(f"client_cert_info: {client_cert_info}")
-        print(f"client_ip: {client_ip}")
 
         if uxp_client is None:
             return None
@@ -84,6 +94,10 @@ class PituAuth(AuthBase):
             logger.info(
                 f"Incoming request from IP {client_ip} that is not in whitelist"
             )
+            return None
+
+        if client_cert != ACCEPTED_CLIENT_CERT:
+            logger.info("Incoming request with incorrect certificate")
             return None
 
         try:

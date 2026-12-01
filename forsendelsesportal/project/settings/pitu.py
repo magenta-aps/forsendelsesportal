@@ -17,4 +17,5 @@ PITU = {
     "healthcheck_cvr": os.environ.get("PITU_HEALTH_CHECK_CVR", "12345678"),
     # settings for incoming requests
     "accepted_client_ips": os.environ.get("PITU_ACCEPTED_CLIENT_IPS", "").split(","),
+    "accepted_client_cert": os.environ.get("PITU_ACCEPTED_CLIENT_CERT", ""),
 }

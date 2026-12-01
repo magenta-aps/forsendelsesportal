@@ -212,12 +212,24 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, ParametrizedTestCase, TestCase
         user = User.objects.create(username="tester", uxp_client="PITU:TEST")
         auth_obj = PituAuth()
 
+        accepted_cert = (
+            (self.resources_dir / "dummy_cert.crt")
+            .read_text()
+            .replace("-----BEGIN CERTIFICATE-----", "")
+            .replace("-----END CERTIFICATE-----", "")
+            .strip()
+        )
+
         request = HttpRequest()
         request.META["HTTP_UXP_CLIENT"] = "PITU:TEST"
         request.META["HTTP_X_FORWARDED_FOR"] = "1.2.3.4"
+        request.META["HTTP_X_FORWARDED_TLS_CLIENT_CERT"] = accepted_cert
 
-        with override_settings(
-            PITU={**settings.PITU, "accepted_client_ips": ["1.2.3.4"]}
+        with (
+            override_settings(
+                PITU={**settings.PITU, "accepted_client_ips": ["1.2.3.4"]}
+            ),
+            patch("forsendelsesportal.api.ACCEPTED_CLIENT_CERT", accepted_cert),
         ):
             authenticated_user = auth_obj.authenticate(request)
             self.assertIsNotNone(authenticated_user)
@@ -230,19 +242,33 @@ class AuthTest(DocumentTestMixin, EskatTestMixin, ParametrizedTestCase, TestCase
             ({"HTTP_UXP_CLIENT": None},),
             ({"HTTP_X_FORWARDED_FOR": "5.6.7.8"}),
             ({"HTTP_X_FORWARDED_FOR": None}),
+            ({"HTTP_X_FORWARDED_TLS_CLIENT_CERT": "Some dummy string"}),
+            ({"HTTP_X_FORWARDED_TLS_CLIENT_CERT": None}),
         ],
     )
     def test_pitu_auth_fail(self, header):
         User.objects.create(username="tester", uxp_client="PITU:TEST")
         auth_obj = PituAuth()
 
+        accepted_cert = (
+            (self.resources_dir / "dummy_cert.crt")
+            .read_text()
+            .replace("-----BEGIN CERTIFICATE-----", "")
+            .replace("-----END CERTIFICATE-----", "")
+            .strip()
+        )
+
         request = HttpRequest()
         request.META["HTTP_UXP_CLIENT"] = "PITU:TEST"
         request.META["HTTP_X_FORWARDED_FOR"] = "1.2.3.4"
+        request.META["HTTP_X_FORWARDED_TLS_CLIENT_CERT"] = accepted_cert
         request.META.update(header)
 
-        with override_settings(
-            PITU={**settings.PITU, "accepted_client_ips": ["1.2.3.4"]}
+        with (
+            override_settings(
+                PITU={**settings.PITU, "accepted_client_ips": ["1.2.3.4"]}
+            ),
+            patch("forsendelsesportal.api.ACCEPTED_CLIENT_CERT", accepted_cert),
         ):
             authenticated_user = auth_obj.authenticate(request)
             self.assertIsNone(authenticated_user)

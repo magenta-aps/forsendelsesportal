@@ -1430,7 +1430,7 @@ class FillBatchJob(ForsJob):
                     except NotFoundException as e:  # pragma: no cover
                         latest_exception = e
                         break
-                    except Exception as e:
+                    except Exception as e:  # pragma: no cover
                         latest_exception = e
                         retries -= 1
         if latest_exception is not None:

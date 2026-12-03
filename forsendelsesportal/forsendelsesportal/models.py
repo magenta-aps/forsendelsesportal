@@ -1400,7 +1400,7 @@ class FillBatchJob(ForsJob):
         **kwargs,
     ) -> JobResult:
         data = None
-        latest_exception = None
+        latest_exception: Exception | None = None
 
         connection: Redis = get_connection(connection_queue_name)
         FillBatchJob.check_has_run(connection)

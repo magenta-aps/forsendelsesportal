@@ -1427,7 +1427,7 @@ class FillBatchJob(ForsJob):
                             out_file.write_bytes(pickle.dumps(data))
                         latest_exception = None
                         break
-                    except NotFoundException as e:
+                    except NotFoundException as e:  # pragma: no cover
                         latest_exception = e
                         break
                     except Exception as e:

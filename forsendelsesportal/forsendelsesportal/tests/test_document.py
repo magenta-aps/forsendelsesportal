@@ -234,6 +234,29 @@ class DocumentModelTest(DocumentTestMixin, TestCase):
             self.assertEqual(document.version, self.document1.version + 1)
             self.assertEqual(document.recipient_id, self.document1.recipient_id)
 
+    def test_delete(self):
+        root = Path(settings.MEDIA_ROOT)
+        tmp_file = root / "test2.pdf"
+        tmp_file.write_bytes(b"testtest")
+        try:
+            self.document1.set_document(tmp_file)
+            self.document1.save()
+            self.assertEqual(self.document1.history.count(), 2)
+            qs = self.document1.history.all()
+            path0 = root / self.document1.document.path
+            path1 = root / qs[0].document
+            path2 = root / qs[1].document
+            self.assertEqual(path0, path1)
+            self.assertTrue(path1.is_file())
+            self.assertTrue(path2.is_file())
+            self.assertTrue(path0.is_file())
+            self.document1.delete()
+            self.assertFalse(path1.is_file())
+            self.assertFalse(path2.is_file())
+            self.assertFalse(path0.is_file())
+        finally:
+            tmp_file.unlink()
+
 
 class DocumentListTest(ViewTestMixin, DocumentTestMixin, TestCase):
     view_class = DocumentListView

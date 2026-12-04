@@ -19,6 +19,7 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from dataclass_wizard import DataclassWizard
 from django.conf import settings
+from django.core.exceptions import MultipleObjectsReturned
 from django.core.files.base import File
 from django.db import models
 from django.db.models import Max, QuerySet
@@ -1687,6 +1688,18 @@ class FillBatchJob(ForsJob):
                         version=None,
                         is_error=is_error,
                     )
+                except MultipleObjectsReturned:  # pragma: no cover
+                    qs = Document.objects.filter(
+                        batch=batch_pk,
+                        recipient_id=recipient_id,
+                        tax_year=tax_year,
+                    ).order_by("pk")
+                    document = qs[0]
+                    document.set_document(file_path)
+                    document.eskat_registration_date = registration_date
+                    document.save(update_fields=("document", "eskat_registration_date"))
+                    for d in qs[1:]:
+                        d.delete()
 
                 ForsJob.change_status(
                     current,

@@ -49,6 +49,7 @@ from forsendelsesportal.exceptions import (
     EboksSendingFailed,
     InputDataMissingException,
     MessageException,
+    NotFoundException,
     PdfRenderFailedException,
 )
 from forsendelsesportal.odt import ODTUtil
@@ -1399,15 +1400,15 @@ class FillBatchJob(ForsJob):
         **kwargs,
     ) -> JobResult:
         data = None
-        latest_exception = None
+        latest_exception: Exception | None = None
 
         connection: Redis = get_connection(connection_queue_name)
         FillBatchJob.check_has_run(connection)
         limiter = SyncSemaphore(
             name="eskat",
-            capacity=1,
-            max_sleep=300,
-            expiry=300,
+            capacity=2,
+            max_sleep=36000,
+            expiry=36000,
             connection=connection,
         )
 
@@ -1426,9 +1427,12 @@ class FillBatchJob(ForsJob):
                             out_file.write_bytes(pickle.dumps(data))
                         latest_exception = None
                         break
-                    except Exception as e:
-                        retries -= 1
+                    except NotFoundException as e:  # pragma: no cover
                         latest_exception = e
+                        break
+                    except Exception as e:  # pragma: no cover
+                        latest_exception = e
+                        retries -= 1
         if latest_exception is not None:
             # Normally we would catch and log exception here,
             # but we run this inside the odt job, which does that for us

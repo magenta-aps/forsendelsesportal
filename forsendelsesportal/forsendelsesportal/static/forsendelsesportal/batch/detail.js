@@ -128,9 +128,6 @@ function setProgress(job_type, pending, completed, failed) {
             job_progress_state.elements.counter["total"].textContent = total;
         }
         job_progress_state.elements.tooltip.setContent({".tooltip-inner": `${failed} fejlede, ${completed} gennemført, ud af ${total}`});
-        if (failed > 0) {
-            job_progress_state.elements.bar.classList.add("bg-danger");
-        }
     }
 }
 

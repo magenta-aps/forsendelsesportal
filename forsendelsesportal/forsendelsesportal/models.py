@@ -1649,79 +1649,87 @@ class FillBatchJob(ForsJob):
             observer = Observer()
 
             def callback(file_path_raw: str, count: int):
-                file_path = Path(file_path_raw)
-
-                if count >= expected_count:
-                    FillBatchJob.logger.info(
-                        f"monitor_pdf saw {count} files "
-                        f"(expected {expected_count}). Stopping."
-                    )
-                    observer.stop()
-                recipient_id: str = file_path.stem
-
-                eskat_file = work_dir / f"{recipient_id}.eskat"
-                if eskat_file.is_file():
-                    eskat_data = pickle.loads(eskat_file.read_bytes())
-                    registration_date = eskat_data["registration_date"]
-                else:
-                    registration_date = None
-
-                is_error = file_path.suffix == ".error"
-
                 try:
-                    document: Document = Document.objects.get(
-                        batch=batch_pk,
-                        recipient_id=recipient_id,
-                        tax_year=tax_year,
-                    )
-                    document.set_document(file_path)
-                    document.eskat_registration_date = registration_date
-                    document.save(update_fields=("document", "eskat_registration_date"))
-                except Document.DoesNotExist:
-                    document = Document.create(
-                        batch=batch_pk,
-                        template=template_pk,
-                        recipient_id=recipient_id,
-                        tax_year=tax_year,
-                        eskat_registration_date=registration_date,
-                        file_path=file_path,
-                        version=None,
-                        is_error=is_error,
-                    )
-                except MultipleObjectsReturned:  # pragma: no cover
-                    qs = Document.objects.filter(
-                        batch=batch_pk,
-                        recipient_id=recipient_id,
-                        tax_year=tax_year,
-                    ).order_by("pk")
-                    document = qs[0]
-                    document.set_document(file_path)
-                    document.eskat_registration_date = registration_date
-                    document.save(update_fields=("document", "eskat_registration_date"))
-                    for d in qs[1:]:
-                        d.delete()
+                    file_path = Path(file_path_raw)
 
-                ForsJob.change_status(
-                    current,
-                    connection,
-                    FillBatchJob,
-                    JobResult(
-                        job_result_data={recipient_id: document.pk},
-                        completed_ids=[recipient_id] if not is_error else [],
-                        failed_ids=[recipient_id] if is_error else [],
-                    ),
-                )
-                document_count: int = (
-                    Document.objects.filter(batch_id=batch_pk)
-                    .distinct("recipient_id")
-                    .count()
-                )
-                if document_count >= expected_count:
-                    FillBatchJob.logger.info(
-                        f"monitor_pdf saw {document_count} documents "
-                        f"(expected {expected_count}). Stopping."
+                    if count >= expected_count:
+                        FillBatchJob.logger.info(
+                            f"monitor_pdf saw {count} files "
+                            f"(expected {expected_count}). Stopping."
+                        )
+                        observer.stop()
+                    recipient_id: str = file_path.stem
+
+                    eskat_file = work_dir / f"{recipient_id}.eskat"
+                    if eskat_file.is_file():
+                        eskat_data = pickle.loads(eskat_file.read_bytes())
+                        registration_date = eskat_data["registration_date"]
+                    else:
+                        registration_date = None
+
+                    is_error = file_path.suffix == ".error"
+
+                    try:
+                        document: Document = Document.objects.get(
+                            batch=batch_pk,
+                            recipient_id=recipient_id,
+                            tax_year=tax_year,
+                        )
+                        document.set_document(file_path)
+                        document.eskat_registration_date = registration_date
+                        document.save(
+                            update_fields=("document", "eskat_registration_date")
+                        )
+                    except Document.DoesNotExist:
+                        document = Document.create(
+                            batch=batch_pk,
+                            template=template_pk,
+                            recipient_id=recipient_id,
+                            tax_year=tax_year,
+                            eskat_registration_date=registration_date,
+                            file_path=file_path,
+                            version=None,
+                            is_error=is_error,
+                        )
+                    except MultipleObjectsReturned:  # pragma: no cover
+                        qs = Document.objects.filter(
+                            batch=batch_pk,
+                            recipient_id=recipient_id,
+                            tax_year=tax_year,
+                        ).order_by("pk")
+                        document = qs[0]
+                        document.set_document(file_path)
+                        document.eskat_registration_date = registration_date
+                        document.save(
+                            update_fields=("document", "eskat_registration_date")
+                        )
+                        for d in qs[1:]:
+                            d.delete()
+
+                    ForsJob.change_status(
+                        current,
+                        connection,
+                        FillBatchJob,
+                        JobResult(
+                            job_result_data={recipient_id: document.pk},
+                            completed_ids=[recipient_id] if not is_error else [],
+                            failed_ids=[recipient_id] if is_error else [],
+                        ),
                     )
-                    observer.stop()
+                    document_count: int = (
+                        Document.objects.filter(batch_id=batch_pk)
+                        .distinct("recipient_id")
+                        .count()
+                    )
+                    if document_count >= expected_count:
+                        FillBatchJob.logger.info(
+                            f"monitor_pdf saw {document_count} documents "
+                            f"(expected {expected_count}). Stopping."
+                        )
+                        observer.stop()
+                except Exception as e:
+                    FillBatchJob.logger.exception(e)
+                    pass
 
             counter = RunningFileCounter([".pdf", ".error"], 1, callback)
             observer.schedule(

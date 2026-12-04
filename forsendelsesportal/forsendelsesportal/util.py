@@ -5,7 +5,7 @@ from datetime import date, datetime
 from typing import Any, Callable, Dict, List, Set
 
 from django.http import HttpResponse
-from watchdog.events import FileSystemEventHandler
+from watchdog.events import FileClosedEvent, FileSystemEventHandler
 
 
 def omit(item: Dict[str, Any], *keys: str) -> Dict[str, Any]:
@@ -54,16 +54,17 @@ class RunningFileCounter(FileSystemEventHandler):
         self.callback = callback
         self.seen_paths: Set[str] = set()
 
-    def on_closed(self, event):
-        if any([event.src_path.endswith(suffix) for suffix in self.suffixes]):
+    def on_closed(self, event: FileClosedEvent):
+        src_path = str(event.src_path)
+        if any([src_path.endswith(suffix) for suffix in self.suffixes]):
             size = os.path.getsize(event.src_path)
             if size >= self.min_size:
-                if event.src_path not in self.seen_paths:
-                    self.seen_paths.add(event.src_path)
-                self.callback(event.src_path, len(self.seen_paths))
+                if src_path not in self.seen_paths:
+                    self.seen_paths.add(src_path)
+                self.callback(src_path, len(self.seen_paths))
             else:
                 self.logger.info(
-                    f"File {event.src_path} too small ({size} < {self.min_size}). "
+                    f"File {src_path} too small ({size} < {self.min_size}). "
                     f"Not triggering callback"
                 )
 

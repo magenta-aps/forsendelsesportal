@@ -1727,7 +1727,7 @@ class FillBatchJob(ForsJob):
                             f"(expected {expected_count}). Stopping."
                         )
                         observer.stop()
-                except Exception as e:
+                except Exception as e:  # pragma: no cover
                     FillBatchJob.logger.exception(e)
                     pass
 

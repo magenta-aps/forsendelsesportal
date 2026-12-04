@@ -983,7 +983,7 @@ class ForsJob(models.Model):
         assert ForsJob.channel_layer is not None
         try:
             async_to_sync(ForsJob.channel_layer.group_send)(f"batch_{batch_pk}", data)
-        except Exception:
+        except Exception:  # pragma: no cover
             # Do not let an exception here trip up the rest of the code
             pass
 

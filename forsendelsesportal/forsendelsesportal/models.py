@@ -981,7 +981,11 @@ class ForsJob(models.Model):
             data["failed_ids"] = result.failed_ids
 
         assert ForsJob.channel_layer is not None
-        async_to_sync(ForsJob.channel_layer.group_send)(f"batch_{batch_pk}", data)
+        try:
+            async_to_sync(ForsJob.channel_layer.group_send)(f"batch_{batch_pk}", data)
+        except Exception:
+            # Do not let an exception here trip up the rest of the code
+            pass
 
         if db_store_progress:
             job_class.objects.filter(pk=job_pk).update(progress_data=job_progress_count)
@@ -1640,7 +1644,7 @@ class FillBatchJob(ForsJob):
                 if count >= expected_count:
                     FillBatchJob.logger.info(
                         f"monitor_pdf saw {count} files "
-                        f"(expected {expected_count}. Stopping."
+                        f"(expected {expected_count}). Stopping."
                     )
                     observer.stop()
                 recipient_id: str = file_path.stem
@@ -1694,7 +1698,7 @@ class FillBatchJob(ForsJob):
                 if document_count >= expected_count:
                     FillBatchJob.logger.info(
                         f"monitor_pdf saw {document_count} documents "
-                        f"(expected {expected_count}. Stopping."
+                        f"(expected {expected_count}). Stopping."
                     )
                     observer.stop()
 

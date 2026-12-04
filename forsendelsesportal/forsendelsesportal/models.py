@@ -750,6 +750,16 @@ class Document(models.Model):
             batch__template=self.template,
         ).order_by("version")
 
+    def delete(self, *args, **kwargs):
+        root = Path(settings.MEDIA_ROOT)
+        files = set(
+            [root / self.document.path]
+            + [root / hist.document for hist in self.history.all()]
+        )
+        for file in files:
+            file.unlink()
+        super().delete(*args, **kwargs)
+
 
 class EboksMessage(EboksMessageType, models.Model):
     class Meta:

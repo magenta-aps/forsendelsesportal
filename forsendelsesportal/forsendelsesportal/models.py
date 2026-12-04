@@ -1746,7 +1746,7 @@ class FillBatchJob(ForsJob):
             FillBatchJob.logger.info("monitor_pdf joined callback")
         except Exception as e:  # pragma: no cover
             FillBatchJob.logger.exception(e)
-            raise
+            pass
         finally:
             FillBatchJob.logger.info("monitor_pdf ended")
 

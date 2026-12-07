@@ -539,6 +539,7 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
         odt_path_map = {"Lars": rendered_odt}
         specified_out_dir = Path(TemporaryDirectory().name)
         with patch.object(subprocess, "run") as subprocess_mock:
+            subprocess_mock.return_value.returncode = 0
             out_dir, pdf_path_map = ODTUtil.to_pdf(odt_path_map, specified_out_dir)
             subprocess_mock.assert_called_with(
                 [

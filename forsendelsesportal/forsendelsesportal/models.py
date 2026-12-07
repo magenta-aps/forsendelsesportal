@@ -22,7 +22,7 @@ from django.conf import settings
 from django.core.exceptions import MultipleObjectsReturned
 from django.core.files.base import File
 from django.db import models
-from django.db.models import Max, QuerySet
+from django.db.models import Max, Min, QuerySet
 from django.db.models.enums import TextChoices
 from django.utils.translation import gettext_lazy as _
 from django_rq import get_connection
@@ -419,6 +419,10 @@ class DocumentBatch(models.Model):
             f"batch_{self.pk}",
             {"type": "model.message", "flow": self.flow},
         )
+
+    @property
+    def first_created(self) -> datetime:
+        return self.history.aggregate(min_date=Min("history_date"))["min_date"]
 
     def __str__(self):
         return f"DocumentBatch {self.pk} ({DocumentType(self.template.type).label})"

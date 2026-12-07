@@ -762,7 +762,8 @@ class Document(models.Model):
             + [root / hist.document for hist in self.history.all()]
         )
         for file in files:
-            file.unlink()
+            if file.is_file():
+                file.unlink()
         super().delete(*args, **kwargs)
 
 

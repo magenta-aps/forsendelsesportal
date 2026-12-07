@@ -236,26 +236,35 @@ class DocumentModelTest(DocumentTestMixin, TestCase):
 
     def test_delete(self):
         root = Path(settings.MEDIA_ROOT)
-        tmp_file = root / "test2.pdf"
-        tmp_file.write_bytes(b"testtest")
+        tmp_file1 = root / "test1.pdf"
+        tmp_file1.write_bytes(b"testtest")
+        tmp_file2 = root / "test2.pdf"
+        tmp_file2.write_bytes(b"testtest")
         try:
-            self.document1.set_document(tmp_file)
+            self.document1.set_document(tmp_file1)
             self.document1.save()
-            self.assertEqual(self.document1.history.count(), 2)
+            self.document1.set_document(tmp_file2)
+            self.document1.save()
+            self.assertEqual(self.document1.history.count(), 3)
             qs = self.document1.history.all()
             path0 = root / self.document1.document.path
             path1 = root / qs[0].document
             path2 = root / qs[1].document
+            path3 = root / qs[2].document
             self.assertEqual(path0, path1)
+            path3.unlink()
             self.assertTrue(path1.is_file())
             self.assertTrue(path2.is_file())
+            self.assertFalse(path3.is_file())
             self.assertTrue(path0.is_file())
             self.document1.delete()
             self.assertFalse(path1.is_file())
             self.assertFalse(path2.is_file())
+            self.assertFalse(path3.is_file())
             self.assertFalse(path0.is_file())
         finally:
-            tmp_file.unlink()
+            tmp_file1.unlink()
+            tmp_file2.unlink()
 
 
 class DocumentListTest(ViewTestMixin, DocumentTestMixin, TestCase):

@@ -1620,11 +1620,15 @@ class FillBatchJob(ForsJob):
                     document_pk_map[recipient_id] = new_document.pk
 
                     completed_ids.append(recipient_id)
+                else:
+                    print(f"pdf path {pdf_path} does not exist")
             for id in completed_ids:
                 if id in odt_paths:  # pragma: no branch
+                    print(f"found pdf for {id}, removing from list")
                     del odt_paths[id]
 
         for recipient_id in odt_paths.keys():
+            print(f"{recipient_id} remains in list")
             # We tried 5 times and still no pdf
             exception = PdfRenderFailedException(
                 f"Failed to render PDF for recipient id {recipient_id}"

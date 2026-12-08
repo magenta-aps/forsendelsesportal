@@ -1,4 +1,5 @@
 import os.path
+import shutil
 import subprocess
 import zipfile
 from datetime import date
@@ -6,7 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import List, Tuple
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from lxml import etree
 from unittest_parametrize import ParametrizedTestCase, parametrize
@@ -536,30 +537,87 @@ class ODTUtilTest(ParametrizedTestCase, TestCase):
 
     def test_to_pdf(self):
         rendered_odt = self.resources_dir / "templates" / "template.rendered.odt"
-        odt_path_map = {"Lars": rendered_odt}
+        rendered_pdf = self.resources_dir / "templates" / "template.rendered.pdf"
+        odt_path_map = {"template.rendered": rendered_odt}
         specified_out_dir = Path(TemporaryDirectory().name)
-        with patch.object(subprocess, "run") as subprocess_mock:
-            subprocess_mock.return_value.returncode = 0
-            out_dir, pdf_path_map = ODTUtil.to_pdf(odt_path_map, specified_out_dir)
-            subprocess_mock.assert_called_with(
-                [
-                    "libreoffice",
-                    "--headless",
-                    "--convert-to",
-                    "pdf:writer_pdf_Export:"
-                    '{"SelectPdfVersion":{"type":"long","value":"3"}}',
-                    "--outdir",
-                    str(out_dir),
-                    *[str(path) for path in odt_path_map.values()],
-                    "2>&1",
-                ],
-                capture_output=True,
-            )
-            self.assertEqual(
-                pdf_path_map,
-                {"Lars": out_dir / "template.rendered.pdf"},
-            )
-            self.assertEqual(out_dir, specified_out_dir)
+        specified_out_dir.mkdir(exist_ok=True)
+        try:
+            with patch.object(subprocess, "run") as subprocess_mock:
+                subprocess_mock.return_value.returncode = 0
+
+                def run(*args, **kwargs):
+                    pdf_file = specified_out_dir / "template.rendered.pdf"
+                    pdf_file.touch()
+                    shutil.copy(rendered_pdf, pdf_file)
+                    returnvalue = MagicMock()
+                    returnvalue.returncode = 0
+                    return returnvalue
+
+                subprocess_mock.side_effect = run
+                out_dir, pdf_path_map = ODTUtil.to_pdf(odt_path_map, specified_out_dir)
+                subprocess_mock.assert_called_with(
+                    [
+                        "libreoffice",
+                        "--headless",
+                        "--convert-to",
+                        "pdf:writer_pdf_Export:"
+                        '{"SelectPdfVersion":{"type":"long","value":"3"}}',
+                        "--outdir",
+                        str(out_dir),
+                        *[str(path) for path in odt_path_map.values()],
+                        "2>&1",
+                    ],
+                    capture_output=True,
+                )
+                self.assertEqual(
+                    pdf_path_map,
+                    {"template.rendered": out_dir / "template.rendered.pdf"},
+                )
+                self.assertEqual(out_dir, specified_out_dir)
+        finally:
+            if specified_out_dir.is_dir():
+                for file in specified_out_dir.iterdir():
+                    file.unlink()
+                specified_out_dir.rmdir()
+
+    def test_to_pdf_fail(self):
+        rendered_odt = self.resources_dir / "templates" / "template.rendered.odt"
+        odt_path_map = {"template.rendered": rendered_odt}
+        specified_out_dir = Path(TemporaryDirectory().name)
+        specified_out_dir.mkdir(exist_ok=True)
+        try:
+            with patch.object(subprocess, "run") as subprocess_mock:
+                subprocess_mock.return_value.returncode = 0
+
+                def run(*args, **kwargs):
+                    returnvalue = MagicMock()
+                    returnvalue.returncode = 0
+                    return returnvalue
+
+                subprocess_mock.side_effect = run
+                out_dir, pdf_path_map = ODTUtil.to_pdf(odt_path_map, specified_out_dir)
+                subprocess_mock.assert_called_with(
+                    [
+                        "libreoffice",
+                        "--headless",
+                        "--convert-to",
+                        "pdf:writer_pdf_Export:"
+                        '{"SelectPdfVersion":{"type":"long","value":"3"}}',
+                        "--outdir",
+                        str(out_dir),
+                        *[str(path) for path in odt_path_map.values()],
+                        "2>&1",
+                    ],
+                    capture_output=True,
+                )
+                self.assertEqual(
+                    pdf_path_map,
+                    {},
+                )
+                self.assertEqual(out_dir, specified_out_dir)
+        finally:
+            if specified_out_dir.is_dir():
+                specified_out_dir.rmdir()
 
     def test_get_fields(self):
         with self.assertRaises(IncorrectODTException):

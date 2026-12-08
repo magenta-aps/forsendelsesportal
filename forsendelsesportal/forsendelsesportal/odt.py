@@ -6,7 +6,6 @@ from copy import deepcopy
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
-from subprocess import CompletedProcess
 from tempfile import TemporaryDirectory
 from typing import Any, Dict, List, Tuple
 
@@ -427,9 +426,12 @@ class ODTUtil:
                 TemporaryDirectory(dir=settings.MEDIA_ROOT, delete=False).name
             )
         retries = 5
-        while retries > 0:  # pragma: no branch
+
+        odt_paths = {path for path in odt_path_map.values() if path.exists()}
+        pdf_path_map: Dict[str, Path] = {}
+        while retries > 0 and len(odt_paths) > 0:  # pragma: no branch
             retries -= 1
-            process: CompletedProcess = subprocess.run(
+            subprocess.run(
                 [
                     "libreoffice",
                     "--headless",
@@ -437,18 +439,20 @@ class ODTUtil:
                     f"pdf:writer_pdf_Export:{ODTUtil.pdf_spec}",
                     "--outdir",
                     str(out_dir),
-                    *[str(path) for path in odt_path_map.values() if path.exists()],
+                    *[str(path) for path in odt_paths],
                     "2>&1",
                 ],
                 capture_output=True,
             )
-            if process.returncode == 0:  # pragma: no branch
-                break
+            # Man kan tilsyneladende ikke stole på at
+            # LibreOffice har konverteret alt når returkoden er 0,
+            # så tjek i stedet om filerne faktisk er der
+            for odt_path in list(odt_paths):
+                pdf_path = out_dir / (odt_path.stem + ".pdf")
+                if pdf_path.is_file() and pdf_path.stat().st_size:
+                    odt_paths.remove(odt_path)
+                    pdf_path_map[pdf_path.stem] = pdf_path
 
-        pdf_path_map: Dict[str, Path] = {}
-        for key, odt_path in odt_path_map.items():
-            pdf_path = out_dir / (odt_path.name.rsplit(".", 1)[0] + ".pdf")
-            pdf_path_map[key] = pdf_path
         return out_dir, pdf_path_map
 
     @staticmethod

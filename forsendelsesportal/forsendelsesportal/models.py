@@ -399,17 +399,19 @@ class DocumentBatch(models.Model):
     def flow(self):
         return {
             "generating": self.generating,
-            "can_submit_for_approval": [user.pk for user in self.submitters],
+            "can_submit_for_approval": list(
+                self.submitters.values_list("pk", flat=True)
+            ),
             "can_revoke_submit_for_approval": (
                 [self.submitted_by_id] if self.submitted_by_id else []
             ),
             "submitted_for_approval": self.submitted_by_id is not None,
-            "can_approve": [user.pk for user in self.approvers],
+            "can_approve": list(self.approvers.values_list("pk", flat=True)),
             "can_revoke_approval": (
                 [self.approved_by_id] if self.approved_by_id else []
             ),
             "approved": self.approved_by_id is not None,
-            "can_send": [user.pk for user in self.senders],
+            "can_send": list(self.senders.values_list("pk", flat=True)),
             "sending": self.sending,
             "sent": self.sent,
         }

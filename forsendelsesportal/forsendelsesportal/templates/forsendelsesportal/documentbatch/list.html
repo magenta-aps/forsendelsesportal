@@ -10,8 +10,11 @@
 {% endblock %}
 
 {% block content %}
+{% if user|has_permissions:"forsendelsesportal.add_documentbatch" %}
 <a href="{% url 'forsendelsesportal:batch_create' %}" class="btn btn-primary">{% translate "Opret ny" %}</a>
 <hr/>
+{% endif %}
+
 {% if filter %}
 <form action="" method="get" class="form form-inline mb-3">
     {% bootstrap_form filter.form %}

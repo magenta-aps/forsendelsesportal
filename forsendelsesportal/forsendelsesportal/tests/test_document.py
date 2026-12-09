@@ -274,7 +274,7 @@ class DocumentListTest(ViewTestMixin, DocumentTestMixin, TestCase):
         view, response = self.request_get(
             self.reader_user, reverse("forsendelsesportal:document_list")
         )
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 200)
 
     def test_access_caseworker(self):
         view, response = self.request_get(

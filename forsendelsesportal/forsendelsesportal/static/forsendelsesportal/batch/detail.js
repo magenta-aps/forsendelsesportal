@@ -398,33 +398,35 @@ eboks_button.addEventListener("click", function() {
 
 // Title update
 const eboks_title_field = document.getElementById("eboks-title");
-eboks_title_field.addEventListener("change", () => {
-    const data = new FormData();
-    data.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value);
-    data.append("eboks_title", eboks_title_field.value);
-    eboks_title_field.classList.remove("is-invalid");
+if (eboks_title_field) {
+    eboks_title_field.addEventListener("change", () => {
+        const data = new FormData();
+        data.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value);
+        data.append("eboks_title", eboks_title_field.value);
+        eboks_title_field.classList.remove("is-invalid");
+        if (eboks_title_field.value) {
+            title_popover.disable();
+        } else {
+            title_popover.enable();
+        }
+        fetch(eboks_title_field.getAttribute("data-url"), {
+            "method": "POST",
+            "body": data
+        })
+    });
+    title_popover = new bootstrap.Popover(
+        eboks_title_field,
+        {
+            trigger: "hover",
+            content: eboks_title_field.getAttribute("data-required-message"),
+        }
+    )
+    title_popover.toggleEnabled(!eboks_title_field.value);
     if (eboks_title_field.value) {
         title_popover.disable();
     } else {
         title_popover.enable();
     }
-    fetch(eboks_title_field.getAttribute("data-url"), {
-        "method": "POST",
-        "body": data
-    })
-});
-title_popover = new bootstrap.Popover(
-    eboks_title_field,
-    {
-        trigger: "hover",
-        content: eboks_title_field.getAttribute("data-required-message"),
-    }
-)
-title_popover.toggleEnabled(!eboks_title_field.value);
-if (eboks_title_field.value) {
-    title_popover.disable();
-} else {
-    title_popover.enable();
 }
 
 
@@ -483,58 +485,58 @@ const postApproval = (level, revoke) => {
 }
 
 
+if (back_button) {
+    const backHandler = () => {
+        back_button.setAttribute("disabled", "disabled");
+        switch (back_action) {
+            case "revoke_approve":
+                postApproval("approve", true);
+                break;
 
-const backHandler = () => {
-    back_button.setAttribute("disabled", "disabled");
-    switch (back_action) {
-        case "revoke_approve":
-            postApproval("approve", true);
-            break;
-
-        case "revoke_submit":
-            postSubmit("submit_for_approval", true);
-            break;
+            case "revoke_submit":
+                postSubmit("submit_for_approval", true);
+                break;
+        }
     }
+    back_button.addEventListener("click", backHandler);
+    back_popover = new bootstrap.Popover(
+        back_button,
+        {
+            trigger: "hover",
+            content: "",
+            title: "Tilbage",
+        }
+    )
+    back_popover.disable();
 }
-back_button.addEventListener("click", backHandler);
-back_popover = new bootstrap.Popover(
-    back_button,
-    {
-        trigger: "hover",
-        content: "",
-        title: "Tilbage",
+
+if (forward_button) {
+    const forwardHandler = () => {
+        switch (forward_action) {
+            case "send":
+                send_modal.show();
+                break;
+
+            case "approve":
+                postApproval("approve", false);
+                break;
+
+            case "submit":
+                postSubmit("submit_for_approval", false);
+                break;
+        }
     }
-)
-back_popover.disable();
-
-
-
-const forwardHandler = () => {
-    switch (forward_action) {
-        case "send":
-            send_modal.show();
-            break;
-
-        case "approve":
-            postApproval("approve", false);
-            break;
-
-        case "submit":
-            postSubmit("submit_for_approval", false);
-            break;
-    }
+    forward_button.addEventListener("click", forwardHandler);
+    forward_popover = new bootstrap.Popover(
+        forward_button,
+        {
+            trigger: "hover",
+            content: "",
+            title: "Frem",
+        }
+    )
+    forward_popover.disable();
 }
-forward_button.addEventListener("click", forwardHandler);
-forward_popover = new bootstrap.Popover(
-    forward_button,
-    {
-        trigger: "hover",
-        content: "",
-        title: "Frem",
-    }
-)
-forward_popover.disable();
-
 
 
 function hide_action_buttons() {
@@ -556,20 +558,21 @@ function updateFlow(flow) {
     const can_send = flow.can_send.indexOf(user_pk) !== -1
     let back_button_text = null;
     let forward_button_text = null;
+    let status_display_text;
     forward_action = null;
     back_action = null;
 
     if (flow.sent) {
-        status_display.innerText = gettext("Afsendt");
+        status_display_text = gettext("Afsendt");
         hide_action_buttons();
 
     } else if (flow.sending) {
 
-        status_display.innerText = gettext("Afsender");
+        status_display_text = gettext("Afsender");
         hide_action_buttons();
 
     } else if (flow.approved) {
-        status_display.innerText = gettext("Klar til afsendelse");
+        status_display_text = gettext("Klar til afsendelse");
         if (can_send) {
             forward_action = "send";
             forward_button_text = gettext("Begynd afsendelse");
@@ -584,7 +587,7 @@ function updateFlow(flow) {
 
 
     } else if (flow.submitted_for_approval) {
-        status_display.innerText = gettext("Afventer godkendelse");
+        status_display_text = gettext("Afventer godkendelse");
         if (can_approve) {
             forward_action = "approve";
             forward_button_text = gettext("Godkend");
@@ -599,10 +602,10 @@ function updateFlow(flow) {
 
 
     } else if (flow.generating) {
-        status_display.innerText = gettext("Opretter");
+        status_display_text = gettext("Opretter");
 
     } else {
-        status_display.innerText = gettext("Afventer anmodning om godkendelse");
+        status_display_text = gettext("Afventer anmodning om godkendelse");
         if (can_submit) {
             forward_action = "submit";
             forward_button_text = gettext("Anmod om godkendelse");
@@ -613,39 +616,45 @@ function updateFlow(flow) {
             }
         }
     }
-
-    back_button.toggleAttribute("disabled", back_action === null);
-    forward_button.toggleAttribute("disabled", forward_action === null);
-
-    if (status_popover) {
-        status_popover.dispose();
-        status_popover = null;
+    if (back_button) {
+        back_button.toggleAttribute("disabled", back_action === null);
     }
-    if (popover_source) {
-        status_popover = new bootstrap.Popover(
-            status_display,
-            {
-                trigger: "hover",
-                title: popover_source.getAttribute("data-title"),
-                html: true,
-                content: popover_source
-            }
-        )
+    if (forward_button) {
+        forward_button.toggleAttribute("disabled", forward_action === null);
     }
-
-
-    if (back_button_text) {
-        back_popover.enable();
-        back_popover.setContent({".popover-body":back_button_text});
-    } else {
-        back_popover.disable();
+    if (status_display) {
+        status_display.innerText = status_display_text;
+        if (status_popover) {
+            status_popover.dispose();
+            status_popover = null;
+        }
+        if (popover_source) {
+            status_popover = new bootstrap.Popover(
+                status_display,
+                {
+                    trigger: "hover",
+                    title: popover_source.getAttribute("data-title"),
+                    html: true,
+                    content: popover_source
+                }
+            )
+        }
     }
-
-    if (forward_button_text) {
-        forward_popover.enable();
-        forward_popover.setContent({".popover-body":forward_button_text});
-    } else {
-        forward_popover.disable();
+    if (back_popover) {
+        if (back_button_text) {
+            back_popover.enable();
+            back_popover.setContent({".popover-body": back_button_text});
+        } else {
+            back_popover.disable();
+        }
+    }
+    if (forward_popover) {
+        if (forward_button_text) {
+            forward_popover.enable();
+            forward_popover.setContent({".popover-body": forward_button_text});
+        } else {
+            forward_popover.disable();
+        }
     }
 }
 

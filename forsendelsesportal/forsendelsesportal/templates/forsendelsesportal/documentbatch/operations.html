@@ -1,7 +1,7 @@
 {% load i18n %}
 {% load permission_tags %}
 
-{% if user|has_permissions:"forsendelsesportal.list_document" %}
+{% if user|has_permissions:"forsendelsesportal.list_document,forsendelsesportal.view_documentbatch" %}
 <a class="btn btn-primary" href="{% url 'forsendelsesportal:batch_view' pk=record.pk %}">
     {% translate "Vis" %}
 </a>

@@ -167,7 +167,7 @@ class DocumentBatchListTest(ViewTestMixin, DocumentTestMixin, TestCase):
 
     def test_access_reader(self):
         view, response = self.view_get(self.reader_user)
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 200)
 
     def test_access_caseworker(self):
         view, response = self.view_get(self.caseworker_user)

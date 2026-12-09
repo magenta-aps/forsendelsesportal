@@ -374,13 +374,17 @@ class DocumentBatchListView(
     ]
 
     def get_queryset(self):
-        return DocumentBatch.objects.all().annotate(
-            document_count=Subquery(
-                Document.objects.filter(batch=OuterRef("pk"))
-                .order_by()
-                .annotate(count=Func(F("id"), function="Count"))
-                .values("count")
+        return (
+            DocumentBatch.objects.all()
+            .annotate(
+                document_count=Subquery(
+                    Document.objects.filter(batch=OuterRef("pk"))
+                    .order_by()
+                    .annotate(count=Func(F("id"), function="Count"))
+                    .values("count")
+                )
             )
+            .select_related("template")
         )
 
 

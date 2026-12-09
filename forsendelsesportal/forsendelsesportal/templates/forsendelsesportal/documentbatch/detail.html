@@ -82,10 +82,12 @@
                 </div>
             </button>
 
+            {% if user|has_permissions:"forsendelsesportal.submit_documentbatch" or user|has_permissions:"forsendelsesportal.approve_documentbatch" or user|has_permissions:"forsendelsesportal.send_documentbatch" %}
             <div id="action" class="w-100 list-group mt-2">
                 <div id="status-display" class="list-group-item"></div>
                 <div id="flow-buttons" class="list-group-item list-group-item-action"><button id="flow-back" type="button" class="btn btn-warning w-50 material-icons">arrow_back_ios</button><button id="flow-forward" type="button" class="btn btn-primary w-50 material-icons">arrow_forward_ios</button></div>
             </div>
+            {% endif %}
 
         </div>
 

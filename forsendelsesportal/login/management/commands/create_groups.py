@@ -52,7 +52,11 @@ class Command(BaseCommand):
     def setup_reader(self):
         readonly_group, _ = Group.objects.get_or_create(name="reader")
         self.set_group_permissions(
-            readonly_group, *self.get_permissions((Document, ("view",)))
+            readonly_group,
+            *self.get_permissions(
+                (DocumentBatch, ("view", "list")),
+                (Document, ("view", "list")),
+            ),
         )
 
     def setup_caseworker(self):
@@ -81,13 +85,14 @@ class Command(BaseCommand):
             readonly_group,
             *self.get_permissions(
                 (DocumentBatch, ("approve", "view", "change")),
+                (Document, ("view", "list")),
             ),
         )
 
     def setup_editor(self):
-        readonly_group, _ = Group.objects.get_or_create(name="editor")
+        editor_group, _ = Group.objects.get_or_create(name="editor")
         self.set_group_permissions(
-            readonly_group,
+            editor_group,
             *self.get_permissions(
                 (Template, ("list", "view", "add", "change", "delete")),
                 (Document, ("list", "view")),
@@ -95,19 +100,25 @@ class Command(BaseCommand):
         )
 
     def setup_mass_sender(self):
-        readonly_group, _ = Group.objects.get_or_create(name="mass_sender")
+        sender_group, _ = Group.objects.get_or_create(name="mass_sender")
         self.set_group_permissions(
-            readonly_group,
+            sender_group,
             *self.get_permissions(
                 (DocumentBatch, ("list", "view", "add", "submit", "send", "change")),
-                (Document, ("view",)),
+                (
+                    Document,
+                    (
+                        "list",
+                        "view",
+                    ),
+                ),
             ),
         )
 
     def setup_administrator(self):
-        readonly_group, _ = Group.objects.get_or_create(name="administrator")
+        admin_group, _ = Group.objects.get_or_create(name="administrator")
         self.set_group_permissions(
-            readonly_group,
+            admin_group,
             *self.get_permissions(
                 (
                     DocumentBatch,

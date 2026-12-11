@@ -1,6 +1,7 @@
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, DefaultDict
 
 from forsendelsesportal.clients.dafo import DafoClient
 from forsendelsesportal.clients.eskat import EskatClient
@@ -25,16 +26,21 @@ def fetch_multiple(recipient_id: str, tax_year: int, eskat_type: "DocumentType")
             )
         ] = "eskat"
 
+        returned_data: DefaultDict[str, dict] = defaultdict(dict)
         for future in as_completed(futures):
             remote_type = futures[future]
             try:
                 responses = future.result()
                 if type(responses) is list:
                     for response in responses:  # pragma: no cover
-                        data.update(response.to_dict())
+                        returned_data[remote_type].update(response.to_dict())
                 else:
-                    data.update(responses.to_dict())
+                    returned_data[remote_type] = responses.to_dict()
             except Exception:
                 if remote_type == "eskat":  # Accept error from dafo, not eskat
                     raise
+        if "dafo" in returned_data:
+            data.update(returned_data["dafo"])
+        if "eskat" in returned_data:
+            data.update(returned_data["eskat"])
     return data

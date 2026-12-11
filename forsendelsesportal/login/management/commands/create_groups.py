@@ -84,7 +84,7 @@ class Command(BaseCommand):
         self.set_group_permissions(
             readonly_group,
             *self.get_permissions(
-                (DocumentBatch, ("approve", "view", "change")),
+                (DocumentBatch, ("approve", "list", "view", "change")),
                 (Document, ("view", "list")),
             ),
         )

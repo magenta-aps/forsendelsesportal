@@ -6,7 +6,7 @@
 {% load static %}
 
 {% block extra_headers %}
-{{ create_job_data|json_script:"create_job_data" }}
+{{ job_data|json_script:"job_data" }}
 <script src="{% static 'forsendelsesportal/batch/scroll-select.js' %}" nonce="{{request.csp_nonce}}" defer></script>
 <script src="{% static 'forsendelsesportal/batch/detail.js' %}" nonce="{{request.csp_nonce}}" defer></script>
 {% endblock %}
@@ -22,7 +22,7 @@
         <div class="d-flex flex-column">
             {% csrf_token %}
 
-            {% if progress_bars %}
+            {% if job_data.create.job_pk %}
             <div id="create-progress" class="mb-2 bordered">
                 {% translate "Dokumentoprettelse" as total_label %}
                 <div id="create-progress-total" class="progress-container collapse-control" data-bs-toggle="collapse" data-bs-target="#progress-collapse">
@@ -30,7 +30,7 @@
                 </div>
 
                 <div id="progress-collapse" class="collapse">{# Wrap the remaining items in a collapsible div #}
-                    {% for identifier,label in progress_bars %}
+                    {% for identifier,label in job_data.create.progress_bars %}
                         <div id="progress_{{identifier}}" class="progress-container">
                         {% include "forsendelsesportal/documentbatch/progress.html" with label=label identifier=identifier show_counters=1 %}
                         </div>
@@ -41,9 +41,11 @@
 
             <div id="eboks-progress" class="mb-2 bordered d-none">
                 {% translate "Eboks-afsendelse" as total_label %}
-                <div id="eboks-progress-total" class="progress-container">
-                    {% include "forsendelsesportal/documentbatch/progress.html" with label=total_label identifier="eboks" show_counters=1  %}
+                {% for identifier,label in job_data.send.progress_bars %}
+                <div id="progress_{{identifier}}" class="progress-container">
+                    {% include "forsendelsesportal/documentbatch/progress.html" with label=label identifier=identifier show_counters=1 %}
                 </div>
+                {% endfor %}
             </div>
 
             {% if user|has_permissions:"forsendelsesportal.change_documentbatch" %}

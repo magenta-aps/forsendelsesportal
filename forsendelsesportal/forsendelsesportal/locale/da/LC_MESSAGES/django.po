@@ -474,3 +474,7 @@ msgstr ""
 #: forsendelsesportal/views.py
 msgid "Oprydning"
 msgstr ""
+
+#: forsendelsesportal/views.py
+msgid "Eboks-forsendelse"
+msgstr ""

@@ -1006,6 +1006,7 @@ class ForsJob(models.Model):
             pass
 
         if db_store_progress:
+            print("STORING PROGRESS")
             job_class.objects.filter(pk=job_pk).update(progress_data=job_progress_count)
 
     @property
@@ -1186,49 +1187,6 @@ class FillBatchJob(ForsJob):
                 "connection_queue_name": fetch_queue_name,
                 "extra_context": self.extra_context,
             }
-
-            """
-            counters[self.TYPE_ESKAT] += 1
-            eskat_job = fetch_queue.enqueue_job(
-                fetch_queue.create_job(
-                    func=FillBatchJob.get_eskat_info,
-                    job_id=f"{self.job_prefix}-eskat-{counters[self.TYPE_ESKAT]}",
-                    on_success=FillBatchJob.on_success,
-                    on_failure=FillBatchJob.on_failure,
-                    retry=retry,
-                    result_ttl=3600,
-                    meta={
-                        "set_key": self.set_key,
-                        "job_type": FillBatchJob.TYPE_ESKAT,
-                        "batch_pk": self.batch.pk,
-                        "job_pk": self.pk,
-                        "items": [recipient_id],
-                        "in_total": True,
-                    },
-                    kwargs=kwargs,
-                )
-            )
-
-            counters[self.TYPE_DAFO] += 1
-            dafo_job = fetch_queue.enqueue_job(
-                fetch_queue.create_job(
-                    func=FillBatchJob.get_dafo_info,
-                    job_id=f"{self.job_prefix}-dafo-{counters[self.TYPE_DAFO]}",
-                    on_success=FillBatchJob.on_success,
-                    on_failure=FillBatchJob.on_failure,
-                    retry=retry,
-                    result_ttl=3600,
-                    meta={
-                        "set_key": self.set_key,
-                        "job_type": FillBatchJob.TYPE_DAFO,
-                        "batch_pk": self.batch.pk,
-                        "job_pk": self.pk,
-                        "items": [recipient_id],
-                        "in_total": True,
-                    },
-                    kwargs=kwargs,
-                )
-            )"""
 
             counters[self.TYPE_ODT] += 1
             odt_job = odt_queue.enqueue_job(
@@ -1773,6 +1731,7 @@ class FillBatchJob(ForsJob):
         connection_queue_name: str = "default",
         **kwargs,
     ) -> JobResult:
+        print("cleanup running")
         if str(work_dir.parent) == tempfile.gettempdir():
             for root, dirs, files in work_dir.walk(top_down=False):
                 for name in files:
@@ -1934,6 +1893,7 @@ class EboksSendJob(ForsJob):
                         "batch_pk": self.batch.pk,
                         "job_pk": self.pk,
                         "in_total": True,
+                        "db_store_progress": True,
                     },
                     kwargs={
                         "batch_pk": self.batch.pk,
@@ -1965,7 +1925,10 @@ class EboksSendJob(ForsJob):
                     )
         with EboksClient.from_settings() as client:
             document: Document | None = Document.objects.filter(
-                batch_id=batch_pk, recipient_id=recipient_id, error=False
+                batch_id=batch_pk,
+                recipient_id=recipient_id,
+                error=False,
+                status=DocumentStatus.GENERATED,
             ).first()
             if document is None:
                 return JobResult(
@@ -1981,6 +1944,7 @@ class EboksSendJob(ForsJob):
 
     @staticmethod
     def cleanup(batch_pk: int, job_pk: int) -> JobResult:
+        print("cleanup running")
         EboksSendJob.objects.filter(pk=job_pk).update(complete=True)
         DocumentBatch.objects.get(pk=batch_pk).send_flow()
         return JobResult(completed_ids=["<all>"])

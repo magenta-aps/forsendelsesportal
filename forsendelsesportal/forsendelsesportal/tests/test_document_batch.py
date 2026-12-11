@@ -925,15 +925,16 @@ class BatchDetailViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
         context = response.context_data
         self.assertEqual(context["object"], self.documentbatch1)
         self.assertEqual(context["documentbatch"], self.documentbatch1)
-        self.assertEqual(context["create_job_data"]["batch_pk"], self.documentbatch1.pk)
+        print(context)
+        self.assertEqual(context["job_data"]["batch_pk"], self.documentbatch1.pk)
         self.assertEqual(
-            context["create_job_data"]["set_key"], f"rq:ctx:{self.documentbatch1.pk}"
+            context["job_data"]["set_key"], f"rq:ctx:{self.documentbatch1.pk}"
         )
         self.assertEqual(
-            context["create_job_data"]["progress_data"], self.job.progress_data
+            context["job_data"]["create"]["progress_data"], self.job.progress_data
         )
         self.assertEqual(
-            context["create_job_data"]["completed_document_ids"],
+            context["job_data"]["document_id_map"],
             {self.document1.recipient_id: self.document1.pk},
         )
 
@@ -944,12 +945,26 @@ class BatchDetailViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
         context = response.context_data
         self.assertEqual(context["object"], self.documentbatch1)
         self.assertEqual(context["documentbatch"], self.documentbatch1)
-        self.assertEqual(context["create_job_data"]["batch_pk"], self.documentbatch1.pk)
-        self.assertFalse("set_key" in context["create_job_data"])
-        self.assertFalse("progress_data" in context["create_job_data"])
+        self.assertEqual(context["job_data"]["batch_pk"], self.documentbatch1.pk)
+        self.assertTrue("set_key" in context["job_data"])
+        self.assertFalse("progress_data" in context["job_data"]["create"])
         self.assertEqual(
-            context["create_job_data"]["completed_document_ids"],
+            context["job_data"]["document_id_map"],
             {self.document1.recipient_id: self.document1.pk},
+        )
+
+    def test_eboks_job(self):
+        EboksSendJob.objects.create(
+            batch=self.documentbatch1,
+            creation_job=self.job,
+            recipient_id_list=self.job.recipient_id_list,
+        )
+        view, response = self.view_get(self.admin_user)
+        context = response.context_data
+        self.assertTrue("progress_data" in context["job_data"]["send"])
+        self.assertEqual(
+            context["job_data"]["send"]["total_counts"],
+            {"total": 2, "eboks": 2, "eboks-cleanup": 1},
         )
 
 

@@ -437,75 +437,110 @@ class DocumentBatchDetailView(LoginRequiredMixin, PermissionRequiredMixin, Detai
         batch: DocumentBatch = self.object
         context = super().get_context_data(**kwargs)
 
-        completed_document_ids = {
-            item["recipient_id"]: item["pk"]
-            for item in self.object.document_set.filter(error=False).values(
-                "pk", "recipient_id"
-            )
-        }
-        failed_document_ids = {
-            item["recipient_id"]: item["pk"]
-            for item in self.object.document_set.filter(error=True).values(
-                "pk", "recipient_id"
-            )
-        }
+        document_data = self.object.document_set.values(
+            "recipient_id",
+            "pk",
+            "error",
+            "status",
+        )
+
+        document_id_map = {item["recipient_id"]: item["pk"] for item in document_data}
+
+        completed_document_recipients = list(
+            {item["recipient_id"] for item in document_data if not item["error"]}
+        )
+        failed_document_recipients = list(
+            {item["recipient_id"] for item in document_data if item["error"]}
+        )
         sent_document_recipient_ids = list(
-            self.object.document_set.filter(
-                status__in=(
+            {
+                item["recipient_id"]
+                for item in document_data
+                if item["status"]
+                in (
                     DocumentStatus.PRINTED,
                     DocumentStatus.PRINT_QUEUED,
                     DocumentStatus.SENT,
                 )
-            ).values_list("recipient_id", flat=True)
+            }
         )
-        failed_send_document_ids = list(
-            self.object.document_set.filter(status=DocumentStatus.FAILED).values_list(
-                "recipient_id", flat=True
-            )
+        failed_send_recipient_ids = list(
+            {
+                item["recipient_id"]
+                for item in document_data
+                if item["status"] in (DocumentStatus.FAILED,)
+            }
         )
 
-        context["create_job_data"] = {
+        context["job_data"] = {
             "batch_pk": batch.pk,
+            "set_key": f"rq:ctx:{batch.pk}",
             "eboks_url": reverse(
                 "forsendelsesportal:batch_eboks", kwargs={"pk": batch.pk}
             ),
-            "completed_document_ids": completed_document_ids,
-            "failed_document_ids": failed_document_ids,
-            "sent_document_ids": sent_document_recipient_ids,
-            "failed_send_document_ids": failed_send_document_ids,
-            "total_counts": {"eboks": len(completed_document_ids)},
+            "document_id_map": document_id_map,
+            "create": {
+                "completed_document_ids": completed_document_recipients,
+                "failed_document_ids": failed_document_recipients,
+                "progress_bars": [
+                    # (FillBatchJob.TYPE_ESKAT, "eSkat"),
+                    # (FillBatchJob.TYPE_DAFO, "Datafordeler"),
+                    (FillBatchJob.TYPE_ODT, _("Brevfletning")),
+                    (FillBatchJob.TYPE_PDF, _("PDF-rendering")),
+                    (FillBatchJob.TYPE_CLEANUP, _("Oprydning")),
+                ],
+            },
+            "send": {
+                "completed_document_ids": sent_document_recipient_ids,
+                "failed_document_ids": failed_send_recipient_ids,
+                "total_counts": {"eboks": len(completed_document_recipients)},
+                "progress_bars": [
+                    (EboksSendJob.TYPE_EBOKS, _("Eboks-forsendelse")),
+                ],
+            },
         }
+        context["progress_bars"] = {}
+
         try:
             create_job: FillBatchJob = self.object.fillbatchjob
             count = len(create_job.recipient_ids)
-            context["create_job_data"].update(
+            context["job_data"]["recipient_ids"] = create_job.recipient_id_list
+            context["job_data"]["create"].update(
                 {
-                    "set_key": create_job.set_key,
+                    "job_pk": create_job.pk,
                     "progress_data": create_job.progress_data,
-                    "recipient_ids": create_job.recipient_id_list,
                     "id_map_base_url": reverse(
                         "forsendelsesportal:batch_id_map", kwargs={"pk": batch.pk}
                     ),
                     "total_counts": {
                         "total": 2 * count,  # odt+pdf
-                        # "eskat": count,
-                        # "dafo": count,
-                        "odt": count,
-                        "pdf": count,
-                        "cleanup": 1,
-                        "eboks": count,
+                        # FillBatchJob.TYPE_ESKAT: count,
+                        # FillBatchJob.TYPE_DAFO: count,
+                        FillBatchJob.TYPE_ODT: count,
+                        FillBatchJob.TYPE_PDF: count,
+                        FillBatchJob.TYPE_CLEANUP: 1,
                     },
                 }
             )
-            context["progress_bars"] = [
-                # ("eskat", "eSkat"),
-                # ("dafo", "Datafordeler"),
-                ("odt", _("Brevfletning")),
-                ("pdf", _("PDF-rendering")),
-                ("cleanup", _("Oprydning")),
-            ]
         except DocumentBatch.fillbatchjob.RelatedObjectDoesNotExist:
             pass
+
+        eboks_job: EboksSendJob = self.object.ebokssendjob_set.order_by(
+            "-created"
+        ).first()
+        if eboks_job:
+            count = len(eboks_job.recipient_ids)
+            context["job_data"]["send"].update(
+                {
+                    "job_pk": eboks_job.pk,
+                    "progress_data": eboks_job.progress_data,
+                    "total_counts": {
+                        "total": count,
+                        EboksSendJob.TYPE_EBOKS: count,
+                        EboksSendJob.TYPE_CLEANUP: 1,
+                    },
+                }
+            )
 
         context["flow"] = batch.flow
 

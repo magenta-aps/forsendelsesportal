@@ -37,6 +37,10 @@ msgid ""
 msgstr ""
 
 #: forsendelsesportal/static/forsendelsesportal/batch/detail.js
+msgid "%(failed)s fejlede, %(completed)s gennemført, ud af %(total)s"
+msgstr ""
+
+#: forsendelsesportal/static/forsendelsesportal/batch/detail.js
 msgid "Dokumentoprettelse gennemført"
 msgstr ""
 

@@ -377,6 +377,12 @@ input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
+input.updating {
+  background-image: url("/static/forsendelsesportal/images/loading.gif");
+  background-repeat: no-repeat;
+  background-position: right calc(.375em + .1875rem) center;
+  background-size: calc(.75em + .375rem) calc(.75em + .375rem);
+}
 
 .language-picker {
   background-color: transparent;

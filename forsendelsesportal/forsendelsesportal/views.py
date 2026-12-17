@@ -5,6 +5,8 @@ from pathlib import Path
 from traceback import print_exception
 from typing import Any
 
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
 from common.views import show_error
 from django.conf import settings
 from django.contrib import messages
@@ -499,7 +501,6 @@ class DocumentBatchDetailView(LoginRequiredMixin, PermissionRequiredMixin, Detai
                 ],
             },
         }
-        context["progress_bars"] = {}
 
         try:
             create_job: FillBatchJob = self.object.fillbatchjob
@@ -675,7 +676,17 @@ class DocumentBatchEboksTitleView(PermissionRequiredMixin, UpdateView):
 
     def form_valid(self, form):
         """If the form is valid, save the associated model."""
-        self.object = form.save()
+        self.object: DocumentBatch = form.save()
+
+        try:
+            async_to_sync(get_channel_layer().group_send)(
+                f"batch_{self.object.pk}",
+                {"type": "model.message", "title": self.object.eboks_title},
+            )
+        except Exception:  # pragma: no cover
+            # Do not let an exception here trip up the rest of the code
+            pass
+
         return JsonResponse({"message": "Title updated"})
 
 

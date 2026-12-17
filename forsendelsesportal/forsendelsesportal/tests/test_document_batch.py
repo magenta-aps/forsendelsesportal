@@ -925,7 +925,6 @@ class BatchDetailViewTest(DocumentTestMixin, ViewTestMixin, TestCase):
         context = response.context_data
         self.assertEqual(context["object"], self.documentbatch1)
         self.assertEqual(context["documentbatch"], self.documentbatch1)
-        print(context)
         self.assertEqual(context["job_data"]["batch_pk"], self.documentbatch1.pk)
         self.assertEqual(
             context["job_data"]["set_key"], f"rq:ctx:{self.documentbatch1.pk}"

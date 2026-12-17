@@ -81,6 +81,10 @@ msgid "Afventer godkendelse"
 msgstr ""
 
 #: forsendelsesportal/static/forsendelsesportal/batch/detail.js
+msgid "Godkend - Mangler en eboks-titel"
+msgstr ""
+
+#: forsendelsesportal/static/forsendelsesportal/batch/detail.js
 msgid "Godkend"
 msgstr ""
 

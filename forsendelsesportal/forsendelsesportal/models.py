@@ -271,7 +271,7 @@ class DocumentBatch(models.Model):
         on_delete=models.SET_NULL,
         related_name="approves",
     )
-    eboks_title = models.CharField(max_length=60, null=False, default="")
+    eboks_title = models.CharField(max_length=60, null=False, blank=True, default="")
 
     def create_documents(
         self,
@@ -1006,7 +1006,6 @@ class ForsJob(models.Model):
             pass
 
         if db_store_progress:
-            print("STORING PROGRESS")
             job_class.objects.filter(pk=job_pk).update(progress_data=job_progress_count)
 
     @property
@@ -1731,7 +1730,6 @@ class FillBatchJob(ForsJob):
         connection_queue_name: str = "default",
         **kwargs,
     ) -> JobResult:
-        print("cleanup running")
         if str(work_dir.parent) == tempfile.gettempdir():
             for root, dirs, files in work_dir.walk(top_down=False):
                 for name in files:
@@ -1944,7 +1942,6 @@ class EboksSendJob(ForsJob):
 
     @staticmethod
     def cleanup(batch_pk: int, job_pk: int) -> JobResult:
-        print("cleanup running")
         EboksSendJob.objects.filter(pk=job_pk).update(complete=True)
         DocumentBatch.objects.get(pk=batch_pk).send_flow()
         return JobResult(completed_ids=["<all>"])

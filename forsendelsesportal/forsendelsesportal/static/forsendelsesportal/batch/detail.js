@@ -30,6 +30,7 @@ renderer.addEventListener("load", () => {
 
 
 const document_id_map = job_data["document_id_map"];
+let batch_state;
 
 class Job {
     constructor(completed_document_ids, failed_document_ids, progress_data, set_key, total_counts) {
@@ -92,7 +93,6 @@ class Job {
         }
     }
 
-
     update_progress(progress_data) {
         let total_pending = 0;
         let total_completed = 0;
@@ -147,7 +147,6 @@ class Job {
     }
 
     update_documents(data) {
-
     }
 
     update_listicon(value, container, status) {
@@ -306,7 +305,6 @@ class SendJob extends Job {
                 }
             }
         }
-
     }
 
     set_progress(job_type, pending, completed, failed) {
@@ -342,10 +340,8 @@ if (job_data["recipient_ids"]) {
     all_lines = job_data["recipient_ids"].split(",");
     setLines(filterAll(all_lines));
     reRenderList(0);
-
     create_job.on_load();
     send_job.on_load();
-
 
 } else {
     // Batch was created elsewhere. Do not show creation progress
@@ -376,11 +372,16 @@ jobSocket.addEventListener("message", (e) => {
             updateListIcons([...completed_ids, ...failed_ids]);
         }
 
-
     } else if (data["type"] === "model.message") {
 
         if (data["flow"]) {
             updateFlow(data["flow"]);
+        }
+        if (data["title"] !== undefined) {
+            if (eboks_title_field) {
+                eboks_title_field.value = data["title"];
+                updateEboksTitleClass();
+            }
         }
     }
 });
@@ -423,7 +424,6 @@ function updateListItem(element, value, selected) {
     const text_element = element.querySelector(".list-item-text");
     text_element.textContent = value;
     updateListIcon(element, value);
-
 }
 
 function updateListIcon(container, value) {
@@ -528,7 +528,9 @@ if (eboks_title_field) {
         const data = new FormData();
         data.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value);
         data.append("eboks_title", eboks_title_field.value);
-        eboks_title_field.classList.remove("is-invalid");
+        updateEboksTitleClass(false);
+        eboks_title_field.classList.add("updating");
+
         if (eboks_title_field.value) {
             title_popover.disable();
         } else {
@@ -537,7 +539,9 @@ if (eboks_title_field) {
         fetch(eboks_title_field.getAttribute("data-url"), {
             "method": "POST",
             "body": data
-        })
+        }).then(response => {
+            eboks_title_field.classList.remove("updating");
+        });
     });
     title_popover = new bootstrap.Popover(
         eboks_title_field,
@@ -551,6 +555,17 @@ if (eboks_title_field) {
         title_popover.disable();
     } else {
         title_popover.enable();
+    }
+}
+function updateEboksTitleClass() {
+    if (eboks_title_field) {
+        const required = ["submitted", "approved", "sending", "sent"].includes(batch_state);
+        const readonly = ["approved", "sending", "sent"].includes(batch_state);
+        const has_value = !!eboks_title_field.value;
+
+        eboks_title_field.toggleAttribute("readonly", readonly);
+        eboks_title_field.classList.toggle("is-invalid", required && !has_value);
+        eboks_title_field.classList.toggle("is-valid", has_value);
     }
 }
 
@@ -593,19 +608,22 @@ const postSubmit = (level, revoke) => {
     });
 }
 const postApproval = (level, revoke) => {
-    if (!revoke && !eboks_title_field.value) {
-        eboks_title_field.classList.add("is-invalid");
-    } else {
-        eboks_title_field.toggleAttribute("readonly", !revoke);
-        const data = new FormData();
-        data.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value);
-        if (revoke) {
-            data.append("revoke", "1");
+    if (eboks_title_field) {
+        if (!revoke && !eboks_title_field.value) {
+            // Cannot approve when there is no title
+            updateEboksTitleClass();
+        } else {
+            eboks_title_field.toggleAttribute("readonly", !revoke);
+            const data = new FormData();
+            data.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value);
+            if (revoke) {
+                data.append("revoke", "1");
+            }
+            fetch(approve_url, {
+                "method": "POST",
+                "body": data
+            });
         }
-        fetch(approve_url, {
-            "method": "POST",
-            "body": data
-        });
     }
 }
 
@@ -690,11 +708,13 @@ function updateFlow(flow) {
     if (flow.sent) {
         status_display_text = gettext("Afsendt");
         hide_action_buttons();
+        batch_state = "sent";
 
     } else if (flow.sending) {
 
         status_display_text = gettext("Afsender");
         hide_action_buttons();
+        batch_state = "sending";
 
     } else if (flow.approved) {
         status_display_text = gettext("Klar til afsendelse");
@@ -709,25 +729,32 @@ function updateFlow(flow) {
             back_action = "revoke_approve";
             back_button_text = gettext("Annullér godkendelse");
         }
+        batch_state = "approved";
 
 
     } else if (flow.submitted_for_approval) {
         status_display_text = gettext("Afventer godkendelse");
         if (can_approve) {
             forward_action = "approve";
-            forward_button_text = gettext("Godkend");
-
+            if (eboks_title_field && !eboks_title_field.value) {
+                forward_button_text = gettext("Godkend - Mangler en eboks-titel");
+            } else {
+                forward_button_text = gettext("Godkend");
+            }
         } else {
             popover_source = approvers_list;
         }
+
         if (can_submit) {
             back_action = "revoke_submit";
             back_button_text = gettext("Annullér anmodning om godkendelse");
         }
+        batch_state = "submitted";
 
 
     } else if (flow.generating) {
         status_display_text = gettext("Opretter");
+        batch_state = "generating";
 
     } else {
         status_display_text = gettext("Afventer anmodning om godkendelse");
@@ -737,9 +764,14 @@ function updateFlow(flow) {
         } else {
             popover_source = submitters_list;
             if (can_approve) {
-                forward_button_text = gettext("Godkend");
+                if (eboks_title_field && !eboks_title_field.value) {
+                    forward_button_text = gettext("Godkend - Mangler en eboks-titel");
+                } else {
+                    forward_button_text = gettext("Godkend");
+                }
             }
         }
+        batch_state = "created";
     }
     if (back_button) {
         back_button.toggleAttribute("disabled", back_action === null);
@@ -764,6 +796,9 @@ function updateFlow(flow) {
                 }
             )
         }
+    }
+    if (eboks_title_field) {
+        updateEboksTitleClass();
     }
     if (back_popover) {
         if (back_button_text) {

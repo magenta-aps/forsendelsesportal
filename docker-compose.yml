@@ -95,7 +95,7 @@ services:
   forsendelsesportal-db:
     # Do not set `user` here
     container_name: forsendelsesportal-db
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     read_only: true
     env_file:
       - ./dev-environment/forsendelsesportal.env

@@ -10,16 +10,13 @@ LANGUAGES = [
     ("kl", "Kalaallisut"),
     ("da", "Dansk"),
 ]
-EXTRA_LANG_INFO = {
-    "kl": {
-        "code": "kl",
-        "name": "Kalaallisut",
-        "name_local": "Kalaallisut",
-        "bidi": False,
-    },
+
+django.conf.locale.LANG_INFO["kl"] = {
+    "code": "kl",
+    "name": "Kalaallisut",
+    "name_local": "Kalaallisut",
+    "bidi": False,
 }
-LANG_INFO = dict(django.conf.locale.LANG_INFO, **EXTRA_LANG_INFO)
-django.conf.locale.LANG_INFO = LANG_INFO
 
 TIME_ZONE = os.environ["TZ"]
 

@@ -1,7 +1,7 @@
 from django.utils.translation import gettext_lazy as _
-from django_filters import ChoiceFilter, FilterSet
+from django_filters import ChoiceFilter, FilterSet, ModelChoiceFilter
 
-from forsendelsesportal.models import Document, DocumentType
+from forsendelsesportal.models import Document, DocumentBatch, DocumentType
 
 
 class DocumentBatchFilter(FilterSet):
@@ -36,6 +36,11 @@ class DocumentFilter(FilterSet):
             "tax_year",
             "recipient_id",
         ]
+
+    batch = ModelChoiceFilter(
+        field_name="batch",
+        queryset=DocumentBatch.objects.all().select_related("template"),
+    )
 
     template_type = ChoiceFilter(
         field_name="batch__template__type",

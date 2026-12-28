@@ -698,16 +698,19 @@ class Document(models.Model):
 
     @property
     def prior_version_sent(self) -> bool:
-        return self.versions.filter(
-            version__lt=self.version,
-            status__in=(
-                DocumentStatus.SENDING,
-                DocumentStatus.SENT,
-                DocumentStatus.PRINT_QUEUED,
-                DocumentStatus.SENDING,
-                DocumentStatus.PRINTED,
-            ),
-        ).exists()
+        return (
+            self.version > 1
+            and self.versions.filter(
+                version__lt=self.version,
+                status__in=(
+                    DocumentStatus.SENDING,
+                    DocumentStatus.SENT,
+                    DocumentStatus.PRINT_QUEUED,
+                    DocumentStatus.SENDING,
+                    DocumentStatus.PRINTED,
+                ),
+            ).exists()
+        )
 
     def save_status(self, status: DocumentStatus):
         self.status = status

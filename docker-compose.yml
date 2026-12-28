@@ -90,7 +90,8 @@ services:
       - worker
     ports:
       - "0.0.0.0:8160:8000"
-    command: gunicorn -b 0.0.0.0:8000 project.asgi:application -k uvicorn.workers.UvicornWorker --timeout 120 --reload -w 1 --access-logfile - --error-logfile - --capture-output # reload on code changes
+    restart: on-failure
+    command: uvicorn --host 0.0.0.0 --port 8000 project.asgi:application --reload --workers 1 --access-log # reload on code changes
     
   forsendelsesportal-db:
     # Do not set `user` here

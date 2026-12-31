@@ -150,7 +150,7 @@ Lint Javascript:
   needs:
     - Build
   services:
-    - name: postgres:18
+    - name: postgres:19
       alias: forsendelsesportal-db
     - name: redis:8.12
   variables:
